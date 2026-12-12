@@ -59,7 +59,7 @@
 
 ## 파일 구조
 
-현재 (Day 0):
+현재 (Day 1):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -69,7 +69,6 @@ js/config.js          설정값 (판정 기준, 도달 시간, 지연 보정, �
 js/audio/audio.js     Web Audio 래퍼 (터치 시 잠금 해제, 비프음)
 js/render/canvas2d.js Canvas 2D 렌더러 (그리기만 담당)
 js/game/layout.js     화면 배치 계산 (중앙 생성 영역, 판정선, 격자 레인, 모서리 공유 키)
-js/game/testNotes.js  [임시] 노트가 중앙에서 임의 레인으로 날아가는 테스트 (Day 2에서 교체)
 docs/plan.md          전체 개발 계획서
 docs/versions.md      Day별 버전 목록 (Day 끝날 때 한 줄 추가)
 .nojekyll             GitHub Pages가 파일을 그대로 배포하도록

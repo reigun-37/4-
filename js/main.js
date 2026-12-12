@@ -4,7 +4,6 @@ import { VERSION, config, layoutConfig } from './config.js';
 import { AudioEngine } from './audio/audio.js';
 import { Canvas2DRenderer } from './render/canvas2d.js';
 import { computeLayout, hitKey } from './game/layout.js';
-import { TestNoteSpawner } from './game/testNotes.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
@@ -20,11 +19,10 @@ const state = {
   safe: { top: 0, right: 0, bottom: 0, left: 0 },
   layout: null,
   style: layoutConfig,
-  notes: [],            // [임시 테스트] { key(layout.keys 번호), t(0~1), fade }
+  notes: [],            // 날아가는 노트 { key(layout.keys 번호), t(0~1), fade }. Day 2에서 채움
   perspectiveDepth: config.perspectiveDepth,
-  // [비교 테스트] 레인 구분 방법: 주소 끝 ?lane=1~4 (0 = 없음)
-  //  1 바닥 줄무늬, 2 판정선 눈금, 3 노트 레인 빛, 4 레인 색 번갈아
-  laneAid: Number(new URLSearchParams(location.search).get('lane')) || 0,
+  laneStripes: config.laneStripes,
+  laneLights: config.laneLights,
   noteThickness: config.noteThickness,
 };
 
@@ -49,11 +47,6 @@ function relayout() {
 relayout();
 window.addEventListener('resize', relayout);
 
-// [임시 테스트] 노트 생성기
-const spawner = new TestNoteSpawner(
-  { travelMs: config.noteTravelMs, ...config.testNote },
-  state.layout.keys.length,
-);
 window.addEventListener('orientationchange', () => setTimeout(relayout, 200));
 
 // 화면 반응은 누르는 순간(pointerdown)에 바로
@@ -92,7 +85,6 @@ function frame(now) {
   for (const k of Object.keys(state.pressed)) {
     state.pressed[k] = Math.max(0, state.pressed[k] - dt * 4);
   }
-  state.notes = spawner.update(now);
   state.audioState = audio.state;
   renderer.draw(state);
   requestAnimationFrame(frame);

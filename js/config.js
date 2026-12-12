@@ -12,8 +12,9 @@ export const config = {
   perspectiveDepth: 8,
   // 노트 두께 (판정선 도착 시, px)
   noteThickness: 14,
-  // [임시 테스트] 노트 생성 간격 (ms)
-  testNote: { intervalMs: 700, fadeMs: 150 },
+  // 레인 구분 보조 (기본 꺼짐, Day 23 설정 화면에서 켜고 끌 수 있게 연결)
+  laneStripes: false, // 바닥 줄무늬: 레인을 하나 걸러 아주 연하게 칠함
+  laneLights: false,  // 노트 레인 빛: 노트가 날아가는 레인을 그 면 색으로 은은하게 밝힘
   // 소리 지연 보정 (ms). Day 17에서 사용.
   audioOffsetMs: 0,
 };
