@@ -158,7 +158,9 @@ export class Canvas2DRenderer {
     for (const n of state.notes) {
       const key = layout.keys[n.key];
       if (!key) continue;
-      const s = 1 / (1 + D * (1 - n.t));
+      // 판정선을 지난 노트(t > 1)는 원근식을 그대로 쓰면 분모가 0을 지나 반대편에 뒤집혀 나타나므로,
+      // 판정선 뒤로는 천천히 조금만 더 밀려나게 한다.
+      const s = n.t <= 1 ? 1 / (1 + D * (1 - n.t)) : 1 + (n.t - 1) * 0.5;
       const p = (q) => ({ x: cx + (q.x - cx) * s, y: cy + (q.y - cy) * s });
       const th = state.noteThickness * s;
       const gap = 3 * s; // 이웃 레인과 살짝 띄우기
