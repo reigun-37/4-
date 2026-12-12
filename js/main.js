@@ -33,14 +33,10 @@ function readSafeArea() {
   };
 }
 
-// 키 줄 두께 모드: 주소 끝 ?mode=grid 이면 격자, 아니면 설정값
-const urlMode = new URLSearchParams(location.search).get('mode');
-const bandMode = urlMode === 'grid' || urlMode === 'thin' ? urlMode : layoutConfig.bandMode;
-
 function relayout() {
   renderer.resize();
   state.safe = readSafeArea();
-  state.layout = computeLayout(renderer.width, renderer.height, state.safe, layoutConfig, bandMode);
+  state.layout = computeLayout(renderer.width, renderer.height, state.safe, layoutConfig);
 }
 relayout();
 window.addEventListener('resize', relayout);

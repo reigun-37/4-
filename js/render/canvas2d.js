@@ -30,6 +30,7 @@ export class Canvas2DRenderer {
     if (!layout) return;
 
     this.drawEdgeBars(style, w, h);
+    this.drawGuides(layout, style);
     this.drawKeys(layout, state.pressed);
     this.drawLaneTicks(layout);
     this.drawJudgeLines(layout, style);
@@ -56,6 +57,27 @@ export class Canvas2DRenderer {
     poly(c.right,  [w, 0, w - t, t, w - t, h - t, w, h]);
   }
 
+  // 원근선: 중앙에서 각 면 판정선 위의 레인 경계로 뻗는 연한 선
+  drawGuides(layout, style) {
+    const { ctx } = this;
+    const { x: cx, y: cy } = layout.center;
+    const { xs, ys } = layout.grid;
+    const ln = layout.lines;
+    const ends = {
+      top: xs.map((x) => [x, ln.top.y1]),
+      bottom: xs.map((x) => [x, ln.bottom.y1]),
+      left: ys.map((y) => [ln.left.x1, y]),
+      right: ys.map((y) => [ln.right.x1, y]),
+    };
+    ctx.lineWidth = 1;
+    for (const side of Object.keys(ends)) {
+      ctx.strokeStyle = hexA(style.colors[side], 0.13);
+      ctx.beginPath();
+      for (const [x, y] of ends[side]) { ctx.moveTo(cx, cy); ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+  }
+
   // 키(터치 칸): 평소엔 보이지 않고, 모서리 공유 칸만 아주 연하게. 누르면 밝아짐
   drawKeys(layout, pressed) {
     const { ctx } = this;
@@ -77,17 +99,17 @@ export class Canvas2DRenderer {
     ctx.strokeStyle = 'rgba(255,255,255,0.12)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (const k of layout.lanes.bottom.slice(1)) { ctx.moveTo(k.x, k.y); ctx.lineTo(k.x, B); }
-    for (const k of layout.lanes.top.slice(1))    { ctx.moveTo(k.x, T); ctx.lineTo(k.x, k.y + k.h); }
-    for (const k of layout.lanes.left.slice(1))   { ctx.moveTo(L, k.y); ctx.lineTo(k.x + k.w, k.y); }
-    for (const k of layout.lanes.right.slice(1))  { ctx.moveTo(k.x, k.y); ctx.lineTo(R, k.y); }
+    const { xs, ys } = layout.grid;
+    const d = layout.lanes.bottom[1].h; // 누르는 칸 깊이
+    for (const x of xs.slice(1, -1)) { ctx.moveTo(x, B - d); ctx.lineTo(x, B); ctx.moveTo(x, T); ctx.lineTo(x, T + d); }
+    for (const y of ys.slice(1, -1)) { ctx.moveTo(L, y); ctx.lineTo(L + d, y); ctx.moveTo(R - d, y); ctx.lineTo(R, y); }
     ctx.stroke();
   }
 
   // 판정선 4개: 화면 끝에서 끝까지, 모서리에서 서로 겹침
   drawJudgeLines(layout, style) {
     const { ctx } = this;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = style.lineWidth;
     ctx.lineCap = 'butt';
     for (const side of ['left', 'right', 'top', 'bottom']) {
       const l = layout.lines[side];
@@ -138,8 +160,13 @@ export class Canvas2DRenderer {
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
     ctx.font = `${Math.round(size * 0.03)}px system-ui, sans-serif`;
     const s = state.safe;
-    const modeName = layout.mode === 'grid' ? '격자' : '얇은 줄';
-    ctx.fillText(`${state.version} · ${modeName}`, cx, cy + r + size * 0.12);
+    ctx.fillText(state.version, cx, cy + r + size * 0.12);
     ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState}`, cx, cy + r + size * 0.17);
   }
+}
+
+// '#rrggbb' 색에 투명도 붙이기
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }

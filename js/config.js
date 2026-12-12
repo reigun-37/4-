@@ -16,12 +16,14 @@ export const config = {
 export const layoutConfig = {
   // 면별 레인 개수 (모서리 칸은 두 면이 함께 쓰므로 서로 다른 키는 20개)
   lanes: { top: 4, bottom: 4, left: 8, right: 8 },
-  // 키 줄 두께 모드: 'thin'(얇은 줄) 또는 'grid'(가로4×세로8 격자). 주소 끝 ?mode=grid 로 바꿔 볼 수 있음
-  bandMode: 'thin',
   // 안전 영역(노치·홈 바) 바깥에 추가로 두는 여백 (px)
   edgeMargin: 16,
-  // 'thin' 모드의 키 줄 두께: 화면 짧은 변 대비 비율
-  keyDepth: 0.16,
+  // 화면 끝 → 판정선 거리: 화면 짧은 변 대비 비율
+  lineInset: 0.10,
+  // 누르는 칸이 판정선 안쪽으로 더 들어오는 길이: 화면 짧은 변 대비 비율
+  touchInward: 0.06,
+  // 판정선 굵기 (px)
+  lineWidth: 3,
   // 중앙 생성 영역 반지름: 화면 짧은 변 대비 비율
   spawnRadius: 0.06,
   // 화면 가장자리 색 띠 두께 (px)
