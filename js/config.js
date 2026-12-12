@@ -12,7 +12,7 @@ export const config = {
   // 판정선을 지난 노트가 더 날아가다 사라지는 시간 (ms). Day 3부터는 Miss 처리와 함께 쓴다.
   notePassMs: 120,
   // 데모 모드 (Day 2 확인용): 박자에 맞춰 노트를 계속 만든다
-  demo: { bpm: 120, stepBeats: 0.5, chordChance: 0.15, hitSound: true },
+  demo: { bpm: 120, stepBeats: 0.5, chordChance: 0.15, hitSound: false },
   // 원근 깊이: 클수록 중앙에서 더 작게 생겨 가까워질수록 급하게 커짐 (설계 원칙 3)
   perspectiveDepth: 8,
   // 노트 두께 (판정선 도착 시, px)
