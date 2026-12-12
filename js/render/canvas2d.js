@@ -35,6 +35,7 @@ export class Canvas2DRenderer {
     this.drawLaneTicks(layout);
     this.drawJudgeLines(layout, style);
     this.drawSpawn(layout, state.pulse);
+    this.drawNotes(layout, style, state);
     this.drawText(layout, state);
   }
 
@@ -120,6 +121,39 @@ export class Canvas2DRenderer {
     }
   }
 
+  // 노트: 레인의 판정선 구간을 중앙(소실점) 쪽으로 원근 축소해서 그린다.
+  // 진행도 t에서 크기 비율 s = 1 / (1 + D·(1-t)) (D = 원근 깊이). 중앙에서 작게 → 판정선에서 원래 크기.
+  drawNotes(layout, style, state) {
+    const { ctx } = this;
+    const { x: cx, y: cy } = layout.center;
+    const D = state.perspectiveDepth;
+    for (const n of state.notes) {
+      const seg = laneSegment(layout, n.side, n.lane);
+      const s = 1 / (1 + D * (1 - n.t));
+      const p = (q) => ({ x: cx + (q.x - cx) * s, y: cy + (q.y - cy) * s });
+      const a = p(seg.a);
+      const b = p(seg.b);
+      // 두께 방향: 중앙 반대쪽(바깥) 단위 벡터
+      const out = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[n.side];
+      const th = state.noteThickness * s;
+      const inset = 3 * s; // 레인 사이 살짝 띄우기
+      const along = n.side === 'top' || n.side === 'bottom' ? [1, 0] : [0, 1];
+      const ax = a.x + along[0] * inset, ay = a.y + along[1] * inset;
+      const bx = b.x - along[0] * inset, by = b.y - along[1] * inset;
+      ctx.fillStyle = hexA(style.colors[n.side], 0.95 * n.fade);
+      ctx.beginPath();
+      ctx.moveTo(ax - out[0] * th / 2, ay - out[1] * th / 2);
+      ctx.lineTo(bx - out[0] * th / 2, by - out[1] * th / 2);
+      ctx.lineTo(bx + out[0] * th / 2, by + out[1] * th / 2);
+      ctx.lineTo(ax + out[0] * th / 2, ay + out[1] * th / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255,255,255,${0.8 * n.fade})`;
+      ctx.lineWidth = Math.max(1, 2 * s);
+      ctx.stroke();
+    }
+  }
+
   // 중앙 생성 영역 (터치하면 퍼지는 원)
   drawSpawn(layout, pulse) {
     const { ctx } = this;
@@ -162,6 +196,23 @@ export class Canvas2DRenderer {
     ctx.fillText(state.version, cx, cy + r + size * 0.12);
     ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState}`, cx, cy + r + size * 0.17);
   }
+}
+
+// 판정선 위에서 한 레인이 차지하는 구간 (양 끝점). 모서리 레인은 판정선 끝(교차점)까지로 자름
+function laneSegment(layout, side, lane) {
+  const { xs, ys } = layout.grid;
+  const ln = layout.lines[side];
+  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+  if (side === 'top' || side === 'bottom') {
+    return {
+      a: { x: clamp(xs[lane], ln.x1, ln.x2), y: ln.y1 },
+      b: { x: clamp(xs[lane + 1], ln.x1, ln.x2), y: ln.y1 },
+    };
+  }
+  return {
+    a: { x: ln.x1, y: clamp(ys[lane], ln.y1, ln.y2) },
+    b: { x: ln.x1, y: clamp(ys[lane + 1], ln.y1, ln.y2) },
+  };
 }
 
 // '#rrggbb' 색에 투명도 붙이기

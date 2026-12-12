@@ -8,6 +8,12 @@ export const config = {
   judge: { perfect: 50, great: 100, good: 150 },
   // 노트 도달 시간 (ms). Day 2에서 사용.
   noteTravelMs: 900,
+  // 원근 깊이: 클수록 중앙에서 더 작게 생겨 가까워질수록 급하게 커짐 (설계 원칙 3)
+  perspectiveDepth: 8,
+  // 노트 두께 (판정선 도착 시, px)
+  noteThickness: 14,
+  // [임시 테스트] 노트 생성 간격 (ms)
+  testNote: { intervalMs: 700, fadeMs: 150 },
   // 소리 지연 보정 (ms). Day 17에서 사용.
   audioOffsetMs: 0,
 };

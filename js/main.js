@@ -1,9 +1,10 @@
 // 진입점. 게임 상태(로직)와 렌더러(그리기)를 연결만 한다.
 
-import { VERSION, layoutConfig } from './config.js';
+import { VERSION, config, layoutConfig } from './config.js';
 import { AudioEngine } from './audio/audio.js';
 import { Canvas2DRenderer } from './render/canvas2d.js';
 import { computeLayout, hitKey } from './game/layout.js';
+import { TestNoteSpawner } from './game/testNotes.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
@@ -19,7 +20,16 @@ const state = {
   safe: { top: 0, right: 0, bottom: 0, left: 0 },
   layout: null,
   style: layoutConfig,
+  notes: [],            // [임시 테스트] { side, lane, t(0~1), fade }
+  perspectiveDepth: config.perspectiveDepth,
+  noteThickness: config.noteThickness,
 };
+
+// [임시 테스트] 노트 생성기
+const spawner = new TestNoteSpawner(
+  { travelMs: config.noteTravelMs, ...config.testNote },
+  layoutConfig.lanes,
+);
 
 // CSS의 env(safe-area-inset-*) 값을 읽어 온다 (노치·홈 바 영역)
 function readSafeArea() {
@@ -78,6 +88,7 @@ function frame(now) {
   for (const k of Object.keys(state.pressed)) {
     state.pressed[k] = Math.max(0, state.pressed[k] - dt * 4);
   }
+  state.notes = spawner.update(now);
   state.audioState = audio.state;
   renderer.draw(state);
   requestAnimationFrame(frame);
