@@ -8,6 +8,7 @@
 //  - "side": "top" | "bottom" | "left" | "right", "lane": 1부터 (모서리 칸은 빼고 센다)
 //      상·하는 왼쪽→오른쪽, 좌·우는 위→아래 순서
 //  - "side": "corner", "lane": 1 좌상 / 2 우상 / 3 좌하 / 4 우하
+// "metronome": true → 채보가 진행되는 동안 박자마다 클릭 소리 (박자 단위 채보만, Day 11)
 // 종류("type"): "tap"(탭), "long"(롱노트, Day 8). 속성("attr"): 나중 기믹용 빈 칸 (있어도 지금은 무시)
 // 롱노트 칸 (Day 8):
 //  - "end": 끝 박자 (초 단위 채보는 "endTime" 초). 시작보다 뒤여야 함
@@ -75,6 +76,8 @@ function checkChart(data, defaultTickBeats) {
     difficulty: data.difficulty ?? null,
     unit,
     bpm: data.bpm ?? null,
+    offset,
+    metronome: unit === 'beat' && data.metronome === true, // 메트로놈 클릭 (Day 11 면 전환 시험용)
     notes,
     end: notes.reduce((m, n) => Math.max(m, n.endTime ?? n.time), 0),
   };

@@ -28,6 +28,7 @@ export class ChartPlay {
     this.status = 'loading';          // 채보 진행: loading | ready | playing | done | error
     this.startAt = 0;                 // 채보 0초가 되는 게임 시각 (ms)
     this.layout = null;               // 화면 배치 (면·레인 → 키 번호 바꿀 때 씀)
+    this.nextClick = 0;               // 메트로놈: 다음에 예약할 박자 번호 (Day 11)
   }
 
   // 채보 파일 읽기. 면·레인 번호가 화면 배치와 맞는지도 미리 확인한다.
@@ -65,6 +66,7 @@ export class ChartPlay {
     this.judge.showTickText = this.opts.tickText;
     this.judge.setTotal(Judge.unitCount(this.notes));
     this.flashes = [];
+    this.nextClick = 0;
     this.status = 'playing';
   }
 
@@ -102,6 +104,23 @@ export class ChartPlay {
     return this.notes.some((n) => n.type === 'long' && n.key === k && n.hold === 'holding');
   }
 
+  // 메트로놈 (Day 11): 0박부터 마지막 노트까지 박자마다 클릭. 0.2초 앞까지 오디오에 미리 예약해 프레임 지연에 흔들리지 않게
+  scheduleClicks(now) {
+    const m = this.config.metronome;
+    const c = this.chart;
+    const beatMs = 60000 / c.bpm;
+    for (;;) {
+      const t = this.startAt + c.offset * 1000 + this.nextClick * beatMs;
+      if (t > this.startAt + c.end || t > now + 200) break;
+      const at = this.clock.toAudioTime(t + this.config.audioOffsetMs);
+      if (at !== null && t >= now - 20) {
+        const accent = this.nextClick % m.beatsPerBar === 0;
+        this.audio.beep(accent ? m.accentFreq : m.freq, m.durationSec, at, m.volume);
+      }
+      this.nextClick++;
+    }
+  }
+
   // 매 프레임: 노트 만들기·자동 플레이·판정·지우기
   // onAutoPress(k): 자동 플레이가 누른 키 (화면에서 키 불빛 켜기용)
   update(now, onAutoPress) {
@@ -124,6 +143,7 @@ export class ChartPlay {
         this.release(n.key, n.endTime);
       });
     }
+    if (this.status === 'playing' && this.chart.metronome) this.scheduleClicks(now);
     // 판정 범위를 지난 노트는 Miss, 롱노트 틱·끝 판정 (틱 성공 때마다 판정선 번쩍임)
     this.judge.update(this.notes, now, (n, at) => this.flashes.push({ key: n.key, at, soft: true }));
     // 채보 끝: 마지막 노트가 지나고 1초 뒤

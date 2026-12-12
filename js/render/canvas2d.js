@@ -321,6 +321,10 @@ export class Canvas2DRenderer {
       ctx.fillStyle = res.good ? 'rgba(140,240,255,0.6)' : 'rgba(255,255,255,0.5)';
       ctx.font = font(0.06, true);
       ctx.fillText(res.title, cx, cy - r - size * 0.17);
+      // 정확도 (Day 11): 제목 위에
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.font = font(0.04, true);
+      ctx.fillText(res.accuracy, cx, cy - r - size * 0.23);
       ctx.fillStyle = 'rgba(255,255,255,0.4)';
       ctx.font = font(0.026, true);
       ctx.fillText(res.line, cx, cy - r - size * 0.11);

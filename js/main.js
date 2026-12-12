@@ -38,8 +38,8 @@ const opts = {
   testLayout: params.get('layout') === 'test',
 };
 opts.autoMode = !opts.demoMode && params.get('auto') === '1';
-// ?chart=long 이면 롱노트 시험용 채보 (Day 8)
-const chartUrl = params.get('chart') === 'long' ? config.longChart : config.testChart;
+// ?chart=long 이면 롱노트 시험용 채보 (Day 8), ?chart=turn 이면 면 전환 시험 채보 (Day 11)
+const chartUrl = { long: config.longChart, turn: config.turnChart }[params.get('chart')] ?? config.testChart;
 
 // 화면에 그릴 정보: 그리기 코드와 분리해서 보관
 const state = {
@@ -121,7 +121,7 @@ if (state.fatal) {
     updateView(state, play, t, config, opts);
     state.audioState = audio.state;
     state.message = statusText(play, opts);
-    state.result = opts.autoMode && play.status === 'done' ? resultText(play, config) : null; // 결과는 자동 플레이에서만 (일반 플레이 화면은 그대로)
+    state.result = play.status === 'done' ? resultText(play, config) : null; // 끝나면 결과 (Day 11부터 손으로 친 플레이도)
     renderer.draw(state);
     requestAnimationFrame(frame);
   }

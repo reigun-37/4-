@@ -23,6 +23,10 @@ export const config = {
   longNote: { tickBeats: 0.25, regrabMs: 150, endMs: 150, tickMissGauge: -2, bodyAlpha: 0.32 },
   // 롱노트 시험용 채보 (주소 뒤 ?chart=long)
   longChart: 'songs/test/chart-long.json',
+  // 면 전환 시험용 채보 (주소 뒤 ?chart=turn, Day 11): 하단↔좌측 30초, 메트로놈
+  turnChart: 'songs/test/chart-turn.json',
+  // 메트로놈 클릭 (채보에 "metronome": true일 때). 마디 첫 박(4박마다)은 높은 소리
+  metronome: { freq: 1200, accentFreq: 1800, durationSec: 0.03, volume: 0.15, beatsPerBar: 4 },
   // 점수 만점. 점수 = 만점 × (판정 비율의 합 ÷ 전체 노트 수), 마지막에 반올림 → 전부 Perfect면 정확히 만점
   maxScore: 1000000,
   // 판정 글자가 화면에 남는 시간 (ms)

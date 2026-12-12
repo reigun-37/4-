@@ -71,7 +71,12 @@ export function statusText(play, opts) {
   return '';
 }
 
-// 채보가 끝났을 때 가운데 위쪽에 띄우는 결과 (Day 5)
+// 정확도 (%): 판정 비율의 합 ÷ 전체 노트 수 (Perfect 100%, Great 70%, Good 40%, Bad 10%, Miss 0%). 소수 첫째 자리까지
+export function accuracy(j) {
+  return j.total > 0 ? (Math.floor((1000 * j.ratioSum) / j.total + 1e-6) / 10).toFixed(1) : '0.0';
+}
+
+// 채보가 끝났을 때 가운데 위쪽에 띄우는 결과 (Day 5, Day 11에 정확도 추가)
 export function resultText(play, config) {
   const j = play.judge;
   const names = [...config.judge.map((w) => w.name), config.miss.name];
@@ -80,6 +85,7 @@ export function resultText(play, config) {
     title: allPerfect ? 'ALL PERFECT' : 'RESULT',
     good: allPerfect,
     line: names.map((n) => `${n} ${j.counts[n] || 0}`).join(' · '),
+    accuracy: `정확도 ${accuracy(j)}%`,
     detail: `점수 ${j.score.toLocaleString()} · 최대 콤보 ${j.maxCombo}/${j.total} · 빠름 ${j.fast} · 느림 ${j.slow}`,
   };
 }
