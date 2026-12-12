@@ -29,8 +29,8 @@ const demoMode = params.get('demo') === '1';
 // 자동 플레이 (Day 5): 주소 뒤 ?auto=1 이면 컴퓨터가 정확한 시각에 대신 친다
 const autoMode = !demoMode && params.get('auto') === '1';
 const bot = new AutoPlayer(config.autoplay);
-// 롱노트 틱 판정 글자 (Day 8 비교용): 기본은 콤보만 올림, 주소 뒤 ?tick=text 면 틱마다 PERFECT 글자
-const tickText = params.get('tick') === 'text';
+// 롱노트 틱 판정 글자 (Day 8): 기본은 틱마다 글자. 주소 뒤 ?tick=combo 면 콤보만 올리고 놓쳤을 때만 MISS (비교용)
+const tickText = params.get('tick') !== 'combo';
 
 // 게임 로직 쪽 노트 목록 (판정 시각만 가짐). 화면 위치는 매 프레임 스크롤 맵으로 계산한다.
 const game = {
@@ -72,7 +72,7 @@ function startChart(now) {
     const note = { key: chartKey(state.layout, n.side, n.lane), time: game.startAt + n.time, type: n.type };
     if (n.type === 'long') {
       // hold: 'wait'(시작 전) | 'holding'(누르는 중) | 'released'(뗌, 다시 잡기 기다림)
-      //       | 'missed'(시작 놓침, 늦게 잡기 기다림) | 'done'(끝 판정 받음) | 'broken'(실패)
+      //       | 'missed'(시작이나 중간을 놓침, 다시 잡기 기다림) | 'done'(끝 판정 받음) | 'broken'(실패)
       Object.assign(note, { endTime: game.startAt + n.endTime, ticks: n.ticks.map((t) => game.startAt + t), tickIdx: 0, hold: 'wait' });
     }
     return note;

@@ -13,9 +13,10 @@
 //  - 이탈 허용: 뗀 뒤 regrabMs 안에 다시 누르면 계속 누른 것으로 본다
 //    (누른 채 손가락이 키 밖으로 미끄러져도 뗀 것으로 본다. main.js에서 처리)
 //  - 끝: 끝점 ±endMs 안에 떼면 떼는 타이밍으로 Perfect·Great·Good (빠름·느림 표시)
-//        그보다 일찍 떼고 안 잡으면 남은 틱과 끝은 Miss
+//        그보다 일찍 떼고 이탈 허용 시간 안에 못 잡으면, 다시 잡을 때까지 지나가는 틱은 Miss
+//        (끝점 전에 다시 누르면 그때부터 틱 인정. 끝점까지 안 잡으면 끝도 Miss)
 //        끝점 + endMs가 지나도록 계속 누르고 있으면 끝은 Miss (끝날 때 떼야 함)
-//  - 틱 판정 글자: 기본은 콤보만 올리고 글자는 안 띄움(놓쳤을 때만 MISS). showTickText면 틱마다 띄움
+//  - 틱 판정 글자: 틱마다 PERFECT·MISS 글자를 띄움 (Day 8 결정). showTickText를 끄면 놓쳤을 때만 MISS
 
 export class Judge {
   constructor(cfg) {
@@ -23,7 +24,7 @@ export class Judge {
     this.windows = cfg.judge;                       // 좁은 것부터
     this.maxWindow = this.windows[this.windows.length - 1].ms;
     this.long = cfg.longNote;
-    this.showTickText = false;
+    this.showTickText = true;
     this.reset();
   }
 
@@ -62,7 +63,7 @@ export class Judge {
         n.hold = 'holding';
         return null;
       }
-      // 시작을 놓친 롱노트를 끝점 전에 늦게 잡음 → 이제부터 틱 인정
+      // 시작을 놓쳤거나 중간에 놓친 롱노트를 끝점 전에 다시 잡음 → 이제부터 틱 인정
       if (n.hold === 'missed' && now < n.endTime) {
         n.hold = 'holding';
         return n;
@@ -147,8 +148,8 @@ export class Judge {
         this.applyTick(n, true, now);
         tickHit(n, tt);
       }
-      // 뗀 채로 이탈 허용 시간이 지나면 → 남은 틱과 끝 Miss
-      if (n.hold === 'released' && now - n.releasedAt > this.long.regrabMs) this.finishLong(n, null, null, now);
+      // 뗀 채로 이탈 허용 시간이 지나면 → 다시 잡을 때까지 기다림 (지나가는 틱은 Miss)
+      if (n.hold === 'released' && now - n.releasedAt > this.long.regrabMs) n.hold = 'missed';
       // 끝점 + endMs가 지나도록 계속 누르고 있으면 → 끝 Miss (틱은 다 성공한 상태)
       else if (n.hold === 'holding' && now > n.endTime + this.long.endMs) this.finishLong(n, null, null, now);
     }
