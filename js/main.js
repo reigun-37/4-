@@ -20,16 +20,11 @@ const state = {
   safe: { top: 0, right: 0, bottom: 0, left: 0 },
   layout: null,
   style: layoutConfig,
-  notes: [],            // [임시 테스트] { side, lane, t(0~1), fade }
+  notes: [],            // [임시 테스트] { key(layout.keys 번호), t(0~1), fade }
   perspectiveDepth: config.perspectiveDepth,
   noteThickness: config.noteThickness,
 };
 
-// [임시 테스트] 노트 생성기
-const spawner = new TestNoteSpawner(
-  { travelMs: config.noteTravelMs, ...config.testNote },
-  layoutConfig.lanes,
-);
 
 // CSS의 env(safe-area-inset-*) 값을 읽어 온다 (노치·홈 바 영역)
 function readSafeArea() {
@@ -50,6 +45,12 @@ function relayout() {
 }
 relayout();
 window.addEventListener('resize', relayout);
+
+// [임시 테스트] 노트 생성기
+const spawner = new TestNoteSpawner(
+  { travelMs: config.noteTravelMs, ...config.testNote },
+  state.layout.keys.length,
+);
 window.addEventListener('orientationchange', () => setTimeout(relayout, 200));
 
 // 화면 반응은 누르는 순간(pointerdown)에 바로

@@ -123,33 +123,56 @@ export class Canvas2DRenderer {
 
   // 노트: 레인의 판정선 구간을 중앙(소실점) 쪽으로 원근 축소해서 그린다.
   // 진행도 t에서 크기 비율 s = 1 / (1 + D·(1-t)) (D = 원근 깊이). 중앙에서 작게 → 판정선에서 원래 크기.
+  // 모서리 키 노트는 두 면의 끝 레인을 이어 ㄱ·ㄴ 모양 하나로 그린다.
   drawNotes(layout, style, state) {
     const { ctx } = this;
     const { x: cx, y: cy } = layout.center;
     const D = state.perspectiveDepth;
     for (const n of state.notes) {
-      const seg = laneSegment(layout, n.side, n.lane);
+      const key = layout.keys[n.key];
+      if (!key) continue;
       const s = 1 / (1 + D * (1 - n.t));
       const p = (q) => ({ x: cx + (q.x - cx) * s, y: cy + (q.y - cy) * s });
-      const a = p(seg.a);
-      const b = p(seg.b);
-      // 두께 방향: 중앙 반대쪽(바깥) 단위 벡터
-      const out = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[n.side];
       const th = state.noteThickness * s;
-      const inset = 3 * s; // 레인 사이 살짝 띄우기
-      const along = n.side === 'top' || n.side === 'bottom' ? [1, 0] : [0, 1];
-      const ax = a.x + along[0] * inset, ay = a.y + along[1] * inset;
-      const bx = b.x - along[0] * inset, by = b.y - along[1] * inset;
-      ctx.fillStyle = hexA(style.colors[n.side], 0.95 * n.fade);
-      ctx.beginPath();
-      ctx.moveTo(ax - out[0] * th / 2, ay - out[1] * th / 2);
-      ctx.lineTo(bx - out[0] * th / 2, by - out[1] * th / 2);
-      ctx.lineTo(bx + out[0] * th / 2, by + out[1] * th / 2);
-      ctx.lineTo(ax + out[0] * th / 2, ay + out[1] * th / 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = `rgba(255,255,255,${0.8 * n.fade})`;
+      const gap = 3 * s; // 이웃 레인과 살짝 띄우기
+      const corner = key.lanes.length > 1;
+      const center = []; // 흰 중심선용 점들
+      for (const { side, lane } of key.lanes) {
+        let { a, b } = laneSegment(layout, side, lane);
+        // 모서리 노트: 교차점 쪽 끝은 두께 절반만큼 늘려 ㄱ·ㄴ 꺾임을 메우고, 반대쪽 끝만 띄움
+        const along = side === 'top' || side === 'bottom' ? [1, 0] : [0, 1];
+        const cornerPt = corner ? cornerPoint(layout, key.id) : null;
+        a = p(a); b = p(b);
+        const ext = (pt, sign) => ({ x: pt.x + along[0] * sign, y: pt.y + along[1] * sign });
+        const aIsCorner = cornerPt && Math.hypot(a.x - p(cornerPt).x, a.y - p(cornerPt).y) < 0.5;
+        const bIsCorner = cornerPt && !aIsCorner;
+        a = ext(a, aIsCorner ? -th / 2 : gap);
+        b = ext(b, bIsCorner ? th / 2 : -gap);
+        const out = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[side];
+        const h = th / 2;
+        ctx.fillStyle = hexA(style.colors[side], 0.95 * n.fade);
+        ctx.beginPath();
+        ctx.moveTo(a.x - out[0] * h, a.y - out[1] * h);
+        ctx.lineTo(b.x - out[0] * h, b.y - out[1] * h);
+        ctx.lineTo(b.x + out[0] * h, b.y + out[1] * h);
+        ctx.lineTo(a.x + out[0] * h, a.y + out[1] * h);
+        ctx.closePath();
+        ctx.fill();
+        center.push([a, b]);
+      }
+      // 흰 중심선 (모서리 노트는 꺾인 한 줄로 이어져 하나의 노트로 보이게)
+      ctx.strokeStyle = `rgba(255,255,255,${0.85 * n.fade})`;
       ctx.lineWidth = Math.max(1, 2 * s);
+      ctx.lineJoin = 'miter';
+      ctx.beginPath();
+      if (corner) {
+        const cp = p(cornerPoint(layout, key.id));
+        const far = (seg) => (Math.hypot(seg[0].x - cp.x, seg[0].y - cp.y) > Math.hypot(seg[1].x - cp.x, seg[1].y - cp.y) ? seg[0] : seg[1]);
+        const f1 = far(center[0]), f2 = far(center[1]);
+        ctx.moveTo(f1.x, f1.y); ctx.lineTo(cp.x, cp.y); ctx.lineTo(f2.x, f2.y);
+      } else {
+        ctx.moveTo(center[0][0].x, center[0][0].y); ctx.lineTo(center[0][1].x, center[0][1].y);
+      }
       ctx.stroke();
     }
   }
@@ -213,6 +236,12 @@ function laneSegment(layout, side, lane) {
     a: { x: ln.x1, y: clamp(ys[lane], ln.y1, ln.y2) },
     b: { x: ln.x1, y: clamp(ys[lane + 1], ln.y1, ln.y2) },
   };
+}
+
+// 모서리 키의 판정선 교차점
+function cornerPoint(layout, id) {
+  const ln = layout.lines;
+  return { x: id[1] === 'L' ? ln.left.x1 : ln.right.x1, y: id[0] === 'T' ? ln.top.y1 : ln.bottom.y1 };
 }
 
 // '#rrggbb' 색에 투명도 붙이기
