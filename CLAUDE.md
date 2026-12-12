@@ -70,6 +70,7 @@ js/audio/audio.js     Web Audio 래퍼 (터치 시 잠금 해제, 비프음)
 js/render/canvas2d.js Canvas 2D 렌더러 (그리기만 담당)
 js/game/layout.js     화면 배치 계산 (중앙 생성 영역, 4면 키 영역)
 docs/plan.md          전체 개발 계획서
+docs/versions.md      Day별 버전 목록 (Day 끝날 때 한 줄 추가)
 .nojekyll             GitHub Pages가 파일을 그대로 배포하도록
 ```
 
