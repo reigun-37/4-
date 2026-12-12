@@ -114,6 +114,23 @@ window.addEventListener('resize', relayout);
 
 window.addEventListener('orientationchange', () => setTimeout(relayout, 200));
 
+// 지금 누르고 있는 손가락 (Day 6): 손가락 번호(pointerId) → 처음 누른 키 id.
+// 손가락마다 따로 기억하므로 여러 손가락을 동시에 눌러도 각각 판정된다.
+// 누른 채 옆 키로 미끄러져도 처음 키만 눌린 것으로 본다 (손가락 이동은 무시. 슬라이드 노트 없음).
+// 키 칸은 서로 겹치지 않아서, 경계를 눌러도 손가락 중심점이 들어간 키 하나만 눌린다.
+const held = new Map();
+function release(e) { held.delete(e.pointerId); }
+window.addEventListener('pointerup', release);
+window.addEventListener('pointercancel', release);
+// 다른 앱으로 나가거나 화면이 가려지면 누르고 있던 것을 모두 뗀 것으로
+window.addEventListener('blur', () => held.clear());
+document.addEventListener('visibilitychange', () => { if (document.hidden) held.clear(); });
+
+// 터치 보호 (Day 6): 길게 누르기 메뉴, 글자 선택, 두 손가락 확대(아이폰) 막기. 스크롤·확대 기본 차단은 css/style.css
+for (const type of ['contextmenu', 'selectstart', 'gesturestart', 'gesturechange', 'dblclick']) {
+  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+}
+
 // 화면 반응은 누르는 순간(pointerdown)에 바로
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
@@ -121,6 +138,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const hit = hitKey(state.layout, e.clientX - rect.left, e.clientY - rect.top);
   if (hit) {
     state.pressed[hit.id] = 1;
+    held.set(e.pointerId, hit.id);
     if (autoMode) { tryBeep(); return; } // 자동 플레이 중에는 손으로 누른 키는 판정하지 않음
     const now = clock.now();
     const note = game.judge.press(game.notes, state.layout.keys.indexOf(hit), now);
@@ -264,6 +282,8 @@ function frame(now) {
   for (const k of Object.keys(state.pressed)) {
     state.pressed[k] = Math.max(0, state.pressed[k] - dt * 4);
   }
+  // 누르고 있는 키는 뗄 때까지 계속 밝게 (뗀 뒤에는 위처럼 서서히 꺼짐)
+  for (const id of held.values()) state.pressed[id] = 1;
   updateNotes(clock.now());
   state.audioState = audio.state;
   state.message = statusText();
