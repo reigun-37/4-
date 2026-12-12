@@ -4,15 +4,31 @@
 export const VERSION = document.querySelector('meta[name="build"]')?.content ?? '?';
 
 export const config = {
-  // 판정 기준 (ms). Day 3에서 사용.
-  judge: { perfect: 50, great: 100, good: 150 },
+  // 판정 (Day 3). 노트 시각과 누른 시각의 차이(ms)로 정한다. 순서대로 좁은 것부터.
+  //  ms: 이 범위 안이면 그 판정 / ratio: 점수 비율 / combo: 콤보 유지(true)·끊김(false) / gauge: 게이지 변화(%p, Day 24에서 사용)
+  //  Bad 범위보다 늦으면 Miss. Bad 범위보다 일찍 누르면 아무 판정 없음(헛누름).
+  judge: [
+    { name: 'Perfect', ms: 50,  ratio: 1.0, combo: true,  gauge: 2 },
+    { name: 'Great',   ms: 100, ratio: 0.7, combo: true,  gauge: 1 },
+    { name: 'Good',    ms: 150, ratio: 0.4, combo: true,  gauge: 0 },
+    { name: 'Bad',     ms: 200, ratio: 0.1, combo: false, gauge: -3 },
+  ],
+  miss: { name: 'Miss', ratio: 0, combo: false, gauge: -6 },
+  // 점수 만점. 점수 = 만점 × (판정 비율의 합 ÷ 전체 노트 수), 마지막에 반올림 → 전부 Perfect면 정확히 만점
+  maxScore: 1000000,
+  // 판정 글자가 화면에 남는 시간 (ms)
+  judgeTextMs: 600,
+  // 맞힌 노트가 판정선에서 번쩍이는 시간 (ms)
+  hitFlashMs: 180,
+  // 키 반응음 (누를 때마다). 나중에 다른 소리(파일 등)로 바꿀 때 여기만 고친다.
+  hitSound: { freq: 880, durationSec: 0.08, volume: 0.3 },
   // 노트 도달 시간 (ms): 중앙에서 판정선까지 걸리는 시간. 범위 500~1500, 기본 700.
   // 주소 뒤에 ?travel=500 처럼 붙이면 그 값으로 바로 시험해 볼 수 있다.
   noteTravelMs: 700,
-  // 판정선을 지난 노트가 더 날아가다 사라지는 시간 (ms). Day 3부터는 Miss 처리와 함께 쓴다.
-  notePassMs: 120,
-  // 데모 모드 (Day 2 확인용): 박자에 맞춰 노트를 계속 만든다
-  demo: { bpm: 120, stepBeats: 0.5, chordChance: 0.15, hitSound: false },
+  // 놓친 노트가 판정선을 지나 더 날아가며 흐려지는 시간 (ms). Bad 범위(200)보다 길어야 끝까지 보인다.
+  notePassMs: 300,
+  // 데모 모드: 박자에 맞춰 노트를 계속 만든다 (Day 3: 0.5초 간격, 10번째마다 동시 노트 2개)
+  demo: { bpm: 120, stepBeats: 1, chordEvery: 10, hitSound: false },
   // 원근 깊이: 클수록 중앙에서 더 작게 생겨 가까워질수록 급하게 커짐 (설계 원칙 3)
   perspectiveDepth: 8,
   // 노트 두께 (판정선 도착 시, px)

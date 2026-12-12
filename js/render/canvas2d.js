@@ -38,6 +38,7 @@ export class Canvas2DRenderer {
     this.drawJudgeLines(layout, style);
     this.drawSpawn(layout, state.pulse);
     this.drawNotes(layout, style, state);
+    this.drawFlashes(layout, style, state);
     this.drawText(layout, state);
   }
 
@@ -203,6 +204,23 @@ export class Canvas2DRenderer {
     }
   }
 
+  // 맞힌 노트 번쩍임: 판정선 위에 그 노트 모양을 면 색으로 두껍게 그렸다가 빠르게 사라짐
+  drawFlashes(layout, style, state) {
+    if (!state.flashes || !state.flashes.length) return;
+    const { ctx } = this;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const f of state.flashes) {
+      const grow = 1 + (1 - f.a) * 1.5; // 사라지면서 조금 두꺼워짐
+      this.drawNotes(layout, style, {
+        ...state,
+        notes: [{ key: f.key, t: 1, fade: f.a * 0.9 }],
+        noteThickness: state.noteThickness * 1.6 * grow,
+      });
+    }
+    ctx.restore();
+  }
+
   // 중앙 생성 영역 (터치하면 퍼지는 원)
   drawSpawn(layout, pulse) {
     const { ctx } = this;
@@ -231,21 +249,57 @@ export class Canvas2DRenderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    ctx.font = `bold ${Math.round(size * 0.06)}px system-ui, sans-serif`;
-    ctx.fillText('4면 리듬게임', cx, cy - r - size * 0.08);
+    const font = (k, bold = false) => `${bold ? 'bold ' : ''}${Math.round(size * k)}px system-ui, sans-serif`;
+    const hud = state.hud;
 
-    ctx.fillStyle = 'rgba(255,255,255,0.3)';
-    ctx.font = `${Math.round(size * 0.035)}px system-ui, sans-serif`;
-    ctx.fillText(state.message, cx, cy + r + size * 0.06);
+    // 원 위쪽: 판정 글자, 그 아래 빠름·느림
+    if (hud && hud.judge) {
+      const color = JUDGE_COLORS[hud.judge] || '255,255,255';
+      ctx.fillStyle = `rgba(${color},${0.55 * hud.alpha})`;
+      ctx.font = font(0.075 * (1 + 0.12 * hud.pop), true);
+      ctx.fillText(hud.judge.toUpperCase(), cx, cy - r - size * 0.12);
+      if (hud.timing) {
+        ctx.fillStyle = `rgba(${hud.timing === 'fast' ? '120,180,255' : '255,150,110'},${0.5 * hud.alpha})`;
+        ctx.font = font(0.035, true);
+        ctx.fillText(hud.timing === 'fast' ? 'FAST' : 'SLOW', cx, cy - r - size * 0.06);
+      }
+    }
+
+    // 원 아래쪽: 콤보, 점수
+    if (hud) {
+      if (hud.combo >= 2) {
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.font = font(0.07, true);
+        ctx.fillText(String(hud.combo), cx, cy + r + size * 0.07);
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.font = font(0.025, true);
+        ctx.fillText('COMBO', cx, cy + r + size * 0.115);
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.font = font(0.04, true);
+      ctx.fillText(String(hud.score).padStart(7, '0'), cx, cy + r + size * 0.17);
+    }
 
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.font = `${Math.round(size * 0.03)}px system-ui, sans-serif`;
+    ctx.font = font(0.028);
+    ctx.fillText(state.message, cx, cy + r + size * 0.23);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.font = font(0.025);
     const s = state.safe;
-    ctx.fillText(state.version, cx, cy + r + size * 0.12);
-    ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState}`, cx, cy + r + size * 0.17);
+    ctx.fillText(state.version, cx, cy + r + size * 0.27);
+    ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState}`, cx, cy + r + size * 0.31);
   }
 }
+
+// 판정 글자 색 (r,g,b)
+const JUDGE_COLORS = {
+  Perfect: '140,240,255',
+  Great: '130,255,150',
+  Good: '255,220,110',
+  Bad: '255,160,90',
+  Miss: '255,90,110',
+};
 
 // 판정선 위에서 한 레인이 차지하는 구간 (양 끝점). 모서리 레인은 판정선 끝(교차점)까지로 자름
 function laneSegment(layout, side, lane) {

@@ -7,6 +7,7 @@ import { computeLayout, hitKey } from './game/layout.js';
 import { ScrollMap } from './game/scrollmap.js';
 import { GameClock } from './game/clock.js';
 import { DemoSpawner } from './game/demo.js';
+import { Judge } from './game/judge.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
@@ -20,7 +21,9 @@ const travelMs = travelParam >= 500 && travelParam <= 1500 ? travelParam : confi
 
 // 게임 로직 쪽 노트 목록 (판정 시각만 가짐). 화면 위치는 매 프레임 스크롤 맵으로 계산한다.
 const game = {
-  notes: [],                  // { key, time }
+  notes: [],                  // { key, time, judged(판정 이름, 없으면 아직) }
+  judge: new Judge(config),   // 판정·콤보·점수
+  flashes: [],                // 맞힌 노트 번쩍임 { key, at }
   scroll: new ScrollMap(),    // 지금은 배속 1 하나. Day 37에 변속·정지 구간이 들어온다
   demo: new DemoSpawner(config.demo),
   demoOn: true,
@@ -36,6 +39,8 @@ const state = {
   layout: null,
   style: layoutConfig,
   notes: [],            // 그릴 노트 { key(layout.keys 번호), t(0=중앙, 1=판정선), fade }
+  flashes: [],          // 판정선 번쩍임 { key, a(0~1) }
+  hud: null,            // 가운데 글자 { judge, timing, alpha, combo, score }
   perspectiveDepth: config.perspectiveDepth,
   laneStripes: config.laneStripes,
   laneLights: config.laneLights,
@@ -72,6 +77,9 @@ canvas.addEventListener('pointerdown', (e) => {
   const hit = hitKey(state.layout, e.clientX - rect.left, e.clientY - rect.top);
   if (hit) {
     state.pressed[hit.id] = 1;
+    const now = clock.now();
+    const note = game.judge.press(game.notes, state.layout.keys.indexOf(hit), now);
+    if (note) game.flashes.push({ key: note.key, at: now });
   } else {
     // 가운데 원(손가락 크기만큼 여유)을 누를 때만 데모 멈춤/다시 시작
     const c = state.layout.center;
@@ -93,10 +101,13 @@ canvas.addEventListener('touchend', (e) => {
 
 function tryBeep() {
   const p = audio.unlock();
+  // 키 반응음: 판정과 상관없이 같은 소리 (config.hitSound에서 바꿈)
+  const { freq, durationSec, volume } = config.hitSound;
+  const play = () => audio.beep(freq, durationSec, null, volume);
   if (audio.ready) {
-    audio.beep();
+    play();
   } else {
-    p.then(() => audio.beep()).catch(() => {});
+    p.then(play).catch(() => {});
   }
 }
 
@@ -110,8 +121,12 @@ function updateNotes(now) {
       if (config.demo.hitSound && at !== null) audio.beep(660, 0.05, at, 0.12);
     }
   }
-  // 판정선을 지나 notePassMs가 지난 노트는 지움 (Day 3부터는 여기서 Miss 처리)
-  game.notes = game.notes.filter((n) => n.time + config.notePassMs > now);
+  // 판정 범위를 지난 노트는 Miss
+  game.judge.update(game.notes, now);
+  // 맞힌 노트는 바로 지우고, 놓친 노트는 판정선을 지나 notePassMs 동안 흐려지다 지움
+  game.notes = game.notes.filter((n) => !n.judged || (n.judged === 'Miss' && n.time + config.notePassMs > now));
+  game.flashes = game.flashes.filter((f) => now - f.at < config.hitFlashMs);
+  state.flashes = game.flashes.map((f) => ({ key: f.key, a: 1 - (now - f.at) / config.hitFlashMs }));
 
   const sNow = game.scroll.pos(now);
   state.notes = [];
@@ -120,11 +135,23 @@ function updateNotes(now) {
     const t = 1 - (game.scroll.pos(n.time) - sNow) / travelMs;
     if (t < 0) continue; // 아직 생성 전
     const over = (now - n.time) / config.notePassMs;
-    const fade = over > 0 ? Math.max(0, 1 - over) : Math.min(1, t * 8);
+    const fade = over > 0 ? Math.max(0, 1 - over) * 0.6 : Math.min(1, t * 8);
     state.notes.push({ key: n.key, t, fade });
   }
   // 먼(작은) 노트부터 그려서 가까운 노트가 위에 오게
   state.notes.sort((a, b) => a.t - b.t);
+
+  // 가운데 글자: 판정(잠깐 보였다 사라짐), 빠름·느림, 콤보, 점수
+  const j = game.judge;
+  const age = j.last ? now - j.last.at : Infinity;
+  state.hud = {
+    judge: age < config.judgeTextMs ? j.last.name : null,
+    timing: age < config.judgeTextMs ? j.last.timing : null,
+    alpha: age < config.judgeTextMs ? 1 - Math.max(0, age - config.judgeTextMs * 0.5) / (config.judgeTextMs * 0.5) : 0,
+    pop: Math.max(0, 1 - age / 120),   // 판정 직후 살짝 커졌다 돌아옴
+    combo: j.combo,
+    score: j.score,
+  };
 }
 
 let last = performance.now();
