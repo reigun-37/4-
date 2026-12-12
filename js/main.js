@@ -16,14 +16,29 @@ const state = {
   pulse: 0,
 };
 
+// 화면 반응은 누르는 순간(pointerdown)에 바로
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  audio.unlock();
-  audio.beep();
   state.taps += 1;
   state.pulse = 1;
-  state.message = '소리가 들리면 준비 완료!';
+  tryBeep();
 });
+
+// iPhone Safari는 손을 뗄 때(touchend)만 소리 잠금 해제를 허용하는 경우가 있어 한 번 더 시도
+canvas.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  if (!audio.ready) tryBeep();
+}, { passive: false });
+
+function tryBeep() {
+  const p = audio.unlock();
+  if (audio.ready) {
+    audio.beep();
+  } else {
+    p.then(() => audio.beep()).catch(() => {});
+  }
+  state.message = '소리가 들리면 준비 완료!';
+}
 
 window.addEventListener('resize', () => renderer.resize());
 
@@ -32,6 +47,7 @@ function frame(now) {
   const dt = (now - last) / 1000;
   last = now;
   state.pulse = Math.max(0, state.pulse - dt * 2);
+  state.audioState = audio.state;
   renderer.draw(state);
   requestAnimationFrame(frame);
 }

@@ -6,12 +6,30 @@ export class AudioEngine {
     this.ctx = null;
   }
 
+  // 터치(touchend/click 등 사용자 동작) 안에서 불러야 한다.
   unlock() {
     if (!this.ctx) {
+      // iPhone: 무음 스위치가 켜져 있어도 소리가 나도록 '재생' 모드로 설정 (Safari 16.4+)
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      } catch (e) { /* 지원 안 하면 무시 */ }
       const Ctx = window.AudioContext || window.webkitAudioContext;
       this.ctx = new Ctx();
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state !== 'running') {
+      // iOS 예전 버전: 아주 짧은 무음을 한 번 재생해야 소리가 풀린다
+      const buf = this.ctx.createBuffer(1, 1, 22050);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.ctx.destination);
+      src.start(0);
+      return this.ctx.resume();
+    }
+    return Promise.resolve();
+  }
+
+  get state() {
+    return this.ctx ? this.ctx.state : '없음';
   }
 
   get ready() {

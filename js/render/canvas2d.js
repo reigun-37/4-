@@ -69,5 +69,6 @@ export class Canvas2DRenderer {
     ctx.fillStyle = 'rgba(255,255,255,0.3)';
     ctx.font = `${Math.round(size * 0.03)}px system-ui, sans-serif`;
     ctx.fillText(`${state.version} · ${Math.round(w)}×${Math.round(h)}`, cx, cy + size * 0.15);
+    ctx.fillText(`소리: ${state.audioState}`, cx, cy + size * 0.20);
   }
 }
