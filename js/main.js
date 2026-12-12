@@ -4,22 +4,38 @@ import { VERSION, config, layoutConfig } from './config.js';
 import { AudioEngine } from './audio/audio.js';
 import { Canvas2DRenderer } from './render/canvas2d.js';
 import { computeLayout, hitKey } from './game/layout.js';
+import { ScrollMap } from './game/scrollmap.js';
+import { GameClock } from './game/clock.js';
+import { DemoSpawner } from './game/demo.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
 const renderer = new Canvas2DRenderer(canvas);
 const audio = new AudioEngine();
+const clock = new GameClock(audio);
+
+// 노트 도달 시간: 주소에 ?travel=500 처럼 붙이면 그 값(500~1500)으로 시험
+const travelParam = Number(new URLSearchParams(location.search).get('travel'));
+const travelMs = travelParam >= 500 && travelParam <= 1500 ? travelParam : config.noteTravelMs;
+
+// 게임 로직 쪽 노트 목록 (판정 시각만 가짐). 화면 위치는 매 프레임 스크롤 맵으로 계산한다.
+const game = {
+  notes: [],                  // { key, time }
+  scroll: new ScrollMap(),    // 지금은 배속 1 하나. Day 37에 변속·정지 구간이 들어온다
+  demo: new DemoSpawner(config.demo),
+  demoOn: true,
+};
 
 // 게임 상태: 그리기 코드와 분리해서 보관
 const state = {
   version: VERSION,
-  message: '판정선 바깥쪽을 눌러 보세요',
+  message: '',
   pulse: 0,
   pressed: {},          // 키 id → 눌림 밝기(0~1)
   safe: { top: 0, right: 0, bottom: 0, left: 0 },
   layout: null,
   style: layoutConfig,
-  notes: [],            // 날아가는 노트 { key(layout.keys 번호), t(0~1), fade }. Day 2에서 채움
+  notes: [],            // 그릴 노트 { key(layout.keys 번호), t(0=중앙, 1=판정선), fade }
   perspectiveDepth: config.perspectiveDepth,
   laneStripes: config.laneStripes,
   laneLights: config.laneLights,
@@ -57,7 +73,11 @@ canvas.addEventListener('pointerdown', (e) => {
   if (hit) {
     state.pressed[hit.id] = 1;
   } else {
+    // 키가 아닌 곳(가운데)을 누르면 데모 멈춤/다시 시작
     state.pulse = 1;
+    // (이미 나온 노트는 끝까지 날아가고, 새 노트만 멈춤)
+    game.demoOn = !game.demoOn;
+    game.demo.reset();
   }
   tryBeep();
 });
@@ -77,6 +97,33 @@ function tryBeep() {
   }
 }
 
+// 노트 만들기·지우기, 그리고 화면용 진행도(t) 계산
+function updateNotes(now) {
+  if (game.demoOn && state.layout) {
+    for (const n of game.demo.update(now, travelMs + 300, state.layout.keys.length)) {
+      game.notes.push(n);
+      // 노트가 판정선에 닿는 순간 소리 (타이밍 느낌 확인용)
+      const at = clock.toAudioTime(n.time + config.audioOffsetMs);
+      if (config.demo.hitSound && at !== null) audio.beep(660, 0.05, at, 0.12);
+    }
+  }
+  // 판정선을 지나 notePassMs가 지난 노트는 지움 (Day 3부터는 여기서 Miss 처리)
+  game.notes = game.notes.filter((n) => n.time + config.notePassMs > now);
+
+  const sNow = game.scroll.pos(now);
+  state.notes = [];
+  for (const n of game.notes) {
+    // 남은 스크롤 거리 / 도달 시간 → 0(중앙) ~ 1(판정선), 판정선을 지나면 1보다 큼
+    const t = 1 - (game.scroll.pos(n.time) - sNow) / travelMs;
+    if (t < 0) continue; // 아직 생성 전
+    const over = (now - n.time) / config.notePassMs;
+    const fade = over > 0 ? Math.max(0, 1 - over) : Math.min(1, t * 8);
+    state.notes.push({ key: n.key, t, fade });
+  }
+  // 먼(작은) 노트부터 그려서 가까운 노트가 위에 오게
+  state.notes.sort((a, b) => a.t - b.t);
+}
+
 let last = performance.now();
 function frame(now) {
   const dt = (now - last) / 1000;
@@ -85,7 +132,10 @@ function frame(now) {
   for (const k of Object.keys(state.pressed)) {
     state.pressed[k] = Math.max(0, state.pressed[k] - dt * 4);
   }
+  updateNotes(clock.now());
   state.audioState = audio.state;
+  state.message = (game.demoOn ? '데모 중 · 가운데 누르면 멈춤' : '데모 멈춤 · 가운데 누르면 시작')
+    + ` · ${travelMs / 1000}초`;
   renderer.draw(state);
   requestAnimationFrame(frame);
 }

@@ -41,14 +41,15 @@ export class AudioEngine {
     return this.ctx ? this.ctx.currentTime : 0;
   }
 
-  // 짧은 비프음. Day 0에서는 소리 출력 확인용.
-  beep(freq = 880, durationSec = 0.08) {
+  // 짧은 비프음. 소리 출력 확인용, 데모 모드에서는 노트 도착 소리.
+  // when: 소리를 낼 오디오 시각(초). 없으면 바로.
+  beep(freq = 880, durationSec = 0.08, when = null, volume = 0.3) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime;
+    const t = Math.max(when ?? 0, this.ctx.currentTime);
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.3, t);
+    gain.gain.setValueAtTime(volume, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + durationSec);
     osc.connect(gain).connect(this.ctx.destination);
     osc.start(t);
