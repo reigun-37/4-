@@ -22,6 +22,9 @@ const state = {
   style: layoutConfig,
   notes: [],            // [임시 테스트] { key(layout.keys 번호), t(0~1), fade }
   perspectiveDepth: config.perspectiveDepth,
+  // [비교 테스트] 레인 구분 방법: 주소 끝 ?lane=1~4 (0 = 없음)
+  //  1 바닥 줄무늬, 2 판정선 눈금, 3 노트 레인 빛, 4 레인 색 번갈아
+  laneAid: Number(new URLSearchParams(location.search).get('lane')) || 0,
   noteThickness: config.noteThickness,
 };
 

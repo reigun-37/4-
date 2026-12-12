@@ -30,10 +30,13 @@ export class Canvas2DRenderer {
     if (!layout) return;
 
     this.drawEdgeBars(style, w, h);
+    if (state.laneAid === 1) this.drawLaneStripes(layout);
+    if (state.laneAid === 3) this.drawLaneLights(layout, style, state.notes);
     this.drawGuides(layout, style);
     this.drawKeys(layout, state.pressed);
     this.drawLaneTicks(layout);
-    this.drawJudgeLines(layout, style);
+    this.drawJudgeLines(layout, style, state.laneAid);
+    if (state.laneAid === 2) this.drawLineTicks(layout, style);
     this.drawSpawn(layout, state.pulse);
     this.drawNotes(layout, style, state);
     this.drawText(layout, state);
@@ -56,6 +59,52 @@ export class Canvas2DRenderer {
     poly(c.bottom, [0, h, w, h, w - t, h - t, t, h - t]);
     poly(c.left,   [0, 0, t, t, t, h - t, 0, h]);
     poly(c.right,  [w, 0, w - t, t, w - t, h - t, w, h]);
+  }
+
+  // [구분 1] 바닥 줄무늬: 레인을 하나 걸러 아주 연하게 칠함
+  drawLaneStripes(layout) {
+    const { ctx } = this;
+    ctx.fillStyle = 'rgba(255,255,255,0.045)';
+    for (const side of Object.keys(layout.lanes)) {
+      layout.lanes[side].forEach((_, i) => {
+        if (i % 2 === 1) fillWedge(ctx, layout, side, i);
+      });
+    }
+  }
+
+  // [구분 3] 노트가 날아가는 레인을 그 면 색으로 은은하게 밝힘 (가까워질수록 진하게)
+  drawLaneLights(layout, style, notes) {
+    const { ctx } = this;
+    for (const n of notes) {
+      const key = layout.keys[n.key];
+      if (!key) continue;
+      for (const { side, lane } of key.lanes) {
+        ctx.fillStyle = hexA(style.colors[side], (0.04 + 0.12 * n.t) * n.fade);
+        fillWedge(ctx, layout, side, lane);
+      }
+    }
+  }
+
+  // [구분 2] 판정선 위 레인 경계에 짧은 눈금
+  drawLineTicks(layout, style) {
+    const { ctx } = this;
+    const { xs, ys } = layout.grid;
+    const ln = layout.lines;
+    const len = 9;
+    ctx.lineWidth = 2;
+    for (const side of Object.keys(ln)) {
+      const l = ln[side];
+      ctx.strokeStyle = style.colors[side];
+      ctx.beginPath();
+      if (side === 'top' || side === 'bottom') {
+        for (const x of xs.slice(2, -2)) { ctx.moveTo(x, l.y1 - len); ctx.lineTo(x, l.y1 + len); }
+        // 모서리 레인 경계
+        for (const x of [xs[1], xs[xs.length - 2]]) { ctx.moveTo(x, l.y1 - len); ctx.lineTo(x, l.y1 + len); }
+      } else {
+        for (const y of ys.slice(1, -1)) { ctx.moveTo(l.x1 - len, y); ctx.lineTo(l.x1 + len, y); }
+      }
+      ctx.stroke();
+    }
   }
 
   // 원근선: 중앙에서 각 면 판정선 위의 레인 경계로 뻗는 연한 선 (맨 끝 두 줄은 모서리에서 겹쳐 보기 힘들어 뺌)
@@ -107,10 +156,24 @@ export class Canvas2DRenderer {
   }
 
   // 판정선 4개: 서로 만나는 점(모서리 교차점)까지만 그림
-  drawJudgeLines(layout, style) {
+  drawJudgeLines(layout, style, laneAid) {
     const { ctx } = this;
     ctx.lineWidth = style.lineWidth;
     ctx.lineCap = 'butt';
+    if (laneAid === 4) {
+      // [구분 4] 레인마다 색을 진하게·연하게 번갈아
+      for (const side of ['left', 'right', 'top', 'bottom']) {
+        layout.lanes[side].forEach((_, i) => {
+          const seg = laneSegment(layout, side, i);
+          ctx.strokeStyle = laneShade(style.colors[side], i);
+          ctx.beginPath();
+          ctx.moveTo(seg.a.x, seg.a.y);
+          ctx.lineTo(seg.b.x, seg.b.y);
+          ctx.stroke();
+        });
+      }
+      return;
+    }
     for (const side of ['left', 'right', 'top', 'bottom']) {
       const l = layout.lines[side];
       ctx.strokeStyle = style.colors[side];
@@ -150,7 +213,8 @@ export class Canvas2DRenderer {
         b = ext(b, bIsCorner ? th / 2 : -gap);
         const out = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[side];
         const h = th / 2;
-        ctx.fillStyle = hexA(style.colors[side], 0.95 * n.fade);
+        const base = state.laneAid === 4 ? laneShade(style.colors[side], lane) : style.colors[side];
+        ctx.fillStyle = withAlpha(base, 0.95 * n.fade);
         ctx.beginPath();
         ctx.moveTo(a.x - out[0] * h, a.y - out[1] * h);
         ctx.lineTo(b.x - out[0] * h, b.y - out[1] * h);
@@ -236,6 +300,32 @@ function laneSegment(layout, side, lane) {
     a: { x: ln.x1, y: clamp(ys[lane], ln.y1, ln.y2) },
     b: { x: ln.x1, y: clamp(ys[lane + 1], ln.y1, ln.y2) },
   };
+}
+
+// 중앙에서 한 레인의 판정선 구간까지 이어지는 부채꼴(삼각형) 칠하기
+function fillWedge(ctx, layout, side, lane) {
+  const { a, b } = laneSegment(layout, side, lane);
+  const { x, y } = layout.center;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// [구분 4] 짝수 번째 레인은 원래 색, 홀수 번째 레인은 흰색을 섞어 연하게
+function laneShade(hex, lane) {
+  if (lane % 2 === 0) return hex;
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c) => Math.round(c + (255 - c) * 0.55);
+  return `rgb(${mix((n >> 16) & 255)},${mix((n >> 8) & 255)},${mix(n & 255)})`;
+}
+
+// '#rrggbb' 또는 'rgb(r,g,b)' 색에 투명도 붙이기
+function withAlpha(color, a) {
+  if (color.startsWith('#')) return hexA(color, a);
+  return color.replace('rgb(', 'rgba(').replace(')', `,${a})`);
 }
 
 // 모서리 키의 판정선 교차점
