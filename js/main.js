@@ -9,6 +9,7 @@ import { GameClock } from './game/clock.js';
 import { DemoSpawner } from './game/demo.js';
 import { Judge } from './game/judge.js';
 import { loadChart, chartKey } from './chart/chart.js';
+import { AutoPlayer } from './game/autoplay.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
@@ -24,6 +25,9 @@ const travelMs = travelParam >= 500 && travelParam <= 1500 ? travelParam : confi
 const params = new URLSearchParams(location.search);
 const chartUrl = config.testChart;
 const demoMode = params.get('demo') === '1';
+// 자동 플레이 (Day 5): 주소 뒤 ?auto=1 이면 컴퓨터가 정확한 시각에 대신 친다
+const autoMode = !demoMode && params.get('auto') === '1';
+const bot = new AutoPlayer(config.autoplay);
 
 // 게임 로직 쪽 노트 목록 (판정 시각만 가짐). 화면 위치는 매 프레임 스크롤 맵으로 계산한다.
 const game = {
@@ -117,6 +121,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const hit = hitKey(state.layout, e.clientX - rect.left, e.clientY - rect.top);
   if (hit) {
     state.pressed[hit.id] = 1;
+    if (autoMode) { tryBeep(); return; } // 자동 플레이 중에는 손으로 누른 키는 판정하지 않음
     const now = clock.now();
     const note = game.judge.press(game.notes, state.layout.keys.indexOf(hit), now);
     if (note) game.flashes.push({ key: note.key, at: now });
@@ -157,6 +162,12 @@ function tryBeep() {
   }
 }
 
+// 자동 플레이 타격음: 노트 시각에 맞춰 오디오에 예약 (손으로 칠 때와 같은 소리)
+function scheduleHitSound(n) {
+  const { freq, durationSec, volume } = config.hitSound;
+  audio.beep(freq, durationSec, clock.toAudioTime(n.time), volume);
+}
+
 // 노트 만들기·지우기, 그리고 화면용 진행도(t) 계산
 function updateNotes(now) {
   if (game.demoOn && state.layout) {
@@ -166,6 +177,15 @@ function updateNotes(now) {
       const at = clock.toAudioTime(n.time + config.audioOffsetMs);
       if (config.demo.hitSound && at !== null) audio.beep(660, 0.05, at, 0.12);
     }
+  }
+  // 자동 플레이: 노트 시각에 맞춰 대신 누름 (판정은 노트 시각 그대로 → 늦음 0ms)
+  if (autoMode && game.play === 'playing') {
+    bot.update(game.notes, now, scheduleHitSound, (n) => {
+      const key = state.layout.keys[n.key];
+      if (key) state.pressed[key.id] = 1;
+      const hit = game.judge.press(game.notes, n.key, n.time);
+      if (hit) game.flashes.push({ key: hit.key, at: n.time });
+    });
   }
   // 판정 범위를 지난 노트는 Miss
   game.judge.update(game.notes, now);
@@ -209,17 +229,31 @@ function statusText() {
   }
   const c = game.chart;
   const name = c ? `${c.name} · 난이도 ${c.difficulty}` : '';
+  const auto = autoMode ? '자동 플레이 · ' : '';
   switch (game.play) {
     case 'loading': return '채보 불러오는 중…';
     case 'error': return `채보 오류: ${game.chartError}`;
-    case 'ready': return `${name} · 가운데 누르면 시작`;
-    case 'playing': return `${name} · 가운데 누르면 멈춤`;
+    case 'ready': return `${auto}${name} · 가운데 누르면 시작`;
+    case 'playing': return `${auto}${name} · 가운데 누르면 멈춤`;
     case 'done': {
       const j = game.judge;
-      return `끝! 최대 콤보 ${j.maxCombo} · 가운데 누르면 다시`;
+      return `${auto}끝! 최대 콤보 ${j.maxCombo} · 가운데 누르면 다시`;
     }
   }
   return '';
+}
+
+// 채보가 끝났을 때 가운데 위쪽에 띄우는 결과 (Day 5)
+function resultText() {
+  const j = game.judge;
+  const names = [...config.judge.map((w) => w.name), config.miss.name];
+  const allPerfect = j.total > 0 && (j.counts.Perfect || 0) === j.total;
+  return {
+    title: allPerfect ? 'ALL PERFECT' : 'RESULT',
+    good: allPerfect,
+    line: names.map((n) => `${n} ${j.counts[n] || 0}`).join(' · '),
+    detail: `점수 ${j.score.toLocaleString()} · 최대 콤보 ${j.maxCombo}/${j.total} · 빠름 ${j.fast} · 느림 ${j.slow}`,
+  };
 }
 
 let last = performance.now();
@@ -233,6 +267,7 @@ function frame(now) {
   updateNotes(clock.now());
   state.audioState = audio.state;
   state.message = statusText();
+  state.result = autoMode && game.play === 'done' ? resultText() : null; // 결과는 자동 플레이에서만 (일반 플레이 화면은 그대로)
   renderer.draw(state);
   requestAnimationFrame(frame);
 }

@@ -40,6 +40,8 @@ export const config = {
   // 레인 구분 보조 (기본 꺼짐, Day 23 설정 화면에서 켜고 끌 수 있게 연결)
   laneStripes: false, // 바닥 줄무늬: 레인을 하나 걸러 아주 연하게 칠함
   laneLights: false,  // 노트 레인 빛: 노트가 날아가는 레인을 그 면 색으로 은은하게 밝힘
+  // 자동 플레이 (주소 뒤 ?auto=1, Day 5). soundLeadMs: 타격음을 이만큼 먼저 오디오에 예약 (프레임 지연으로 소리가 늦지 않게)
+  autoplay: { soundLeadMs: 100 },
   // 소리 지연 보정 (ms). Day 17에서 사용.
   audioOffsetMs: 0,
 };

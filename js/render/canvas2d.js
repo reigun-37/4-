@@ -267,6 +267,20 @@ export class Canvas2DRenderer {
       }
     }
 
+    // 채보 끝 결과 (Day 5): 원 위쪽, 판정 글자 자리에 연하게
+    if (state.result) {
+      const res = state.result;
+      ctx.fillStyle = res.good ? 'rgba(140,240,255,0.6)' : 'rgba(255,255,255,0.5)';
+      ctx.font = font(0.06, true);
+      ctx.fillText(res.title, cx, cy - r - size * 0.17);
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.font = font(0.026, true);
+      ctx.fillText(res.line, cx, cy - r - size * 0.11);
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.font = font(0.024);
+      ctx.fillText(res.detail, cx, cy - r - size * 0.07);
+    }
+
     // 원 아래쪽: 콤보, 점수
     if (hud) {
       if (hud.combo >= 2) {
