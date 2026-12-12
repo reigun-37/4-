@@ -57,17 +57,17 @@ export class Canvas2DRenderer {
     poly(c.right,  [w, 0, w - t, t, w - t, h - t, w, h]);
   }
 
-  // 원근선: 중앙에서 각 면 판정선 위의 레인 경계로 뻗는 연한 선
+  // 원근선: 중앙에서 각 면 판정선 위의 레인 경계로 뻗는 연한 선 (맨 끝 두 줄은 모서리에서 겹쳐 보기 힘들어 뺌)
   drawGuides(layout, style) {
     const { ctx } = this;
     const { x: cx, y: cy } = layout.center;
     const { xs, ys } = layout.grid;
     const ln = layout.lines;
     const ends = {
-      top: xs.map((x) => [x, ln.top.y1]),
-      bottom: xs.map((x) => [x, ln.bottom.y1]),
-      left: ys.map((y) => [ln.left.x1, y]),
-      right: ys.map((y) => [ln.right.x1, y]),
+      top: xs.slice(1, -1).map((x) => [x, ln.top.y1]),
+      bottom: xs.slice(1, -1).map((x) => [x, ln.bottom.y1]),
+      left: ys.slice(1, -1).map((y) => [ln.left.x1, y]),
+      right: ys.slice(1, -1).map((y) => [ln.right.x1, y]),
     };
     ctx.lineWidth = 1;
     for (const side of Object.keys(ends)) {
