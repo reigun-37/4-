@@ -11,10 +11,10 @@ export function computeLayout(w, h, safe, cfg) {
   const B = h - safe.bottom - m;
   const d = Math.round(short * cfg.keyDepth);
 
-  // 상·하 키 영역은 좌우 키 영역 사이, 좌·우 키 영역은 상하 키 영역 사이에 놓아 서로 겹치지 않게 한다
+  // 상·하 키 영역은 화면 폭 전체, 좌·우 키 영역은 상하 키 영역 사이에 놓아 서로 겹치지 않게 한다
   const areas = {
-    top:    { x: L + d, y: T,     w: R - L - 2 * d, h: d },
-    bottom: { x: L + d, y: B - d, w: R - L - 2 * d, h: d },
+    top:    { x: L, y: T,     w: R - L, h: d },
+    bottom: { x: L, y: B - d, w: R - L, h: d },
     left:   { x: L,     y: T + d, w: d, h: B - T - 2 * d },
     right:  { x: R - d, y: T + d, w: d, h: B - T - 2 * d },
   };

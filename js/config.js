@@ -1,6 +1,6 @@
 // 게임 설정값. 숫자는 코드에 직접 쓰지 말고 여기서 관리한다 (계획서 3장 설계 원칙 5).
 
-export const VERSION = 'Day 1 (화면 골격)';
+export const VERSION = 'Day 1 (키 폭 수정)';
 
 export const config = {
   // 판정 기준 (ms). Day 3에서 사용.
