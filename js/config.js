@@ -55,22 +55,9 @@ export const config = {
   audioOffsetMs: 0,
 };
 
-// 화면 배치 값 (Day 9에 data/layout.json으로 옮긴다).
-export const layoutConfig = {
-  // 면별 레인 개수 (모서리 칸은 두 면이 함께 쓰므로 서로 다른 키는 16개)
-  lanes: { top: 4, bottom: 4, left: 6, right: 6 },
-  // 안전 영역(노치·홈 바) 바깥에 추가로 두는 여백 (px)
-  edgeMargin: 16,
-  // 화면 끝 → 판정선 거리: 화면 짧은 변 대비 비율
-  lineInset: 0.10,
-  // 누르는 칸이 판정선 안쪽으로 더 들어오는 길이: 화면 짧은 변 대비 비율
-  touchInward: 0.06,
-  // 판정선 굵기 (px)
-  lineWidth: 3,
-  // 중앙 생성 영역 반지름: 화면 짧은 변 대비 비율
-  spawnRadius: 0.06,
-  // 화면 가장자리 색 띠 두께 (px)
-  edgeBar: 6,
-  // 면별 색
-  colors: { top: '#ff5c7a', bottom: '#4fd1ff', left: '#ffd166', right: '#7cf29c' },
+// 화면 배치 (면별 레인 수, 판정선 위치, 면 색 등)는 Day 9부터 data/layout.json에 있다.
+// 고치는 법: docs/layout-guide.md
+export const layoutFiles = {
+  main: 'data/layout.json',       // 평소 배치
+  test: 'data/layout-test.json',  // 시험 배치 (주소 뒤 ?layout=test). main 위에 이 파일에 적은 값만 덮어씀
 };

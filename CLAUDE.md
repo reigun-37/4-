@@ -60,16 +60,22 @@
 
 ## 파일 구조
 
-현재 (Day 8):
+현재 (Day 9):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
 css/style.css         전체 화면, 터치 기본 동작 차단
-js/main.js            진입점: 상태·렌더러·오디오 연결
+js/main.js            진입점: 각 부분을 만들어 연결하고 매 프레임 순서대로 부름
+js/input/touch.js     터치 입력: 손가락→키, 누름·뗌·미끄러짐, 터치 보호 (Day 9 분리)
+js/game/play.js       채보 진행: 채보 읽기·시작·멈춤, 판정 연결, 자동 플레이, 데모 노트 (Day 9 분리)
+js/game/view.js       화면 표시 정보: 노트 진행도, 가운데 글자, 안내 글자, 결과 (Day 9 분리)
+js/audio/hitsound.js  키 반응음 (Day 9 분리)
 js/config.js          설정값 (판정 기준, 도달 시간, 지연 보정, 버전)
 js/audio/audio.js     Web Audio 래퍼 (터치 시 잠금 해제, 비프음)
 js/render/canvas2d.js Canvas 2D 렌더러 (그리기만 담당)
-js/game/layout.js     화면 배치 계산 (중앙 생성 영역, 판정선, 격자 레인, 모서리 공유 키)
+js/game/layout.js     배치 설정 읽기·확인 + 화면 배치 계산 (중앙 생성 영역, 판정선, 격자 레인, 모서리 공유 키)
+data/layout.json      면·레인 설정: 레인 수 4/4/6/6, 판정선 위치, 면 색 (Day 9)
+data/layout-test.json 시험 배치(?layout=test): layout.json 위에 덮어쓸 값만 (지금 좌우 8칸)
 js/game/scrollmap.js  스크롤 맵: 시간 → 노트 화면 위치 (변속·정지 구간을 넣을 수 있는 구조)
 js/game/clock.js      게임 시계 (오디오 재생 시각 기준, 소리 켜기 전엔 화면 시계)
 js/game/demo.js       데모 모드(?demo=1): 박자에 맞춰 노트를 계속 만듦 (0.5초 간격, 10번째마다 동시 노트)
@@ -80,6 +86,7 @@ songs/test/           테스트 채보 (chart-beat.json, 박자 단위. 채보 �
                       chart-long.json 롱노트 시험 채보 (?chart=long)
 docs/chart-format.md  채보 파일 형식 설명
 docs/chart-guide.md   채보 쉬운 가이드 (사용자용, 폰에서 고치는 법 포함)
+docs/layout-guide.md  배치 설정 쉬운 가이드 (사용자용, 코드 파일 역할 표 포함)
 docs/plan.md          전체 개발 계획서
 docs/versions.md      Day별 버전 목록 (Day 끝날 때 한 줄 추가)
 .nojekyll             GitHub Pages가 파일을 그대로 배포하도록
@@ -88,8 +95,7 @@ docs/versions.md      Day별 버전 목록 (Day 끝날 때 한 줄 추가)
 앞으로 추가될 구조 (계획서 기준, 해당 Day에 만든다):
 
 ```
-js/game/              게임 로직: 판정, 점수, 스크롤 맵, 기믹 타임라인 (Day 2~, Day 9 분리)
-data/layout.json      면·레인 설정 4/4/6/6 (Day 9)
+js/game/timeline.js   기믹 타임라인 (Day 36~)
 songs/songs.json      곡 목록 (Day 25)
 songs/<곡>/           음원 + chart*.json (곡 1개 = 폴더 1개)
 editor.html           채보 에디터 (Day 29~)

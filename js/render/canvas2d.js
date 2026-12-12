@@ -27,7 +27,10 @@ export class Canvas2DRenderer {
     const { layout, style } = state;
     ctx.fillStyle = '#0b0d14';
     ctx.fillRect(0, 0, w, h);
-    if (!layout) return;
+    if (!layout) {
+      if (state.fatal) this.drawFatal(state.fatal, state.version, w, h);
+      return;
+    }
 
     this.drawEdgeBars(style, w, h);
     if (state.laneStripes) this.drawLaneStripes(layout);
@@ -41,6 +44,20 @@ export class Canvas2DRenderer {
     this.drawNotes(layout, style, { ...state, notes: withLongTails(state.notes) });
     this.drawFlashes(layout, style, state);
     this.drawText(layout, state);
+  }
+
+  // 설정 파일 오류 (Day 9): 게임을 그릴 수 없을 때 가운데에 오류 글자만
+  drawFatal(msg, version, w, h) {
+    const { ctx } = this;
+    const size = Math.min(w, h);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,140,140,0.9)';
+    ctx.font = `bold ${Math.round(size * 0.04)}px system-ui, sans-serif`;
+    ctx.fillText(msg, w / 2, h / 2, w * 0.92);
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.font = `${Math.round(size * 0.03)}px system-ui, sans-serif`;
+    ctx.fillText(version, w / 2, h / 2 + size * 0.07);
   }
 
   // 화면 가장자리 색 띠: 각 면이 모서리까지 닿고, 모서리는 대각선으로 나눈다

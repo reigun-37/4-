@@ -1,0 +1,139 @@
+// 채보 진행 (Day 9에 main.js에서 분리). 그리기와 터치는 모른다.
+// 채보 읽기·시작·멈춤, 노트 목록, 판정 연결, 자동 플레이, 데모 노트 만들기를 맡는다.
+// 노트는 판정 시각(time)만 가진다. 화면 위치는 js/game/view.js가 매 프레임 계산한다.
+
+import { Judge } from './judge.js';
+import { ScrollMap } from './scrollmap.js';
+import { DemoSpawner } from './demo.js';
+import { AutoPlayer } from './autoplay.js';
+import { loadChart, chartKey } from '../chart/chart.js';
+
+export class ChartPlay {
+  // opts: { demoMode, autoMode, tickText, travelMs }
+  constructor(config, opts, clock, audio, hitSound) {
+    this.config = config;
+    this.opts = opts;
+    this.clock = clock;
+    this.audio = audio;
+    this.hitSound = hitSound;
+    this.notes = [];                  // { key, time, judged(판정 이름, 없으면 아직) } (+ 롱노트 칸)
+    this.judge = new Judge(config);   // 판정·콤보·점수 (롱노트 틱·끝 포함)
+    this.flashes = [];                // 맞힌 노트 번쩍임 { key, at, soft }
+    this.scroll = new ScrollMap();    // 지금은 배속 1 하나. Day 37에 변속·정지 구간이 들어온다
+    this.demo = new DemoSpawner(config.demo);
+    this.demoOn = opts.demoMode;
+    this.bot = new AutoPlayer(config.autoplay);
+    this.chart = null;                // 읽은 채보 (loadChart 결과)
+    this.chartError = '';             // 채보 파일 문제 (화면에 보여 줌)
+    this.status = 'loading';          // 채보 진행: loading | ready | playing | done | error
+    this.startAt = 0;                 // 채보 0초가 되는 게임 시각 (ms)
+    this.layout = null;               // 화면 배치 (면·레인 → 키 번호 바꿀 때 씀)
+  }
+
+  // 채보 파일 읽기. 면·레인 번호가 화면 배치와 맞는지도 미리 확인한다.
+  load(url) {
+    loadChart(url, this.config.longNote.tickBeats).then((chart) => {
+      const busyUntil = new Map(); // 키 → 그 키 롱노트가 끝나는 시각 (같은 레인에서 롱노트와 겹치는 노트 찾기)
+      for (const [i, n] of chart.notes.entries()) {
+        let k;
+        try { k = chartKey(this.layout, n.side, n.lane); } catch (e) { throw new Error(`${i + 1}번째 노트(시간순): ${e.message}`); }
+        if (n.time <= (busyUntil.get(k) ?? -Infinity)) throw new Error(`${i + 1}번째 노트(시간순): 같은 레인의 롱노트와 겹침`);
+        if (n.type === 'long') busyUntil.set(k, n.endTime);
+      }
+      this.chart = chart;
+      this.status = 'ready';
+    }).catch((e) => {
+      this.chartError = e.message;
+      this.status = 'error';
+    });
+  }
+
+  // 채보 시작: 지금부터 config.chartLeadMs 뒤가 채보의 0초
+  start(now) {
+    const c = this.chart;
+    this.startAt = now + this.config.chartLeadMs;
+    this.notes = c.notes.map((n) => {
+      const note = { key: chartKey(this.layout, n.side, n.lane), time: this.startAt + n.time, type: n.type };
+      if (n.type === 'long') {
+        // hold: 'wait'(시작 전) | 'holding'(누르는 중) | 'released'(뗌, 다시 잡기 기다림)
+        //       | 'missed'(시작이나 중간을 놓침, 다시 잡기 기다림) | 'done'(끝 판정 받음) | 'broken'(실패)
+        Object.assign(note, { endTime: this.startAt + n.endTime, ticks: n.ticks.map((t) => this.startAt + t), tickIdx: 0, hold: 'wait' });
+      }
+      return note;
+    });
+    this.judge.reset();
+    this.judge.showTickText = this.opts.tickText;
+    this.judge.setTotal(Judge.unitCount(this.notes));
+    this.flashes = [];
+    this.status = 'playing';
+  }
+
+  stop() {
+    this.notes = [];
+    this.status = 'ready';
+  }
+
+  // 가운데 원을 눌렀을 때: 데모는 멈춤/다시 시작, 채보는 시작/멈춤
+  centerPressed(now) {
+    if (this.opts.demoMode) {
+      // (이미 나온 노트는 끝까지 날아가고, 새 노트만 멈춤)
+      this.demoOn = !this.demoOn;
+      this.demo.reset();
+    } else if (this.status === 'ready' || this.status === 'done') {
+      this.start(now);
+    } else if (this.status === 'playing') {
+      this.stop();
+    }
+  }
+
+  // 키를 누름 (k: layout.keys 번호). 맞힌 노트는 판정선 번쩍임
+  press(k, now) {
+    const note = this.judge.press(this.notes, k, now);
+    if (note) this.flashes.push({ key: note.key, at: now });
+  }
+
+  // 키를 뗌 (롱노트 판정, Day 8)
+  release(k, now) {
+    this.judge.release(this.notes, k, now);
+  }
+
+  // 이 키의 롱노트를 지금 누르고 있는지
+  isHolding(k) {
+    return this.notes.some((n) => n.type === 'long' && n.key === k && n.hold === 'holding');
+  }
+
+  // 매 프레임: 노트 만들기·자동 플레이·판정·지우기
+  // onAutoPress(k): 자동 플레이가 누른 키 (화면에서 키 불빛 켜기용)
+  update(now, onAutoPress) {
+    const { config } = this;
+    if (this.demoOn && this.layout) {
+      for (const n of this.demo.update(now, this.opts.travelMs + 300, this.layout.keys.length)) {
+        this.notes.push(n);
+        // 노트가 판정선에 닿는 순간 소리 (타이밍 느낌 확인용)
+        const at = this.clock.toAudioTime(n.time + config.audioOffsetMs);
+        if (config.demo.hitSound && at !== null) this.audio.beep(660, 0.05, at, 0.12);
+      }
+    }
+    // 자동 플레이: 노트 시각에 맞춰 대신 누름 (판정은 노트 시각 그대로 → 늦음 0ms)
+    if (this.opts.autoMode && this.status === 'playing') {
+      this.bot.update(this.notes, now, (n) => this.hitSound.at(n.time), (n) => {
+        onAutoPress(n.key);
+        this.press(n.key, n.time);
+      }, (n) => {
+        // 롱노트 끝점에 정확히 뗌
+        this.release(n.key, n.endTime);
+      });
+    }
+    // 판정 범위를 지난 노트는 Miss, 롱노트 틱·끝 판정 (틱 성공 때마다 판정선 번쩍임)
+    this.judge.update(this.notes, now, (n, at) => this.flashes.push({ key: n.key, at, soft: true }));
+    // 채보 끝: 마지막 노트가 지나고 1초 뒤
+    if (this.status === 'playing' && now > this.startAt + this.chart.end + 1000) this.status = 'done';
+    // 맞힌 노트는 바로 지우고, 놓친 노트는 판정선을 지나 notePassMs 동안 흐려지다 지움
+    // 롱노트: 성공하면 바로 지우고, 실패하면 끝부분이 판정선을 지나 notePassMs 뒤에 지움
+    this.notes = this.notes.filter((n) => {
+      if (n.type === 'long') return n.hold !== 'done' && !(n.hold === 'broken' && n.endTime + config.notePassMs <= now);
+      return !n.judged || (n.judged === 'Miss' && n.time + config.notePassMs > now);
+    });
+    this.flashes = this.flashes.filter((f) => now - f.at < config.hitFlashMs);
+  }
+}

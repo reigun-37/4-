@@ -6,6 +6,8 @@
 //  - 판정선은 화면 가장자리 가까이(lineInset)에 있고, 네 판정선이 모서리에서 만나 네모를 이룬다.
 //  - 누르는 칸은 화면 끝 ~ 판정선 안쪽 조금(touchInward)까지.
 //  - 모서리 칸은 두 면이 함께 쓰는 키다 (예: 하단 1번 = 좌측 6번). 그래서 서로 다른 키는 모두 16개.
+//
+// 배치 숫자(레인 수, 판정선 위치, 면 색 등)는 data/layout.json에서 읽는다 (Day 9, loadLayout).
 
 const SIDES = ['top', 'bottom', 'left', 'right'];
 
@@ -81,3 +83,48 @@ export function hitKey(layout, x, y) {
 }
 
 export { SIDES };
+
+// 배치 설정 파일 읽기 (Day 9). 문제가 있으면 쉬운 한국어 오류를 던진다.
+// overrideUrl: 시험 배치 파일. 기본 파일 위에 거기 적은 값만 덮어쓴다 (lanes, colors는 면별로).
+export async function loadLayout(url, overrideUrl = null) {
+  const cfg = await readJson(url);
+  if (overrideUrl) {
+    const over = await readJson(overrideUrl);
+    for (const [k, v] of Object.entries(over)) {
+      cfg[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...cfg[k], ...v } : v;
+    }
+  }
+  checkLayout(cfg);
+  return cfg;
+}
+
+async function readJson(url) {
+  let text;
+  try {
+    const res = await fetch(url, { cache: 'no-cache' }); // 고친 설정이 바로 반영되도록
+    if (!res.ok) throw new Error(res.status);
+    text = await res.text();
+  } catch (e) {
+    throw new Error(`배치 파일을 못 찾음 (${url})`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    throw new Error(`배치 파일 글자 오류 (${url}: 쉼표·괄호·따옴표 확인)`);
+  }
+}
+
+function checkLayout(cfg) {
+  const ko = { top: '상단', bottom: '하단', left: '좌측', right: '우측' };
+  for (const side of SIDES) {
+    const n = cfg.lanes?.[side];
+    if (!Number.isInteger(n) || n < 3) throw new Error(`lanes의 ${side}(${ko[side]})는 3 이상의 정수 (모서리 2칸 포함)`);
+    if (!/^#[0-9a-fA-F]{6}$/.test(cfg.colors?.[side] ?? '')) throw new Error(`colors의 ${side}(${ko[side]})는 #ff5c7a 같은 색 코드`);
+  }
+  // 레인이 격자라서 마주 보는 면은 칸 수가 같아야 한다
+  if (cfg.lanes.top !== cfg.lanes.bottom) throw new Error('lanes의 top과 bottom은 같은 수여야 함');
+  if (cfg.lanes.left !== cfg.lanes.right) throw new Error('lanes의 left와 right는 같은 수여야 함');
+  for (const k of ['lineInset', 'touchInward', 'lineWidth', 'edgeMargin', 'spawnRadius', 'edgeBar']) {
+    if (typeof cfg[k] !== 'number' || cfg[k] < 0) throw new Error(`${k}는 0 이상의 숫자`);
+  }
+}

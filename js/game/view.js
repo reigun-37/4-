@@ -1,0 +1,85 @@
+// 화면 표시 정보 만들기 (Day 9에 main.js에서 분리).
+// 게임 상태(ChartPlay)를 읽어서 렌더러가 그릴 값(state)으로 바꾼다. 판정·점수는 바꾸지 않는다.
+//  - 노트 진행도 t (0=중앙, 1=판정선): 스크롤 맵으로 계산 (변속·정지 기믹이 판정을 흔들지 않게)
+//  - 판정선 번쩍임, 가운데 글자(판정·콤보·점수), 아래 안내 글자, 끝난 뒤 결과
+
+export function updateView(state, play, now, config, opts) {
+  // 롱노트 틱 번쩍임(soft)은 누르고 있는 동안 계속 나오므로 연하게
+  state.flashes = play.flashes.map((f) => ({ key: f.key, a: (1 - (now - f.at) / config.hitFlashMs) * (f.soft ? 0.35 : 1) }));
+
+  const { travelMs } = opts;
+  const sNow = play.scroll.pos(now);
+  state.notes = [];
+  // 남은 스크롤 거리 / 도달 시간 → 0(중앙) ~ 1(판정선), 판정선을 지나면 1보다 큼
+  const progress = (time) => 1 - (play.scroll.pos(time) - sNow) / travelMs;
+  for (const n of play.notes) {
+    let t = progress(n.time);
+    if (t < 0) continue; // 아직 생성 전
+    if (n.type === 'long') {
+      // 롱노트: 시작(머리)~끝(꼬리) 사이를 띠로. 누르는 동안 머리는 판정선에 붙어 있음
+      const active = n.hold === 'holding' || n.hold === 'released';
+      const broken = n.hold === 'broken' || n.hold === 'missed';
+      const maxT = 1 + config.notePassMs / travelMs; // 실패한 롱노트 머리가 너무 멀리 가지 않게
+      t = active ? Math.min(t, 1) : Math.min(t, maxT);
+      const tEnd = Math.max(0, progress(n.endTime));
+      const over = (now - n.endTime) / config.notePassMs;
+      let fade = Math.min(1, t * 8);
+      if (broken) fade = 0.35 * (over > 0 ? Math.max(0, 1 - over) : 1);
+      state.notes.push({ key: n.key, t, tEnd, fade, long: true, holding: n.hold === 'holding' });
+      continue;
+    }
+    const over = (now - n.time) / config.notePassMs;
+    const fade = over > 0 ? Math.max(0, 1 - over) * 0.6 : Math.min(1, t * 8);
+    state.notes.push({ key: n.key, t, fade });
+  }
+  // 먼(작은) 노트부터 그려서 가까운 노트가 위에 오게
+  state.notes.sort((a, b) => a.t - b.t);
+
+  // 가운데 글자: 판정(잠깐 보였다 사라짐), 빠름·느림, 콤보, 점수
+  const j = play.judge;
+  const age = j.last ? now - j.last.at : Infinity;
+  state.hud = {
+    judge: age < config.judgeTextMs ? j.last.name : null,
+    timing: age < config.judgeTextMs ? j.last.timing : null,
+    alpha: age < config.judgeTextMs ? 1 - Math.max(0, age - config.judgeTextMs * 0.5) / (config.judgeTextMs * 0.5) : 0,
+    pop: Math.max(0, 1 - age / 120),   // 판정 직후 살짝 커졌다 돌아옴
+    combo: j.combo,
+    score: j.score,
+  };
+}
+
+// 화면 아래 안내 글자
+export function statusText(play, opts) {
+  // 시험 배치(?layout=test)일 때는 앞에 표시
+  const test = opts.testLayout ? '시험 배치 · ' : '';
+  if (opts.demoMode) {
+    return test + (play.demoOn ? '데모 중 · 가운데 누르면 멈춤' : '데모 멈춤 · 가운데 누르면 시작') + ` · ${opts.travelMs / 1000}초`;
+  }
+  const c = play.chart;
+  const name = c ? `${c.name} · 난이도 ${c.difficulty}` : '';
+  const auto = test + (opts.autoMode ? '자동 플레이 · ' : '');
+  switch (play.status) {
+    case 'loading': return '채보 불러오는 중…';
+    case 'error': return `채보 오류: ${play.chartError}`;
+    case 'ready': return `${auto}${name} · 가운데 누르면 시작`;
+    case 'playing': return `${auto}${name} · 가운데 누르면 멈춤`;
+    case 'done': {
+      const j = play.judge;
+      return `${auto}끝! 최대 콤보 ${j.maxCombo} · 가운데 누르면 다시`;
+    }
+  }
+  return '';
+}
+
+// 채보가 끝났을 때 가운데 위쪽에 띄우는 결과 (Day 5)
+export function resultText(play, config) {
+  const j = play.judge;
+  const names = [...config.judge.map((w) => w.name), config.miss.name];
+  const allPerfect = j.total > 0 && (j.counts.Perfect || 0) === j.total;
+  return {
+    title: allPerfect ? 'ALL PERFECT' : 'RESULT',
+    good: allPerfect,
+    line: names.map((n) => `${n} ${j.counts[n] || 0}`).join(' · '),
+    detail: `점수 ${j.score.toLocaleString()} · 최대 콤보 ${j.maxCombo}/${j.total} · 빠름 ${j.fast} · 느림 ${j.slow}`,
+  };
+}
