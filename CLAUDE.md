@@ -77,6 +77,7 @@ js/game/judge.js      판정·콤보·점수·게이지 계산 (그리기와 분
 js/chart/chart.js     채보 읽기: JSON → 노트 목록, 박자·초 단위 모두 지원, 오류 안내
 songs/test/           테스트 채보 (chart-beat.json 박자 단위, chart-sec.json 초 단위, 배치 같음)
 docs/chart-format.md  채보 파일 형식 설명
+docs/chart-guide.md   채보 쉬운 가이드 (사용자용, 폰에서 고치는 법 포함)
 docs/plan.md          전체 개발 계획서
 docs/versions.md      Day별 버전 목록 (Day 끝날 때 한 줄 추가)
 .nojekyll             GitHub Pages가 파일을 그대로 배포하도록
