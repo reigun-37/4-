@@ -20,8 +20,8 @@ export const config = {
 
 // 화면 배치 값 (Day 9에 data/layout.json으로 옮긴다).
 export const layoutConfig = {
-  // 면별 레인 개수 (모서리 칸은 두 면이 함께 쓰므로 서로 다른 키는 20개)
-  lanes: { top: 4, bottom: 4, left: 8, right: 8 },
+  // 면별 레인 개수 (모서리 칸은 두 면이 함께 쓰므로 서로 다른 키는 16개)
+  lanes: { top: 4, bottom: 4, left: 6, right: 6 },
   // 안전 영역(노치·홈 바) 바깥에 추가로 두는 여백 (px)
   edgeMargin: 16,
   // 화면 끝 → 판정선 거리: 화면 짧은 변 대비 비율

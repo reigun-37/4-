@@ -4,7 +4,7 @@
 export class TestNoteSpawner {
   constructor(cfg, keyCount) {
     this.cfg = cfg;           // { travelMs, intervalMs, fadeMs }
-    this.keyCount = keyCount; // 서로 다른 키 수 (20). 모서리 키 노트는 ㄱ·ㄴ 모양 하나로 내려온다
+    this.keyCount = keyCount; // 서로 다른 키 수 (16). 모서리 키 노트는 ㄱ·ㄴ 모양 하나로 내려온다
     this.notes = [];          // { key, start }
     this.next = 0;
   }
