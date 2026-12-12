@@ -14,11 +14,13 @@ export const config = {
 
 // 화면 배치 값 (Day 9에 data/layout.json으로 옮긴다).
 export const layoutConfig = {
-  // 면별 키 개수
+  // 면별 레인 개수 (모서리 칸은 두 면이 함께 쓰므로 서로 다른 키는 20개)
   lanes: { top: 4, bottom: 4, left: 8, right: 8 },
+  // 키 줄 두께 모드: 'thin'(얇은 줄) 또는 'grid'(가로4×세로8 격자). 주소 끝 ?mode=grid 로 바꿔 볼 수 있음
+  bandMode: 'thin',
   // 안전 영역(노치·홈 바) 바깥에 추가로 두는 여백 (px)
   edgeMargin: 16,
-  // 키 영역 두께: 화면 짧은 변 대비 비율
+  // 'thin' 모드의 키 줄 두께: 화면 짧은 변 대비 비율
   keyDepth: 0.16,
   // 중앙 생성 영역 반지름: 화면 짧은 변 대비 비율
   spawnRadius: 0.06,
@@ -26,6 +28,4 @@ export const layoutConfig = {
   edgeBar: 6,
   // 면별 색
   colors: { top: '#ff5c7a', bottom: '#4fd1ff', left: '#ffd166', right: '#7cf29c' },
-  // 키를 그리는 면 (Day 1은 하단만, 나머지는 Day 10~13에 추가)
-  visibleKeys: ['bottom'],
 };

@@ -30,9 +30,9 @@ export class Canvas2DRenderer {
     if (!layout) return;
 
     this.drawEdgeBars(style, w, h);
-    this.drawLaneGuides(layout, style);
-    this.drawAreas(layout, style);
-    this.drawKeys(layout, style, state.pressed);
+    this.drawKeys(layout, state.pressed);
+    this.drawLaneTicks(layout);
+    this.drawJudgeLines(layout, style);
     this.drawSpawn(layout, state.pulse);
     this.drawText(layout, state);
   }
@@ -56,68 +56,45 @@ export class Canvas2DRenderer {
     poly(c.right,  [w, 0, w - t, t, w - t, h - t, w, h]);
   }
 
-  // 중앙에서 각 키 경계로 뻗는 연한 안내선 (키가 보이는 면만)
-  drawLaneGuides(layout, style) {
+  // 키(터치 칸): 평소엔 보이지 않고, 모서리 공유 칸만 아주 연하게. 누르면 밝아짐
+  drawKeys(layout, pressed) {
     const { ctx } = this;
-    const { x: cx, y: cy } = layout.center;
-    ctx.lineWidth = 1;
-    for (const side of style.visibleKeys) {
-      ctx.strokeStyle = hexA(style.colors[side], 0.18);
-      const keys = layout.keys[side];
-      const pts = [];
-      keys.forEach((k, i) => {
-        const p = innerEdge(side, k);
-        if (i === 0) pts.push(p.a);
-        pts.push(p.b);
-      });
-      for (const p of pts) {
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(p.x, p.y);
-        ctx.stroke();
+    for (const k of layout.keys) {
+      const glow = pressed[k.id] || 0;
+      const shared = k.lanes.length > 1;
+      const a = (shared ? 0.05 : 0) + 0.25 * glow;
+      if (a > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${a})`;
+        ctx.fillRect(k.x, k.y, k.w, k.h);
       }
     }
   }
 
-  // 4면의 키 영역 (아직 키가 없는 면은 연한 상자만)
-  drawAreas(layout, style) {
+  // 레인 구분: 판정선 바깥쪽 키 줄 안에 짧고 연한 선
+  drawLaneTicks(layout) {
     const { ctx } = this;
-    for (const side of Object.keys(layout.areas)) {
-      const a = layout.areas[side];
-      const active = style.visibleKeys.includes(side);
-      ctx.fillStyle = hexA(style.colors[side], active ? 0.06 : 0.05);
-      ctx.fillRect(a.x, a.y, a.w, a.h);
-      ctx.strokeStyle = hexA(style.colors[side], active ? 0.5 : 0.25);
-      ctx.lineWidth = 1;
-      ctx.setLineDash(active ? [] : [6, 6]);
-      ctx.strokeRect(a.x + 0.5, a.y + 0.5, a.w - 1, a.h - 1);
-      ctx.setLineDash([]);
-    }
+    const { L, T, R, B } = layout.frame;
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const k of layout.lanes.bottom.slice(1)) { ctx.moveTo(k.x, k.y); ctx.lineTo(k.x, B); }
+    for (const k of layout.lanes.top.slice(1))    { ctx.moveTo(k.x, T); ctx.lineTo(k.x, k.y + k.h); }
+    for (const k of layout.lanes.left.slice(1))   { ctx.moveTo(L, k.y); ctx.lineTo(k.x + k.w, k.y); }
+    for (const k of layout.lanes.right.slice(1))  { ctx.moveTo(k.x, k.y); ctx.lineTo(R, k.y); }
+    ctx.stroke();
   }
 
-  // 보이는 면의 키: 구분선, 눌림 표시, 판정선
-  drawKeys(layout, style, pressed) {
+  // 판정선 4개: 화면 끝에서 끝까지, 모서리에서 서로 겹침
+  drawJudgeLines(layout, style) {
     const { ctx } = this;
-    for (const side of style.visibleKeys) {
-      const color = style.colors[side];
-      layout.keys[side].forEach((k, i) => {
-        const glow = pressed[`${side}:${i}`] || 0;
-        if (glow > 0) {
-          ctx.fillStyle = hexA(color, 0.35 * glow);
-          ctx.fillRect(k.x, k.y, k.w, k.h);
-        }
-        ctx.strokeStyle = hexA(color, 0.6);
-        ctx.lineWidth = 2;
-        ctx.strokeRect(k.x + 4, k.y + 4, k.w - 8, k.h - 8);
-      });
-      // 판정선: 키 영역의 안쪽(중앙을 향한) 가장자리
-      const a = layout.areas[side];
-      const e = innerEdge(side, a);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 3;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'butt';
+    for (const side of ['left', 'right', 'top', 'bottom']) {
+      const l = layout.lines[side];
+      ctx.strokeStyle = style.colors[side];
       ctx.beginPath();
-      ctx.moveTo(e.a.x, e.a.y);
-      ctx.lineTo(e.b.x, e.b.y);
+      ctx.moveTo(l.x1, l.y1);
+      ctx.lineTo(l.x2, l.y2);
       ctx.stroke();
     }
   }
@@ -161,23 +138,8 @@ export class Canvas2DRenderer {
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
     ctx.font = `${Math.round(size * 0.03)}px system-ui, sans-serif`;
     const s = state.safe;
-    ctx.fillText(`${state.version} · ${Math.round(layout.width)}×${Math.round(layout.height)}`, cx, cy + r + size * 0.12);
-    ctx.fillText(`안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState}`, cx, cy + r + size * 0.17);
+    const modeName = layout.mode === 'grid' ? '격자' : '얇은 줄';
+    ctx.fillText(`${state.version} · ${modeName}`, cx, cy + r + size * 0.12);
+    ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState}`, cx, cy + r + size * 0.17);
   }
-}
-
-// 사각형에서 중앙을 향한 변의 양 끝점
-function innerEdge(side, r) {
-  switch (side) {
-    case 'bottom': return { a: { x: r.x, y: r.y }, b: { x: r.x + r.w, y: r.y } };
-    case 'top':    return { a: { x: r.x, y: r.y + r.h }, b: { x: r.x + r.w, y: r.y + r.h } };
-    case 'left':   return { a: { x: r.x + r.w, y: r.y }, b: { x: r.x + r.w, y: r.y + r.h } };
-    default:       return { a: { x: r.x, y: r.y }, b: { x: r.x, y: r.y + r.h } };
-  }
-}
-
-// '#rrggbb' 색에 투명도 붙이기
-function hexA(hex, a) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }

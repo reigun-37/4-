@@ -13,9 +13,9 @@ const audio = new AudioEngine();
 // 게임 상태: 그리기 코드와 분리해서 보관
 const state = {
   version: VERSION,
-  message: '아래 4개 키를 눌러 보세요',
+  message: '판정선 바깥쪽을 눌러 보세요',
   pulse: 0,
-  pressed: {},          // 'bottom:0' → 눌림 밝기(0~1)
+  pressed: {},          // 키 id → 눌림 밝기(0~1)
   safe: { top: 0, right: 0, bottom: 0, left: 0 },
   layout: null,
   style: layoutConfig,
@@ -33,10 +33,14 @@ function readSafeArea() {
   };
 }
 
+// 키 줄 두께 모드: 주소 끝 ?mode=grid 이면 격자, 아니면 설정값
+const urlMode = new URLSearchParams(location.search).get('mode');
+const bandMode = urlMode === 'grid' || urlMode === 'thin' ? urlMode : layoutConfig.bandMode;
+
 function relayout() {
   renderer.resize();
   state.safe = readSafeArea();
-  state.layout = computeLayout(renderer.width, renderer.height, state.safe, layoutConfig);
+  state.layout = computeLayout(renderer.width, renderer.height, state.safe, layoutConfig, bandMode);
 }
 relayout();
 window.addEventListener('resize', relayout);
@@ -46,9 +50,9 @@ window.addEventListener('orientationchange', () => setTimeout(relayout, 200));
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const rect = canvas.getBoundingClientRect();
-  const hit = hitKey(state.layout, e.clientX - rect.left, e.clientY - rect.top, layoutConfig.visibleKeys);
+  const hit = hitKey(state.layout, e.clientX - rect.left, e.clientY - rect.top);
   if (hit) {
-    state.pressed[`${hit.side}:${hit.lane}`] = 1;
+    state.pressed[hit.id] = 1;
   } else {
     state.pulse = 1;
   }
