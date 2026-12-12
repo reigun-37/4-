@@ -73,7 +73,10 @@ canvas.addEventListener('pointerdown', (e) => {
   if (hit) {
     state.pressed[hit.id] = 1;
   } else {
-    // 키가 아닌 곳(가운데)을 누르면 데모 멈춤/다시 시작
+    // 가운데 원(손가락 크기만큼 여유)을 누를 때만 데모 멈춤/다시 시작
+    const c = state.layout.center;
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    if (Math.hypot(x - c.x, y - c.y) > Math.max(c.r * 1.5, 36)) { tryBeep(); return; }
     state.pulse = 1;
     // (이미 나온 노트는 끝까지 날아가고, 새 노트만 멈춤)
     game.demoOn = !game.demoOn;
