@@ -60,7 +60,7 @@
 
 ## 파일 구조
 
-현재 (Day 3):
+현재 (Day 4):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -72,8 +72,11 @@ js/render/canvas2d.js Canvas 2D 렌더러 (그리기만 담당)
 js/game/layout.js     화면 배치 계산 (중앙 생성 영역, 판정선, 격자 레인, 모서리 공유 키)
 js/game/scrollmap.js  스크롤 맵: 시간 → 노트 화면 위치 (변속·정지 구간을 넣을 수 있는 구조)
 js/game/clock.js      게임 시계 (오디오 재생 시각 기준, 소리 켜기 전엔 화면 시계)
-js/game/demo.js       데모 모드: 박자에 맞춰 노트를 계속 만듦 (0.5초 간격, 10번째마다 동시 노트)
+js/game/demo.js       데모 모드(?demo=1): 박자에 맞춰 노트를 계속 만듦 (0.5초 간격, 10번째마다 동시 노트)
 js/game/judge.js      판정·콤보·점수·게이지 계산 (그리기와 분리)
+js/chart/chart.js     채보 읽기: JSON → 노트 목록, 박자·초 단위 모두 지원, 오류 안내
+songs/test/           테스트 채보 (chart-beat.json 박자 단위, chart-sec.json 초 단위, 배치 같음)
+docs/chart-format.md  채보 파일 형식 설명
 docs/plan.md          전체 개발 계획서
 docs/versions.md      Day별 버전 목록 (Day 끝날 때 한 줄 추가)
 .nojekyll             GitHub Pages가 파일을 그대로 배포하도록
@@ -83,7 +86,6 @@ docs/versions.md      Day별 버전 목록 (Day 끝날 때 한 줄 추가)
 
 ```
 js/game/              게임 로직: 판정, 점수, 스크롤 맵, 기믹 타임라인 (Day 2~, Day 9 분리)
-js/chart/             채보 읽기 (Day 4, Day 9)
 data/layout.json      면·레인 설정 4/4/6/6 (Day 9)
 songs/songs.json      곡 목록 (Day 25)
 songs/<곡>/           음원 + chart*.json (곡 1개 = 폴더 1개)

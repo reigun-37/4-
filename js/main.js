@@ -8,6 +8,7 @@ import { ScrollMap } from './game/scrollmap.js';
 import { GameClock } from './game/clock.js';
 import { DemoSpawner } from './game/demo.js';
 import { Judge } from './game/judge.js';
+import { loadChart, chartKey } from './chart/chart.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
@@ -19,6 +20,11 @@ const clock = new GameClock(audio);
 const travelParam = Number(new URLSearchParams(location.search).get('travel'));
 const travelMs = travelParam >= 500 && travelParam <= 1500 ? travelParam : config.noteTravelMs;
 
+// 채보 고르기 (Day 4): 주소 뒤 ?chart=sec 이면 초 단위, 아니면 박자 단위 채보. ?demo=1 이면 예전 데모 모드
+const params = new URLSearchParams(location.search);
+const chartUrl = config.testCharts[params.get('chart') === 'sec' ? 'sec' : 'beat'];
+const demoMode = params.get('demo') === '1';
+
 // 게임 로직 쪽 노트 목록 (판정 시각만 가짐). 화면 위치는 매 프레임 스크롤 맵으로 계산한다.
 const game = {
   notes: [],                  // { key, time, judged(판정 이름, 없으면 아직) }
@@ -26,8 +32,42 @@ const game = {
   flashes: [],                // 맞힌 노트 번쩍임 { key, at }
   scroll: new ScrollMap(),    // 지금은 배속 1 하나. Day 37에 변속·정지 구간이 들어온다
   demo: new DemoSpawner(config.demo),
-  demoOn: true,
+  demoOn: demoMode,
+  chart: null,                // 읽은 채보 (loadChart 결과)
+  chartError: '',             // 채보 파일 문제 (화면에 보여 줌)
+  play: 'loading',            // 채보 진행: loading | ready | playing | done | error
+  startAt: 0,                 // 채보 0초가 되는 게임 시각 (ms)
 };
+
+// 채보 파일 읽기. 면·레인 번호가 화면 배치와 맞는지도 미리 확인한다.
+if (!demoMode) {
+  loadChart(chartUrl).then((chart) => {
+    for (const [i, n] of chart.notes.entries()) {
+      try { chartKey(state.layout, n.side, n.lane); } catch (e) { throw new Error(`${i + 1}번째 노트(시간순): ${e.message}`); }
+    }
+    game.chart = chart;
+    game.play = 'ready';
+  }).catch((e) => {
+    game.chartError = e.message;
+    game.play = 'error';
+  });
+}
+
+// 채보 시작: 지금부터 config.chartLeadMs 뒤가 채보의 0초
+function startChart(now) {
+  const c = game.chart;
+  game.startAt = now + config.chartLeadMs;
+  game.notes = c.notes.map((n) => ({ key: chartKey(state.layout, n.side, n.lane), time: game.startAt + n.time }));
+  game.judge.reset();
+  game.judge.setTotal(game.notes.length);
+  game.flashes = [];
+  game.play = 'playing';
+}
+
+function stopChart() {
+  game.notes = [];
+  game.play = 'ready';
+}
 
 // 게임 상태: 그리기 코드와 분리해서 보관
 const state = {
@@ -86,9 +126,15 @@ canvas.addEventListener('pointerdown', (e) => {
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
     if (Math.hypot(x - c.x, y - c.y) > Math.max(c.r * 1.5, 36)) { tryBeep(); return; }
     state.pulse = 1;
-    // (이미 나온 노트는 끝까지 날아가고, 새 노트만 멈춤)
-    game.demoOn = !game.demoOn;
-    game.demo.reset();
+    if (demoMode) {
+      // (이미 나온 노트는 끝까지 날아가고, 새 노트만 멈춤)
+      game.demoOn = !game.demoOn;
+      game.demo.reset();
+    } else if (game.play === 'ready' || game.play === 'done') {
+      startChart(clock.now());
+    } else if (game.play === 'playing') {
+      stopChart();
+    }
   }
   tryBeep();
 });
@@ -123,6 +169,8 @@ function updateNotes(now) {
   }
   // 판정 범위를 지난 노트는 Miss
   game.judge.update(game.notes, now);
+  // 채보 끝: 마지막 노트가 지나고 1초 뒤
+  if (game.play === 'playing' && now > game.startAt + game.chart.end + 1000) game.play = 'done';
   // 맞힌 노트는 바로 지우고, 놓친 노트는 판정선을 지나 notePassMs 동안 흐려지다 지움
   game.notes = game.notes.filter((n) => !n.judged || (n.judged === 'Miss' && n.time + config.notePassMs > now));
   game.flashes = game.flashes.filter((f) => now - f.at < config.hitFlashMs);
@@ -154,6 +202,26 @@ function updateNotes(now) {
   };
 }
 
+// 화면 아래 안내 글자
+function statusText() {
+  if (demoMode) {
+    return (game.demoOn ? '데모 중 · 가운데 누르면 멈춤' : '데모 멈춤 · 가운데 누르면 시작') + ` · ${travelMs / 1000}초`;
+  }
+  const c = game.chart;
+  const name = c ? `${c.name} · 난이도 ${c.difficulty}` : '';
+  switch (game.play) {
+    case 'loading': return '채보 불러오는 중…';
+    case 'error': return `채보 오류: ${game.chartError}`;
+    case 'ready': return `${name} · 가운데 누르면 시작`;
+    case 'playing': return `${name} · 가운데 누르면 멈춤`;
+    case 'done': {
+      const j = game.judge;
+      return `끝! 최대 콤보 ${j.maxCombo} · 가운데 누르면 다시`;
+    }
+  }
+  return '';
+}
+
 let last = performance.now();
 function frame(now) {
   const dt = (now - last) / 1000;
@@ -164,8 +232,7 @@ function frame(now) {
   }
   updateNotes(clock.now());
   state.audioState = audio.state;
-  state.message = (game.demoOn ? '데모 중 · 가운데 누르면 멈춤' : '데모 멈춤 · 가운데 누르면 시작')
-    + ` · ${travelMs / 1000}초`;
+  state.message = statusText();
   renderer.draw(state);
   requestAnimationFrame(frame);
 }
