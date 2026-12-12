@@ -1,6 +1,7 @@
 // 게임 설정값. 숫자는 코드에 직접 쓰지 말고 여기서 관리한다 (계획서 3장 설계 원칙 5).
 
-export const VERSION = 'Day 1 (키 폭 수정)';
+// 버전 글자는 index.html의 <meta name="build">에서 읽는다 (새 버전 자동 불러오기와 같은 값을 쓰도록).
+export const VERSION = document.querySelector('meta[name="build"]')?.content ?? '?';
 
 export const config = {
   // 판정 기준 (ms). Day 3에서 사용.

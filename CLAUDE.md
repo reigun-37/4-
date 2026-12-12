@@ -31,7 +31,8 @@
 - 사용자에게 설명할 때는 짧고 쉬운 한국어로, 사용자가 할 일은 한 단계씩 안내
 - 하루에 목표 하나. 계획서 5장의 Day 순서를 따른다
 - 작업이 끝나면 커밋하고 커밋 메시지에 일차를 적는다 (예: `Day 5 자동 플레이 봇`)
-- 화면 아래쪽 버전 표시(`js/config.js`의 `VERSION`)를 그날 Day로 바꿔서, 폰에서 새 버전이 반영됐는지 바로 알 수 있게 한다
+- 화면 아래쪽 버전 표시(`index.html`의 `<meta name="build">`, `js/config.js`의 `VERSION`이 이 값을 읽음)를 그날 Day로 바꿔서, 폰에서 새 버전이 반영됐는지 바로 알 수 있게 한다. 이 값이 바뀌어야 폰이 새 버전을 자동으로 불러온다
+- 새 JS·CSS 파일을 만들면 `index.html`의 `FILES` 목록에 추가한다 (새 버전 자동 불러오기 대상)
 - 7일 단위 점검일(Day 7, 14, 21 …)은 밀리지 않게 유지
 
 ## 핵심 설계 원칙 (처음부터 지킬 것)
@@ -61,12 +62,13 @@
 현재 (Day 0):
 
 ```
-index.html            게임 첫 페이지
+index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
 css/style.css         전체 화면, 터치 기본 동작 차단
 js/main.js            진입점: 상태·렌더러·오디오 연결
 js/config.js          설정값 (판정 기준, 도달 시간, 지연 보정, 버전)
 js/audio/audio.js     Web Audio 래퍼 (터치 시 잠금 해제, 비프음)
 js/render/canvas2d.js Canvas 2D 렌더러 (그리기만 담당)
+js/game/layout.js     화면 배치 계산 (중앙 생성 영역, 4면 키 영역)
 docs/plan.md          전체 개발 계획서
 .nojekyll             GitHub Pages가 파일을 그대로 배포하도록
 ```
