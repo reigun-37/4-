@@ -8,14 +8,18 @@
 //  - "side": "top" | "bottom" | "left" | "right", "lane": 1부터 (모서리 칸은 빼고 센다)
 //      상·하는 왼쪽→오른쪽, 좌·우는 위→아래 순서
 //  - "side": "corner", "lane": 1 좌상 / 2 우상 / 3 좌하 / 4 우하
-// 종류("type"): 지금은 "tap"만. 속성("attr"): 나중 기믹용 빈 칸 (있어도 지금은 무시)
+// 종류("type"): "tap"(탭), "long"(롱노트, Day 8). 속성("attr"): 나중 기믹용 빈 칸 (있어도 지금은 무시)
+// 롱노트 칸 (Day 8):
+//  - "end": 끝 박자 (초 단위 채보는 "endTime" 초). 시작보다 뒤여야 함
+//  - "tick": 틱 간격(박자). 없으면 config.longNote.tickBeats(기본 1/4박). 에디터(Day 32)에서 노트마다 정함
+//      초 단위 채보에서는 틱 간격도 초로 적는다
 
 const SIDES = ['top', 'bottom', 'left', 'right'];
 const CORNERS = { 1: 'TL', 2: 'TR', 3: 'BL', 4: 'BR' };
 const SIDE_KO = { top: '상단', bottom: '하단', left: '좌측', right: '우측', corner: '모서리' };
 
 // 채보 파일을 내려받아 확인한다. 문제가 있으면 쉬운 한국어 오류를 던진다.
-export async function loadChart(url) {
+export async function loadChart(url, defaultTickBeats = 0.25) {
   let text;
   try {
     const res = await fetch(url, { cache: 'no-cache' }); // 고친 채보가 바로 반영되도록
@@ -30,10 +34,10 @@ export async function loadChart(url) {
   } catch (e) {
     throw new Error('채보 파일 글자 오류 (쉼표·괄호·따옴표 확인)');
   }
-  return checkChart(data);
+  return checkChart(data, defaultTickBeats);
 }
 
-function checkChart(data) {
+function checkChart(data, defaultTickBeats) {
   const unit = data.unit === 'beat' ? 'beat' : 'sec';
   if (unit === 'beat' && !(data.bpm > 0)) throw new Error('박자 단위 채보에는 bpm 숫자가 필요함');
   if (!Array.isArray(data.notes)) throw new Error('notes 목록이 없음');
@@ -46,8 +50,23 @@ function checkChart(data) {
     if (n.side !== 'corner' && !SIDES.includes(n.side)) throw new Error(`${where}: side 이름 오류 (${n.side})`);
     if (!Number.isInteger(n.lane)) throw new Error(`${where}: lane 숫자가 없음`);
     const type = n.type ?? 'tap';
-    if (type !== 'tap') throw new Error(`${where}: 지금은 tap 노트만 됨`);
-    return { time: sec * 1000, side: n.side, lane: n.lane, type, attr: n.attr ?? null };
+    if (type !== 'tap' && type !== 'long') throw new Error(`${where}: type은 tap 또는 long (${type})`);
+    const out = { time: sec * 1000, side: n.side, lane: n.lane, type, attr: n.attr ?? null };
+    if (type === 'long') {
+      const e = unit === 'beat' ? n.end : n.endTime;
+      const eName = unit === 'beat' ? 'end' : 'endTime';
+      if (typeof e !== 'number') throw new Error(`${where}: 롱노트에 ${eName} 숫자가 없음`);
+      if (e <= t) throw new Error(`${where}: 롱노트 ${eName}가 시작보다 뒤여야 함`);
+      const tick = n.tick ?? (unit === 'beat' ? defaultTickBeats : (defaultTickBeats * 60) / (data.bpm || 120));
+      if (!(typeof tick === 'number' && tick > 0)) throw new Error(`${where}: tick은 0보다 큰 숫자`);
+      const toMs = (v) => (unit === 'beat' ? offset + (v * 60) / data.bpm : v) * 1000;
+      out.endTime = toMs(e);
+      out.tick = tick;
+      // 틱 시각: 시작부터 tick 간격마다, 끝점 전까지 (끝점과 겹치는 틱은 끝 판정이 대신함)
+      out.ticks = [];
+      for (let k = 1; t + k * tick < e - 1e-6; k++) out.ticks.push(toMs(t + k * tick));
+    }
+    return out;
   });
   notes.sort((a, b) => a.time - b.time);
   return {
@@ -57,7 +76,7 @@ function checkChart(data) {
     unit,
     bpm: data.bpm ?? null,
     notes,
-    end: notes.length ? notes[notes.length - 1].time : 0,
+    end: notes.reduce((m, n) => Math.max(m, n.endTime ?? n.time), 0),
   };
 }
 

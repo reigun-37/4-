@@ -5,12 +5,25 @@
 //  - 전체 노트 수를 모르는 데모에서는 "지금까지 판정된 노트 수"로 나눈다 (지금까지의 실력 그대로 환산).
 //  - 채보가 생기면(Day 4) setTotal(노트 수)로 전체 수를 알려 주면 된다.
 //  - 나눗셈 결과를 마지막에 한 번만 반올림하므로 노트 수가 몇 개든 전부 Perfect면 정확히 만점이다.
+//
+// 롱노트 (Day 8). 노트 하나를 "시작 + 틱마다 1개 + 끝"으로 세어 콤보·점수에 넣는다 (unitCount).
+//  - 시작: 탭과 같은 판정
+//  - 시작을 놓쳐도(Miss) 끝점 전에 늦게라도 누르면 그때부터 틱을 인정. 안 누르고 지나간 틱은 Miss
+//  - 틱: 틱 시각에 누르고 있으면 Perfect(콤보 +1), 아니면 Miss
+//  - 이탈 허용: 뗀 뒤 regrabMs 안에 다시 누르면 계속 누른 것으로 본다
+//    (누른 채 손가락이 키 밖으로 미끄러져도 뗀 것으로 본다. main.js에서 처리)
+//  - 끝: 끝점 ±endMs 안에 떼면 떼는 타이밍으로 Perfect·Great·Good (빠름·느림 표시)
+//        그보다 일찍 떼고 안 잡으면 남은 틱과 끝은 Miss
+//        끝점 + endMs가 지나도록 계속 누르고 있으면 끝은 Miss (끝날 때 떼야 함)
+//  - 틱 판정 글자: 기본은 콤보만 올리고 글자는 안 띄움(놓쳤을 때만 MISS). showTickText면 틱마다 띄움
 
 export class Judge {
   constructor(cfg) {
     this.cfg = cfg;
     this.windows = cfg.judge;                       // 좁은 것부터
     this.maxWindow = this.windows[this.windows.length - 1].ms;
+    this.long = cfg.longNote;
+    this.showTickText = false;
     this.reset();
   }
 
@@ -29,6 +42,11 @@ export class Judge {
 
   setTotal(n) { this.total = n; }
 
+  // 노트 목록의 판정 개수 (롱노트 = 시작 + 틱 수 + 끝)
+  static unitCount(notes) {
+    return notes.reduce((sum, n) => sum + (n.type === 'long' ? 2 + n.ticks.length : 1), 0);
+  }
+
   get score() {
     const div = this.total ?? this.judged;
     return div > 0 ? Math.round((this.cfg.maxScore * this.ratioSum) / div) : 0;
@@ -37,6 +55,19 @@ export class Judge {
   // key 키를 now(ms)에 눌렀을 때. notes에서 아직 판정 안 된 그 키의 노트 중 가장 가까운 것을 판정한다.
   // 판정한 노트를 돌려주고, 범위 안에 노트가 없으면 null (헛누름: 아무 일 없음).
   press(notes, key, now) {
+    for (const n of notes) {
+      if (n.type !== 'long' || n.key !== key) continue;
+      // 롱노트를 뗐다가 이탈 허용 시간 안에 다시 누르면 다시 잡은 것으로
+      if (n.hold === 'released' && now - n.releasedAt <= this.long.regrabMs) {
+        n.hold = 'holding';
+        return null;
+      }
+      // 시작을 놓친 롱노트를 끝점 전에 늦게 잡음 → 이제부터 틱 인정
+      if (n.hold === 'missed' && now < n.endTime) {
+        n.hold = 'holding';
+        return n;
+      }
+    }
     let best = null;
     for (const n of notes) {
       if (n.key !== key || n.judged) continue;
@@ -48,23 +79,86 @@ export class Judge {
     const w = this.windows.find((x) => Math.abs(diff) <= x.ms);
     const timing = w === this.windows[0] ? null : diff < 0 ? 'fast' : 'slow';
     this.apply(best, w, timing, now);
+    if (best.type === 'long') {
+      best.hold = 'holding';   // 시작을 쳤으면 누르고 있는 중
+      best.tickIdx = 0;
+    }
     return best;
   }
 
+  // key 키에서 손을 뗐을 때 (롱노트만 영향)
+  release(notes, key, now) {
+    for (const n of notes) {
+      if (n.type !== 'long' || n.key !== key || n.hold !== 'holding') continue;
+      const diff = now - n.endTime;      // 음수 = 빠름, 양수 = 느림
+      if (Math.abs(diff) <= this.long.endMs) {
+        // 끝점 근처에서 뗌 → 떼는 타이밍으로 판정
+        const w = this.windows.find((x) => Math.abs(diff) <= x.ms);
+        const timing = w === this.windows[0] ? null : diff < 0 ? 'fast' : 'slow';
+        this.finishLong(n, w, timing, now);
+      } else {
+        n.hold = 'released';             // 너무 일찍 뗌 → 이탈 허용 시간 동안 기다림
+        n.releasedAt = now;
+      }
+    }
+  }
+
+  // 롱노트 끝 처리. w: 끝 판정 (없으면 Miss). 성공이면 남은 틱도 성공, Miss면 남은 틱도 Miss
+  finishLong(n, w, timing, now) {
+    const ok = !!w;
+    while (n.tickIdx < n.ticks.length) {
+      this.applyTick(n, ok, now);
+    }
+    this.apply(n, w || this.cfg.miss, timing, now, true);
+    n.hold = ok ? 'done' : 'broken';
+  }
+
+  applyTick(n, ok, now) {
+    n.tickIdx++;
+    const w = ok ? this.windows[0] : { ...this.cfg.miss, gauge: this.long.tickMissGauge };
+    this.apply(n, w, null, now, true, ok && !this.showTickText);
+  }
+
   // 판정 범위를 지나도록 안 눌린 노트를 Miss 처리. Miss가 된 노트 목록을 돌려준다.
-  update(notes, now) {
+  // 롱노트는 틱·끝도 여기서 시간에 맞춰 판정한다.
+  // tickHit(note, tickTime): 틱 성공 때마다 불러 줌 (번쩍임용)
+  update(notes, now, tickHit = () => {}) {
     const missed = [];
     for (const n of notes) {
       if (!n.judged && now - n.time > this.maxWindow) {
         this.apply(n, this.cfg.miss, null, now);
         missed.push(n);
+        if (n.type === 'long') n.hold = 'missed';   // 시작을 놓침 → 늦게라도 잡을 수 있게 기다림
+        continue;
       }
+      if (n.type !== 'long') continue;
+      if (n.hold === 'missed') {
+        // 안 누르고 있는 동안 지나간 틱은 Miss, 끝점까지 안 잡으면 끝도 Miss
+        while (n.tickIdx < n.ticks.length && n.ticks[n.tickIdx] <= now) this.applyTick(n, false, now);
+        if (now >= n.endTime) this.finishLong(n, null, null, now);
+        continue;
+      }
+      if (!(n.hold === 'holding' || n.hold === 'released')) continue;
+      // 틱: 지난 틱부터 차례로
+      while (n.tickIdx < n.ticks.length && n.ticks[n.tickIdx] <= now) {
+        const tt = n.ticks[n.tickIdx];
+        const heldThen = n.hold === 'holding' || tt < n.releasedAt;
+        if (!heldThen) break;   // 뗀 뒤의 틱: 다시 잡는지 이탈 허용 시간 동안 기다림
+        this.applyTick(n, true, now);
+        tickHit(n, tt);
+      }
+      // 뗀 채로 이탈 허용 시간이 지나면 → 남은 틱과 끝 Miss
+      if (n.hold === 'released' && now - n.releasedAt > this.long.regrabMs) this.finishLong(n, null, null, now);
+      // 끝점 + endMs가 지나도록 계속 누르고 있으면 → 끝 Miss (틱은 다 성공한 상태)
+      else if (n.hold === 'holding' && now > n.endTime + this.long.endMs) this.finishLong(n, null, null, now);
     }
     return missed;
   }
 
-  apply(note, w, timing, now) {
-    note.judged = w.name;
+  // part: 롱노트의 틱·끝 판정이면 true (노트 자체의 judged는 시작 판정 그대로 둠)
+  // quiet: 판정 글자를 띄우지 않음 (틱 성공 기본값)
+  apply(note, w, timing, now, part = false, quiet = false) {
+    if (!part) note.judged = w.name;
     this.judged++;
     this.ratioSum += w.ratio;
     this.counts[w.name] = (this.counts[w.name] || 0) + 1;
@@ -73,6 +167,6 @@ export class Judge {
     this.gauge = Math.min(100, Math.max(0, this.gauge + w.gauge));
     if (timing === 'fast') this.fast++;
     if (timing === 'slow') this.slow++;
-    this.last = { name: w.name, timing, at: now };
+    if (!quiet) this.last = { name: w.name, timing, at: now };
   }
 }

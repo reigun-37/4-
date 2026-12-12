@@ -14,6 +14,15 @@ export const config = {
     { name: 'Bad',     ms: 200, ratio: 0.1, combo: false, gauge: -3 },
   ],
   miss: { name: 'Miss', ratio: 0, combo: false, gauge: -6 },
+  // 롱노트 (Day 8)
+  //  tickBeats: 틱 기본 간격(박자). 채보에서 노트마다 "tick"으로 바꿀 수 있음 (에디터 Day 32)
+  //  regrabMs: 뗀 뒤 이만큼 안에 다시 누르면 계속 누른 것으로 봄
+  //  endMs: 끝점 ± 이 범위 안에 떼면 성공. 끝점 + endMs가 지나도록 누르고 있으면 끝은 Miss
+  //  tickMissGauge: 틱 Miss 게이지 변화 (Day 24에서 사용)
+  //  bodyAlpha: 롱노트 띠 진하기 (0~1)
+  longNote: { tickBeats: 0.25, regrabMs: 150, endMs: 150, tickMissGauge: -2, bodyAlpha: 0.32 },
+  // 롱노트 시험용 채보 (주소 뒤 ?chart=long)
+  longChart: 'songs/test/chart-long.json',
   // 점수 만점. 점수 = 만점 × (판정 비율의 합 ÷ 전체 노트 수), 마지막에 반올림 → 전부 Perfect면 정확히 만점
   maxScore: 1000000,
   // 판정 글자가 화면에 남는 시간 (ms)

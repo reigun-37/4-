@@ -37,7 +37,8 @@ export class Canvas2DRenderer {
     this.drawLaneTicks(layout);
     this.drawJudgeLines(layout, style);
     this.drawSpawn(layout, state.pulse);
-    this.drawNotes(layout, style, state);
+    this.drawLongBodies(layout, style, state);
+    this.drawNotes(layout, style, { ...state, notes: withLongTails(state.notes) });
     this.drawFlashes(layout, style, state);
     this.drawText(layout, state);
   }
@@ -158,11 +159,9 @@ export class Canvas2DRenderer {
     for (const n of state.notes) {
       const key = layout.keys[n.key];
       if (!key) continue;
-      // 판정선을 지난 노트(t > 1)는 원근식을 그대로 쓰면 분모가 0을 지나 반대편에 뒤집혀 나타나므로,
-      // 판정선 뒤로는 천천히 조금만 더 밀려나게 한다.
-      const s = n.t <= 1 ? 1 / (1 + D * (1 - n.t)) : 1 + (n.t - 1) * 0.5;
+      const s = scaleAt(n.t, D);
       const p = (q) => ({ x: cx + (q.x - cx) * s, y: cy + (q.y - cy) * s });
-      const th = state.noteThickness * s;
+      const th = state.noteThickness * s * (n.size ?? 1);
       const gap = 3 * s; // 이웃 레인과 살짝 띄우기
       const corner = key.lanes.length > 1;
       const center = []; // 흰 중심선용 점들
@@ -203,6 +202,38 @@ export class Canvas2DRenderer {
         ctx.moveTo(center[0][0].x, center[0][0].y); ctx.lineTo(center[0][1].x, center[0][1].y);
       }
       ctx.stroke();
+    }
+  }
+
+  // 롱노트 몸통 (Day 8): 머리(t)와 꼬리(tEnd) 사이를 레인 모양 그대로 반투명 띠로 칠한다.
+  // 원근 때문에 중앙 쪽(꼬리)은 좁고 판정선 쪽(머리)은 넓은 사다리꼴이 된다.
+  // 모서리 롱노트는 두 면의 사다리꼴이 대각선에서 만나 ㄱ·ㄴ 모양 띠가 된다.
+  drawLongBodies(layout, style, state) {
+    const { ctx } = this;
+    const { x: cx, y: cy } = layout.center;
+    const D = state.perspectiveDepth;
+    for (const n of state.notes) {
+      if (!n.long) continue;
+      const key = layout.keys[n.key];
+      if (!key) continue;
+      const sh = scaleAt(n.t, D), st = scaleAt(n.tEnd, D);
+      const p = (q, s) => ({ x: cx + (q.x - cx) * s, y: cy + (q.y - cy) * s });
+      const corner = key.lanes.length > 1;
+      const cp = corner ? cornerPoint(layout, key.id) : null;
+      const alpha = state.longBodyAlpha * n.fade * (n.holding ? 1.5 : 1);
+      for (const { side, lane } of key.lanes) {
+        const { a, b } = laneSegment(layout, side, lane);
+        const along = side === 'top' || side === 'bottom' ? [1, 0] : [0, 1];
+        // 이웃 레인과 살짝 띄우기 (모서리 노트의 교차점 쪽은 띄우지 않음)
+        const isCp = (q) => cp && Math.hypot(q.x - cp.x, q.y - cp.y) < 0.5;
+        const inset = (q, sign, s) => (isCp(q) ? p(q, s) : { x: p(q, s).x + along[0] * sign * 3 * s, y: p(q, s).y + along[1] * sign * 3 * s });
+        ctx.fillStyle = hexA(style.colors[side], alpha);
+        ctx.beginPath();
+        const h1 = inset(a, 1, sh), h2 = inset(b, -1, sh), t2 = inset(b, -1, st), t1 = inset(a, 1, st);
+        ctx.moveTo(h1.x, h1.y); ctx.lineTo(h2.x, h2.y); ctx.lineTo(t2.x, t2.y); ctx.lineTo(t1.x, t1.y);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
   }
 
@@ -306,6 +337,22 @@ export class Canvas2DRenderer {
     ctx.fillText(state.version, cx, cy + r + size * 0.27);
     ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState}`, cx, cy + r + size * 0.31);
   }
+}
+
+// 진행도 t에서 크기 비율 (원근). 판정선을 지난 노트(t > 1)는 원근식을 그대로 쓰면
+// 분모가 0을 지나 반대편에 뒤집혀 나타나므로, 판정선 뒤로는 천천히 조금만 더 밀려나게 한다.
+function scaleAt(t, D) {
+  return t <= 1 ? 1 / (1 + D * (1 - t)) : 1 + (t - 1) * 0.5;
+}
+
+// 롱노트 꼬리(끝점) 표시: 머리보다 얇은 막대를 그릴 노트 목록에 끼워 넣는다 (먼 것부터 그리도록 정렬)
+function withLongTails(notes) {
+  const out = [];
+  for (const n of notes) {
+    out.push(n);
+    if (n.long && n.tEnd > 0) out.push({ key: n.key, t: n.tEnd, fade: n.fade * 0.9, size: 0.45 });
+  }
+  return out.sort((a, b) => a.t - b.t);
 }
 
 // 판정 글자 색 (r,g,b)
