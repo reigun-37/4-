@@ -1,6 +1,6 @@
 // 게임 설정값. 숫자는 코드에 직접 쓰지 말고 여기서 관리한다 (계획서 3장 설계 원칙 5).
 
-export const VERSION = 'Day 0 (소리 수정)';
+export const VERSION = 'Day 1 (화면 골격)';
 
 export const config = {
   // 판정 기준 (ms). Day 3에서 사용.
@@ -9,4 +9,22 @@ export const config = {
   noteTravelMs: 900,
   // 소리 지연 보정 (ms). Day 17에서 사용.
   audioOffsetMs: 0,
+};
+
+// 화면 배치 값 (Day 9에 data/layout.json으로 옮긴다).
+export const layoutConfig = {
+  // 면별 키 개수
+  lanes: { top: 4, bottom: 4, left: 8, right: 8 },
+  // 안전 영역(노치·홈 바) 바깥에 추가로 두는 여백 (px)
+  edgeMargin: 16,
+  // 키 영역 두께: 화면 짧은 변 대비 비율
+  keyDepth: 0.16,
+  // 중앙 생성 영역 반지름: 화면 짧은 변 대비 비율
+  spawnRadius: 0.06,
+  // 화면 가장자리 색 띠 두께 (px)
+  edgeBar: 6,
+  // 면별 색
+  colors: { top: '#ff5c7a', bottom: '#4fd1ff', left: '#ffd166', right: '#7cf29c' },
+  // 키를 그리는 면 (Day 1은 하단만, 나머지는 Day 10~13에 추가)
+  visibleKeys: ['bottom'],
 };

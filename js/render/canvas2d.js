@@ -21,54 +21,163 @@ export class Canvas2DRenderer {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  // state: 게임 쪽에서 넘겨주는 그릴 정보
+  // state: 게임 쪽에서 넘겨주는 그릴 정보 (layout, style, pressed 등)
   draw(state) {
     const { ctx, width: w, height: h } = this;
+    const { layout, style } = state;
     ctx.fillStyle = '#0b0d14';
     ctx.fillRect(0, 0, w, h);
+    if (!layout) return;
 
-    const cx = w / 2;
-    const cy = h / 2;
-    const size = Math.min(w, h);
+    this.drawEdgeBars(style, w, h);
+    this.drawLaneGuides(layout, style);
+    this.drawAreas(layout, style);
+    this.drawKeys(layout, style, state.pressed);
+    this.drawSpawn(layout, state.pulse);
+    this.drawText(layout, state);
+  }
 
-    // 4면 방향 표시 (상·하·좌·우 색 구분)
-    const sides = [
-      { color: '#ff5c7a', x: cx, y: 0, rw: size * 0.5, rh: 6 },          // 상
-      { color: '#4fd1ff', x: cx, y: h - 6, rw: size * 0.5, rh: 6 },      // 하
-      { color: '#ffd166', x: 0, y: cy, rw: 6, rh: size * 0.6 },          // 좌
-      { color: '#7cf29c', x: w - 6, y: cy, rw: 6, rh: size * 0.6 },      // 우
-    ];
-    for (const s of sides) {
-      ctx.fillStyle = s.color;
-      if (s.rh === 6) ctx.fillRect(s.x - s.rw / 2, s.y, s.rw, s.rh);
-      else ctx.fillRect(s.x, s.y - s.rh / 2, s.rw, s.rh);
+  // 화면 가장자리 색 띠: 각 면이 모서리까지 닿고, 모서리는 대각선으로 나눈다
+  drawEdgeBars(style, w, h) {
+    const { ctx } = this;
+    const t = style.edgeBar;
+    const c = style.colors;
+    const poly = (color, pts) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+      ctx.closePath();
+      ctx.fill();
+    };
+    poly(c.top,    [0, 0, w, 0, w - t, t, t, t]);
+    poly(c.bottom, [0, h, w, h, w - t, h - t, t, h - t]);
+    poly(c.left,   [0, 0, t, t, t, h - t, 0, h]);
+    poly(c.right,  [w, 0, w - t, t, w - t, h - t, w, h]);
+  }
+
+  // 중앙에서 각 키 경계로 뻗는 연한 안내선 (키가 보이는 면만)
+  drawLaneGuides(layout, style) {
+    const { ctx } = this;
+    const { x: cx, y: cy } = layout.center;
+    ctx.lineWidth = 1;
+    for (const side of style.visibleKeys) {
+      ctx.strokeStyle = hexA(style.colors[side], 0.18);
+      const keys = layout.keys[side];
+      const pts = [];
+      keys.forEach((k, i) => {
+        const p = innerEdge(side, k);
+        if (i === 0) pts.push(p.a);
+        pts.push(p.b);
+      });
+      for (const p of pts) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
     }
+  }
 
-    // 터치할 때 퍼지는 원 (중앙에서 생성되는 느낌 확인용)
-    const pulse = state.pulse;
-    if (pulse > 0) {
-      ctx.strokeStyle = `rgba(255,255,255,${pulse})`;
+  // 4면의 키 영역 (아직 키가 없는 면은 연한 상자만)
+  drawAreas(layout, style) {
+    const { ctx } = this;
+    for (const side of Object.keys(layout.areas)) {
+      const a = layout.areas[side];
+      const active = style.visibleKeys.includes(side);
+      ctx.fillStyle = hexA(style.colors[side], active ? 0.06 : 0.05);
+      ctx.fillRect(a.x, a.y, a.w, a.h);
+      ctx.strokeStyle = hexA(style.colors[side], active ? 0.5 : 0.25);
+      ctx.lineWidth = 1;
+      ctx.setLineDash(active ? [] : [6, 6]);
+      ctx.strokeRect(a.x + 0.5, a.y + 0.5, a.w - 1, a.h - 1);
+      ctx.setLineDash([]);
+    }
+  }
+
+  // 보이는 면의 키: 구분선, 눌림 표시, 판정선
+  drawKeys(layout, style, pressed) {
+    const { ctx } = this;
+    for (const side of style.visibleKeys) {
+      const color = style.colors[side];
+      layout.keys[side].forEach((k, i) => {
+        const glow = pressed[`${side}:${i}`] || 0;
+        if (glow > 0) {
+          ctx.fillStyle = hexA(color, 0.35 * glow);
+          ctx.fillRect(k.x, k.y, k.w, k.h);
+        }
+        ctx.strokeStyle = hexA(color, 0.6);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(k.x + 4, k.y + 4, k.w - 8, k.h - 8);
+      });
+      // 판정선: 키 영역의 안쪽(중앙을 향한) 가장자리
+      const a = layout.areas[side];
+      const e = innerEdge(side, a);
+      ctx.strokeStyle = color;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(cx, cy, size * 0.45 * (1 - pulse) + 10, 0, Math.PI * 2);
+      ctx.moveTo(e.a.x, e.a.y);
+      ctx.lineTo(e.b.x, e.b.y);
       ctx.stroke();
     }
+  }
 
-    // 글자 UI: 중앙에 연하게 (설계 원칙 6)
+  // 중앙 생성 영역 (터치하면 퍼지는 원)
+  drawSpawn(layout, pulse) {
+    const { ctx } = this;
+    const { x, y, r } = layout.center;
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    if (pulse > 0) {
+      ctx.strokeStyle = `rgba(255,255,255,${pulse * 0.6})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, r * (1 + (1 - pulse) * 2), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // 글자 UI: 중앙에 연하게 (설계 원칙 6)
+  drawText(layout, state) {
+    const { ctx } = this;
+    const { x: cx, y: cy, r } = layout.center;
+    const size = Math.min(layout.width, layout.height);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.font = `bold ${Math.round(size * 0.08)}px system-ui, sans-serif`;
-    ctx.fillText('4면 리듬게임', cx, cy - size * 0.08);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.font = `${Math.round(size * 0.04)}px system-ui, sans-serif`;
-    ctx.fillText(state.message, cx, cy + size * 0.02);
-    ctx.fillText(`터치 ${state.taps}회`, cx, cy + size * 0.08);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.font = `bold ${Math.round(size * 0.06)}px system-ui, sans-serif`;
+    ctx.fillText('4면 리듬게임', cx, cy - r - size * 0.08);
 
     ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.font = `${Math.round(size * 0.035)}px system-ui, sans-serif`;
+    ctx.fillText(state.message, cx, cy + r + size * 0.06);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
     ctx.font = `${Math.round(size * 0.03)}px system-ui, sans-serif`;
-    ctx.fillText(`${state.version} · ${Math.round(w)}×${Math.round(h)}`, cx, cy + size * 0.15);
-    ctx.fillText(`소리: ${state.audioState}`, cx, cy + size * 0.20);
+    const s = state.safe;
+    ctx.fillText(`${state.version} · ${Math.round(layout.width)}×${Math.round(layout.height)}`, cx, cy + r + size * 0.12);
+    ctx.fillText(`안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState}`, cx, cy + r + size * 0.17);
   }
+}
+
+// 사각형에서 중앙을 향한 변의 양 끝점
+function innerEdge(side, r) {
+  switch (side) {
+    case 'bottom': return { a: { x: r.x, y: r.y }, b: { x: r.x + r.w, y: r.y } };
+    case 'top':    return { a: { x: r.x, y: r.y + r.h }, b: { x: r.x + r.w, y: r.y + r.h } };
+    case 'left':   return { a: { x: r.x + r.w, y: r.y }, b: { x: r.x + r.w, y: r.y + r.h } };
+    default:       return { a: { x: r.x, y: r.y }, b: { x: r.x, y: r.y + r.h } };
+  }
+}
+
+// '#rrggbb' 색에 투명도 붙이기
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
