@@ -20,9 +20,9 @@ const clock = new GameClock(audio);
 const travelParam = Number(new URLSearchParams(location.search).get('travel'));
 const travelMs = travelParam >= 500 && travelParam <= 1500 ? travelParam : config.noteTravelMs;
 
-// 채보 고르기 (Day 4): 주소 뒤 ?chart=sec 이면 초 단위, 아니면 박자 단위 채보. ?demo=1 이면 예전 데모 모드
+// 채보 (Day 4). 주소 뒤 ?demo=1 이면 예전 무작위 데모 모드
 const params = new URLSearchParams(location.search);
-const chartUrl = config.testCharts[params.get('chart') === 'sec' ? 'sec' : 'beat'];
+const chartUrl = config.testChart;
 const demoMode = params.get('demo') === '1';
 
 // 게임 로직 쪽 노트 목록 (판정 시각만 가짐). 화면 위치는 매 프레임 스크롤 맵으로 계산한다.

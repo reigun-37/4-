@@ -27,8 +27,8 @@ export const config = {
   noteTravelMs: 700,
   // 놓친 노트가 판정선을 지나 더 날아가며 흐려지는 시간 (ms). Bad 범위(200)보다 길어야 끝까지 보인다.
   notePassMs: 300,
-  // 테스트 채보 (Day 4). 같은 배치를 박자 단위와 초 단위로 만든 두 파일. 주소 뒤 ?chart=sec 이면 초 단위
-  testCharts: { beat: 'songs/test/chart-beat.json', sec: 'songs/test/chart-sec.json' },
+  // 테스트 채보 (Day 4). 채보 시간은 박자 단위로 적는다 (Day 4에 초 단위와 비교 후 결정)
+  testChart: 'songs/test/chart-beat.json',
   // 가운데를 눌러 채보를 시작한 뒤 채보 0초가 될 때까지 기다리는 시간 (ms)
   chartLeadMs: 1000,
   // 데모 모드 (주소 뒤 ?demo=1): 박자에 맞춰 노트를 계속 만든다 (Day 3: 0.5초 간격, 10번째마다 동시 노트 2개)

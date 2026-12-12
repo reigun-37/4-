@@ -74,8 +74,8 @@ js/game/scrollmap.js  스크롤 맵: 시간 → 노트 화면 위치 (변속·�
 js/game/clock.js      게임 시계 (오디오 재생 시각 기준, 소리 켜기 전엔 화면 시계)
 js/game/demo.js       데모 모드(?demo=1): 박자에 맞춰 노트를 계속 만듦 (0.5초 간격, 10번째마다 동시 노트)
 js/game/judge.js      판정·콤보·점수·게이지 계산 (그리기와 분리)
-js/chart/chart.js     채보 읽기: JSON → 노트 목록, 박자·초 단위 모두 지원, 오류 안내
-songs/test/           테스트 채보 (chart-beat.json 박자 단위, chart-sec.json 초 단위, 배치 같음)
+js/chart/chart.js     채보 읽기: JSON → 노트 목록, 박자 단위(초 단위도 읽기 가능), 오류 안내
+songs/test/           테스트 채보 (chart-beat.json, 박자 단위. 채보 시간은 박자 단위로 확정)
 docs/chart-format.md  채보 파일 형식 설명
 docs/chart-guide.md   채보 쉬운 가이드 (사용자용, 폰에서 고치는 법 포함)
 docs/plan.md          전체 개발 계획서
