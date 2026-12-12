@@ -71,20 +71,19 @@ export class Canvas2DRenderer {
     };
     ctx.lineWidth = 1;
     for (const side of Object.keys(ends)) {
-      ctx.strokeStyle = hexA(style.colors[side], 0.13);
+      ctx.strokeStyle = hexA(style.colors[side], 0.22);
       ctx.beginPath();
       for (const [x, y] of ends[side]) { ctx.moveTo(cx, cy); ctx.lineTo(x, y); }
       ctx.stroke();
     }
   }
 
-  // 키(터치 칸): 평소엔 보이지 않고, 모서리 공유 칸만 아주 연하게. 누르면 밝아짐
+  // 키(터치 칸): 평소엔 보이지 않고, 누를 때만 잠깐 밝아짐
   drawKeys(layout, pressed) {
     const { ctx } = this;
     for (const k of layout.keys) {
       const glow = pressed[k.id] || 0;
-      const shared = k.lanes.length > 1;
-      const a = (shared ? 0.05 : 0) + 0.25 * glow;
+      const a = 0.25 * glow;
       if (a > 0) {
         ctx.fillStyle = `rgba(255,255,255,${a})`;
         ctx.fillRect(k.x, k.y, k.w, k.h);
@@ -106,7 +105,7 @@ export class Canvas2DRenderer {
     ctx.stroke();
   }
 
-  // 판정선 4개: 화면 끝에서 끝까지, 모서리에서 서로 겹침
+  // 판정선 4개: 서로 만나는 점(모서리 교차점)까지만 그림
   drawJudgeLines(layout, style) {
     const { ctx } = this;
     ctx.lineWidth = style.lineWidth;

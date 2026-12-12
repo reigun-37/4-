@@ -3,7 +3,7 @@
 //
 // 구조: 화면 가장자리를 따라 키 줄이 네모 테두리처럼 둘러싼다.
 //  - 레인은 격자: 상·하는 화면 폭을 4등분, 좌·우는 화면 높이를 8등분 (모든 레인 폭이 같음).
-//  - 판정선은 화면 가장자리 가까이(lineInset)에 있고 화면 끝에서 끝까지 그어져 모서리에서 겹친다.
+//  - 판정선은 화면 가장자리 가까이(lineInset)에 있고, 네 판정선이 모서리에서 만나 네모를 이룬다.
 //  - 누르는 칸은 화면 끝 ~ 판정선 안쪽 조금(touchInward)까지.
 //  - 모서리 칸은 두 면이 함께 쓰는 키다 (예: 하단 1번 = 좌측 8번). 그래서 서로 다른 키는 모두 20개.
 
@@ -20,12 +20,13 @@ export function computeLayout(w, h, safe, cfg) {
   const inset = Math.round(short * cfg.lineInset);           // 화면 끝 → 판정선 거리
   const depth = inset + Math.round(short * cfg.touchInward); // 누르는 칸 깊이
 
-  // 판정선: 화면 끝에서 끝까지
+  // 판정선: 서로 만나는 교차점에서 교차점까지 (교차점 바깥으로 삐져나가지 않음)
+  const lx = L + inset, rx = R - inset, ty = T + inset, by = B - inset;
   const lines = {
-    top:    { x1: L, y1: T + inset, x2: R, y2: T + inset },
-    bottom: { x1: L, y1: B - inset, x2: R, y2: B - inset },
-    left:   { x1: L + inset, y1: T, x2: L + inset, y2: B },
-    right:  { x1: R - inset, y1: T, x2: R - inset, y2: B },
+    top:    { x1: lx, y1: ty, x2: rx, y2: ty },
+    bottom: { x1: lx, y1: by, x2: rx, y2: by },
+    left:   { x1: lx, y1: ty, x2: lx, y2: by },
+    right:  { x1: rx, y1: ty, x2: rx, y2: by },
   };
 
   // 격자 레인 경계
