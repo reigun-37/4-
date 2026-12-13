@@ -30,7 +30,7 @@ export function cutSection(chart, from, to, beatsPerBar) {
   });
   // 기믹 (Day 36): 구간과 겹치는 것만 남기고 같이 당김 (구간 앞에서 시작한 기믹은 구간 시작부터 걸려 있음)
   const gimmicks = (chart.gimmicks ?? []).filter((g) => g.endTime > t0 && g.time < t1)
-    .map((g) => ({ ...g, time: g.time - t0, endTime: g.endTime - t0 }));
+    .map((g) => ({ ...g, time: g.time - t0, endTime: g.endTime - t0, ...(g.cells && { cells: g.cells.map((t) => t - t0) }) }));
   return {
     ...chart,
     gimmicks,

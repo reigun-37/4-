@@ -73,9 +73,9 @@ export const config = {
   latency: { rangeMs: 300, stepMs: 5 },
   // 보정 화면 (?calib=1, Day 17 보완): rounds번 반복. 한 번에 intervalMs 간격으로 삑 clicks번 들려주고,
   // 그다음 박자(다른 소리 targetFreq, 똑똑똑띡)에 탭. 사이에 restBeats박 쉼. tapWindowMs 안의 탭만 인정. 평균을 보정값으로
-  // 기믹 (Day 36, js/game/timeline.js): 변속이 시작·끝날 때 이 시간(ms) 동안 자연스럽게 바뀜(0이면 뚝),
-  //  바뀌는 동안 스크롤 맵에 점을 찍는 간격(ms)
-  gimmick: { rampMs: 500, sampleMs: 50 },
+  // 기믹 (Day 36, js/game/timeline.js): 변속이 시작·끝날 때 이 시간(ms) 동안 자연스럽게 바뀜(0이면 뚝. Day 37에 0.5초 → 1.5초),
+  //  바뀌는 동안 스크롤 맵에 점을 찍는 간격(ms). 정지·워프는 뚝 (Day 37)
+  gimmick: { rampMs: 1500, sampleMs: 50 },
   // 일시정지 (Day 22): holdMs 동안 길게 눌러야 멈춤(0이면 누르는 순간 바로, Day 22 보완), 이어하기 전 countdownSec초 세기,
   // gapMs 넘게 화면이 멈췄다 돌아오면 자동 일시정지
   pause: { holdMs: 0, countdownSec: 3, gapMs: 500 },
@@ -106,7 +106,8 @@ export const config = {
     //  params: 강도 칸 { key, opts(고를 값), unit(글자), def(기본) }. 역주행은 보류라 없음
     maxCharts: 10,
     // 기믹 시험 (Day 34): BPM, 전체 마디 수, 기믹을 켤 마디(from~to, 1부터), 노트 간격(박)
-    gimTest: { bpm: 120, bars: 16, from: 5, to: 12, step: 0.5 },
+    //  정지는 마디마다 첫 박에서 stopBeats박 멈춤 (Day 37)
+    gimTest: { bpm: 120, bars: 16, from: 5, to: 12, step: 0.5, stopBeats: 1 },
     gimmicks: {
       speed:       { ko: '변속', color: '#ffa53c', params: [{ key: 'x', opts: [0.25, 0.5, 0.75, 1.5, 2, 3, 4], unit: '배', def: 2 }] },
       stop:        { ko: '정지', color: '#7fd8ff', params: [] },

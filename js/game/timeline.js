@@ -3,66 +3,94 @@
 //  - 기믹은 화면 전체(4면 모두, 가로 6키도)에 걸린다
 //  - 여러 기믹이 겹치면 같이 걸린다. 변속끼리 겹치면 배속을 곱한다 (2배 안에 2배 = 4배)
 //
-// 지금 동작하는 기믹: 변속(speed, Day 36). 구간이 시작되면 rampMs(0.5초) 동안 그 배속으로 자연스럽게 바뀌고,
-//  구간이 끝나면 다시 rampMs 동안 보통 속도로 돌아온다.
-// 나머지(정지·워프·배니시·어페어·원근 변화·레인 교환)는 Day 37~40에 여기에 하나씩 붙인다.
+// 노트 화면 위치 = pos(노트 시각) - pos(지금). pos는 "워프로 시각 고치기 → 스크롤 맵(변속·정지)" 순서
+//  - 변속 speed (Day 36): 구간이 시작되면 rampMs(1.5초) 동안 그 배속으로 자연스럽게 바뀌고, 끝나면 다시 rampMs 동안 보통 속도로
+//  - 정지 stop (Day 37): 구간 동안 배속 0 (뚝 멈추고 뚝 다시 흐름). 구간 안에 있는 노트는 판정선에 멈춰 있게 되므로 채보에서는 피함
+//  - 워프 warp (Day 37): 칸(grid비트)마다 처음 hold%는 멈춰 있다가, 멈춘 만큼 순간이동한 뒤 나머지는 보통으로 흐름
+// 나머지(배니시·어페어·원근 변화·레인 교환)는 Day 38~40에 여기에 하나씩 붙인다.
 
 import { ScrollMap } from './scrollmap.js';
+
+const EPS = 1e-6;
 
 export class GimmickTimeline {
   // gimmicks: 채보에서 읽은 구간 [{ type, time(ms), endTime(ms), ...강도 }] (채보 0초 기준)
   // startAt: 채보 0초가 되는 게임 시각(ms)
   constructor(gimmicks = [], startAt = 0, cfg = {}) {
     this.cfg = cfg;
-    this.list = gimmicks.map((g) => ({ ...g, time: startAt + g.time, endTime: startAt + g.endTime }));
+    this.list = gimmicks.map((g) => ({
+      ...g,
+      time: startAt + g.time,
+      endTime: startAt + g.endTime,
+      ...(g.cells && { cells: g.cells.map((t) => startAt + t) }),
+    }));
+    this.warps = this.list.filter((g) => g.type === 'warp');
     this.scroll = new ScrollMap(this.speedPoints());
   }
 
-  // 지금 걸려 있는 기믹 목록 (Day 37~ 다른 기믹이 쓸 것). level: 0(안 걸림)~1(완전히 걸림)
+  // 시각 t의 스크롤 위치 (노트 화면 위치 계산에 씀)
+  pos(t) {
+    return this.scroll.pos(this.warpTime(t));
+  }
+
+  // 워프: 칸 [a, b)의 처음 hold% 동안은 시각을 a에 묶어 둠 → 그동안 멈춰 있다가, 묶임이 풀리는 순간 제자리로 순간이동
+  warpTime(t) {
+    for (const g of this.warps) {
+      if (t < g.time || t >= g.endTime) continue;
+      const c = g.cells;
+      let lo = 0, hi = c.length - 1; // t가 들어 있는 칸 찾기 (c[lo] <= t < c[hi])
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (c[mid] <= t) lo = mid; else hi = mid;
+      }
+      const a = c[lo], b = c[hi];
+      if (t < a + ((b - a) * g.hold) / 100) t = a;
+    }
+    return t;
+  }
+
+  // 지금 걸려 있는 기믹 목록 (Day 38~ 다른 기믹이 쓸 것). level: 0(안 걸림)~1(완전히 걸림)
   active(now) {
     return this.list.map((g) => ({ g, level: this.level(g, now) })).filter((a) => a.level > 0);
   }
 
-  // 구간 g가 시각 t에 얼마나 걸려 있는지 (0~1). 시작 뒤 rampMs 동안 0→1, 끝난 뒤 rampMs 동안 1→0
+  // 구간 g가 시각 t에 얼마나 걸려 있는지 (0~1). 변속은 시작 뒤 rampMs 동안 0→1, 끝난 뒤 rampMs 동안 1→0, 나머지는 뚝
   // 구간이 rampMs보다 짧으면 끝까지 다 오르지 못한 채로 내려온다
   level(g, t) {
-    const r = this.cfg.rampMs ?? 0;
+    const r = g.type === 'speed' ? this.cfg.rampMs ?? 0 : 0;
     const up = r > 0 ? (t - g.time) / r : t >= g.time ? 1 : 0;
     const down = r > 0 ? 1 - (t - g.endTime) / r : t < g.endTime ? 1 : 0;
     return Math.max(0, Math.min(1, up, down));
   }
 
-  // 시각 t의 배속: 변속 구간마다 1 → x로 바뀌는 값을 곱함
+  // 시각 t의 배속: 변속은 1 → x로 바뀌는 값을 곱하고, 정지 중이면 0
   speedAt(t) {
     let s = 1;
     for (const g of this.list) {
       if (g.type === 'speed') s *= 1 + (g.x - 1) * this.level(g, t);
+      else if (g.type === 'stop' && this.level(g, t) > 0) s = 0;
     }
     return s;
   }
 
-  // 스크롤 맵 점 목록: 배속이 바뀌는 시각마다 점을 찍고, 바뀌는 동안(rampMs)은 촘촘하게 (겹친 변속의 곱도 매끄럽게)
+  // 스크롤 맵 점 목록: 배속이 바뀌는 시각마다 점. 자연스럽게 바뀌는 동안(rampMs)은 촘촘하게 (겹친 변속의 곱도 매끄럽게),
+  // 뚝 바뀌는 곳은 바로 앞에 점을 하나 더 찍어 바뀌기 전 값을 남김
   speedPoints() {
-    const r = this.cfg.rampMs ?? 0;
     const step = this.cfg.sampleMs ?? 50;
     const times = new Set([0]);
     for (const g of this.list) {
-      if (g.type !== 'speed') continue;
+      if (g.type !== 'speed' && g.type !== 'stop') continue;
+      const r = g.type === 'speed' ? this.cfg.rampMs ?? 0 : 0;
       for (const t0 of [g.time, g.endTime]) {
         times.add(t0);
-        for (let d = step; d < r; d += step) times.add(t0 + d);
-        times.add(t0 + r);
+        if (r > 0) {
+          for (let d = step; d < r; d += step) times.add(t0 + d);
+          times.add(t0 + r);
+        } else {
+          times.add(t0 - EPS);
+        }
       }
     }
-    const pts = [...times].sort((a, b) => a - b).map((t) => ({ time: t, speed: this.speedAt(t) }));
-    // 구간 시작·끝 바로 앞은 아직 바뀌기 전 값 (rampMs가 0이면 뚝 바뀜)
-    if (r === 0) {
-      for (const g of this.list) {
-        if (g.type !== 'speed') continue;
-        for (const t0 of [g.time, g.endTime]) pts.push({ time: t0 - 1e-6, speed: this.speedAt(t0 - 1e-6) });
-      }
-      pts.sort((a, b) => a.time - b.time);
-    }
-    return pts;
+    return [...times].sort((a, b) => a - b).map((t) => ({ time: t, speed: this.speedAt(t) }));
   }
 }

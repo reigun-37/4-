@@ -103,7 +103,17 @@ function checkChart(data, defaultTickBeats) {
     if (g.type === 'speed' && !(typeof g.x === 'number' && g.x > 0)) throw new Error(`${where}: 변속 x는 0보다 큰 숫자`);
     const { beat, end, time, endTime, ...rest } = g;
     const toMs = (v) => (unit === 'beat' ? beatSec(v) : v) * 1000;
-    return { ...rest, time: toMs(a), endTime: toMs(b) };
+    const out = { ...rest, time: toMs(a), endTime: toMs(b) };
+    if (g.type === 'warp') {
+      // 워프 (Day 37): grid비트마다 한 칸(4비트 = 1박, 8비트 = 반 박 …), 구간 시작부터 칸 경계 시각(ms) 목록. 초 단위 채보는 bpm으로
+      if (!(typeof g.grid === 'number' && g.grid > 0)) throw new Error(`${where}: 워프 grid는 0보다 큰 숫자`);
+      if (!(typeof g.hold === 'number' && g.hold >= 0 && g.hold <= 100)) throw new Error(`${where}: 워프 hold는 0~100`);
+      const step = unit === 'beat' ? 4 / g.grid : ((4 / g.grid) * 60) / (data.bpm || 120);
+      out.cells = [];
+      for (let k = 0; a + k * step < b - 1e-6; k++) out.cells.push(toMs(a + k * step));
+      out.cells.push(out.endTime);
+    }
+    return out;
   }).sort((a, b) => a.time - b.time);
   return {
     gimmicks,                              // 기믹 구간 (Day 36) [{ type, time, endTime(ms), ...강도 }]
