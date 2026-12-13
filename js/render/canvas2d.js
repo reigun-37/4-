@@ -12,7 +12,7 @@ export class Canvas2DRenderer {
 
   // 고해상도 화면(레티나)에서도 선명하게 그리도록 픽셀 비율을 반영
   resize() {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = renderDpr();
     const rect = this.canvas.getBoundingClientRect();
     this.width = rect.width;
     this.height = rect.height;
@@ -177,7 +177,7 @@ export class Canvas2DRenderer {
     const key = `${w}x${h}:${theme.id}`;
     if (this.bgKey !== key) {
       this.bgKey = key;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = renderDpr();
       const c = this.bgCanvas ?? (this.bgCanvas = document.createElement('canvas'));
       c.width = Math.round(w * dpr);
       c.height = Math.round(h * dpr);
@@ -423,6 +423,14 @@ export class Canvas2DRenderer {
     ctx.fillText(state.version, cx, cy + r + size * 0.27);
     ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState} · 보정 ${state.latencyMs}ms · ${state.fps ?? '-'}fps`, cx, cy + r + size * 0.31);
   }
+}
+
+// 그리는 해상도 배율. 기본은 폰 화면 그대로(devicePixelRatio).
+// 버벅임 시험용 (Day 21): 주소 뒤 ?dpr=2 또는 ?dpr=1 이면 그 배율로 낮춰 그림 (덜 선명하지만 가벼움)
+function renderDpr() {
+  const want = Number(new URLSearchParams(location.search).get('dpr'));
+  const dev = window.devicePixelRatio || 1;
+  return want > 0 ? Math.min(dev, want) : dev;
 }
 
 // 진행도 t에서 크기 비율 (원근). 판정선을 지난 노트(t > 1)는 원근식을 그대로 쓰면
