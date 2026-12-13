@@ -400,12 +400,13 @@ export class Canvas2DRenderer {
     // 원 아래쪽: 콤보, 점수
     if (hud) {
       if (hud.combo >= 2) {
-        ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        ctx.font = font(0.07, true);
-        ctx.fillText(String(hud.combo), cx, cy + r + size * 0.07);
+        // 콤보 (Day 19 보완): 가운데 원 자리에 조금 더 크게, COMBO 글자는 원 바로 아래
+        ctx.fillStyle = 'rgba(255,255,255,0.38)';
+        ctx.font = font(0.095, true);
+        ctx.fillText(String(hud.combo), cx, cy);
         ctx.fillStyle = 'rgba(255,255,255,0.22)';
         ctx.font = font(0.025, true);
-        ctx.fillText('COMBO', cx, cy + r + size * 0.115);
+        ctx.fillText('COMBO', cx, cy + r + size * 0.04);
       }
       ctx.fillStyle = 'rgba(255,255,255,0.3)';
       ctx.font = font(0.04, true);

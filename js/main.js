@@ -82,7 +82,7 @@ if (!state.fatal) {
   try {
     state.theme = await loadTheme(config.themeFile, params.get('theme'));
     state.glowOn = params.get('glow') !== '0';
-    if (opts.sixMode) state.style.color = state.theme.sides.bottom;
+    if (opts.sixMode) { state.style.color = state.theme.six[0]; state.style.laneColors = state.theme.six; }
     else state.style.colors = { ...state.theme.sides };
   } catch (e) {
     state.fatal = `테마 설정 오류: ${e.message}`;

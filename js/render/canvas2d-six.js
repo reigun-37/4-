@@ -73,16 +73,17 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     const { ctx } = this;
     const h = state.noteThickness * style.judgeBoxScale;
     ctx.lineWidth = style.lineWidth * 0.7;
-    for (const k of layout.keys) {
+    layout.keys.forEach((k, i) => {
       const x = k.x + 3, w = k.w - 6, y = layout.judgeY - h / 2;
-      ctx.fillStyle = hexA(style.color, 0.12);
+      const lc = laneColor(style, i, style.color);
+      ctx.fillStyle = hexA(lc, 0.12);
       ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = style.color;
-      ctx.shadowColor = style.color;
+      ctx.strokeStyle = lc;
+      ctx.shadowColor = lc;
       ctx.shadowBlur = this.glow;
       ctx.strokeRect(x, y, w, h);
       ctx.shadowBlur = 0;
-    }
+    });
   }
 
   // 노트: 판정선 위 레인 구간을 소실점 쪽으로 줄여 그린 납작한 막대 (4면과 같은 원근)
@@ -96,8 +97,9 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
       const gap = 3 * s;
       const a = proj(layout, { x: key.x, y: layout.judgeY }, s);
       const b = proj(layout, { x: key.x + key.w, y: layout.judgeY }, s);
-      ctx.fillStyle = hexA(color, 0.95 * n.fade);
-      ctx.shadowColor = color;
+      const lc = laneColor(state.style, n.key, color); // 레인마다 테마 두 색 번갈아 (Day 19 보완)
+      ctx.fillStyle = hexA(lc, 0.95 * n.fade);
+      ctx.shadowColor = lc;
       ctx.shadowBlur = this.glow * s * n.fade;
       ctx.fillRect(a.x + gap, a.y - th / 2, b.x - a.x - 2 * gap, th);
       ctx.shadowBlur = 0;
@@ -120,7 +122,7 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
       const sh = scaleAt(n.t, layout.perspective), st = scaleAt(n.tEnd, layout.perspective);
       const A = { x: key.x, y: layout.judgeY }, B = { x: key.x + key.w, y: layout.judgeY };
       const h1 = proj(layout, A, sh), h2 = proj(layout, B, sh), t2 = proj(layout, B, st), t1 = proj(layout, A, st);
-      ctx.fillStyle = hexA(color, state.longBodyAlpha * n.fade * (n.holding ? 1.5 : 1));
+      ctx.fillStyle = hexA(laneColor(state.style, n.key, color), state.longBodyAlpha * n.fade * (n.holding ? 1.5 : 1));
       ctx.beginPath();
       ctx.moveTo(h1.x + 3 * sh, h1.y); ctx.lineTo(h2.x - 3 * sh, h2.y); ctx.lineTo(t2.x - 3 * st, t2.y); ctx.lineTo(t1.x + 3 * st, t1.y);
       ctx.closePath();
@@ -140,6 +142,12 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     }
     ctx.restore();
   }
+}
+
+// 레인 색: 테마의 6키 색 목록(style.laneColors)을 레인마다 번갈아. 없으면 기본 색
+function laneColor(style, i, fallback) {
+  const list = style?.laneColors;
+  return list && list.length ? list[i % list.length] : fallback;
 }
 
 // 판정선 위의 점 q를 소실점 쪽으로 비율 s만큼 줄인 위치
