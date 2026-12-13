@@ -18,6 +18,7 @@ import { updateView, statusText, resultText } from './game/view.js';
 import { setupTouch } from './input/touch.js';
 import { loadLatency } from './game/latency.js';
 import { loadTheme } from './game/theme.js';
+import { loadSettings } from './settings.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
@@ -29,7 +30,8 @@ const hitSound = new HitSound(audio, clock, config.hitSound);
 // 주소 뒤에 붙이는 시험 옵션
 const params = new URLSearchParams(location.search);
 // 노트 도달 시간: ?travel=500 처럼 붙이면 그 값(500~1500)으로 시험
-const travelParam = Number(params.get('travel'));
+const settings = loadSettings(); // 메뉴 설정 (Day 20). 주소 뒤 시험 옵션이 있으면 그쪽이 먼저
+const travelParam = Number(params.get('travel') ?? settings.travelMs);
 const opts = {
   travelMs: travelParam >= 500 && travelParam <= 1500 ? travelParam : config.noteTravelMs,
   // ?demo=1 이면 예전 무작위 데모 모드 (Day 4)
@@ -80,8 +82,8 @@ try {
 // ?glow=0 이면 빛 번짐 끄기 (폰이 무거울 때 비교용)
 if (!state.fatal) {
   try {
-    state.theme = await loadTheme(config.themeFile, params.get('theme'));
-    state.glowOn = params.get('glow') !== '0';
+    state.theme = await loadTheme(config.themeFile, params.get('theme') ?? settings.theme);
+    state.glowOn = params.has('glow') ? params.get('glow') !== '0' : settings.glow;
     if (opts.sixMode) { state.style.color = state.theme.six[0]; state.style.laneColors = state.theme.six; }
     else state.style.colors = { ...state.theme.sides };
   } catch (e) {
@@ -142,6 +144,7 @@ if (state.fatal) {
     play.update(t, lightKey);
     updateView(state, play, t, config, opts);
     state.audioState = audio.state;
+    state.fps = Math.round((state.fps ?? 60) * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05); // 버벅임 확인용 (Day 20)
     state.message = statusText(play, opts);
     state.result = play.status === 'done' ? resultText(play, config) : null; // 끝나면 결과 (Day 11부터 손으로 친 플레이도)
     renderer.draw(state);

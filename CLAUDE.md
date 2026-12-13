@@ -63,7 +63,7 @@
 
 ## 파일 구조
 
-현재 (Day 19):
+현재 (Day 20):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -86,6 +86,8 @@ js/calib.js           소리 지연 보정 화면(?calib=1): 똑똑똑 듣고 4�
 js/game/latency.js    지연 보정값 저장·읽기(localStorage, ±300ms·5ms 단위). 게임 시계 latencyMs로 판정·노트 위치를 함께 옮김 (Day 17)
 data/themes.json      화면 테마(Day 19): a 네온 사이버(기본)·b 신스웨이브·d 몽환 밤하늘. 바탕 그라데이션·면 색·빛 번짐·별·가운데 빛. ?theme=b|d, ?glow=0
 js/game/theme.js      테마 읽기·확인 (면 색은 layout.json 대신 테마 색, 6키는 테마의 six 두 색을 레인마다 번갈아)
+js/menu.js            메뉴 화면(주소 뒤에 아무것도 없을 때, Day 20 임시): 시작(4면/6키)·곡 선택·설정·결과 시안·크레딧. 게임은 ?play=1(&chart=…)(&mode=6)(&auto=1)
+js/settings.js        설정 저장·읽기(localStorage, Day 20 임시): 테마·빛 번짐·노트 속도. 주소 뒤 시험 옵션이 있으면 그쪽이 먼저
 js/game/scrollmap.js  스크롤 맵: 시간 → 노트 화면 위치 (변속·정지 구간을 넣을 수 있는 구조)
 js/game/clock.js      게임 시계 (오디오 재생 시각 기준, 소리 켜기 전엔 화면 시계)
 js/game/demo.js       데모 모드(?demo=1): 박자에 맞춰 노트를 계속 만듦 (0.5초 간격, 10번째마다 동시 노트)

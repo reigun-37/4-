@@ -1,0 +1,183 @@
+// 메뉴 화면 (Day 20, 임시 시안 겸 실제로 눌러 볼 수 있는 화면). 주소 뒤에 아무것도 없을 때 열린다.
+// 화면: 시작(모드 고르기) → 곡 선택 / 설정 / 지연 보정 / 크레딧 / 결과 화면 시안
+// Day 22~25에 일시정지·설정·결과·곡 목록(songs.json)과 제대로 연결하면서 더 깔끔하게 다시 만든다.
+// 게임은 ./?play=1&chart=…(&mode=6)(&auto=1) 로 연다 (js/main.js).
+
+import { VERSION, config } from './config.js';
+import { loadSettings, saveSettings, DEFAULTS } from './settings.js';
+import { loadLatency, saveLatency } from './game/latency.js';
+
+// 곡 목록 (Day 25에 songs/songs.json으로 옮김). 지금은 시험 채보만
+const CHARTS = {
+  4: [
+    { id: 'beat', title: '기본 테스트', sub: '4면 · 탭', level: 3, bpm: 120, sec: 30 },
+    { id: 'long', title: '롱노트 시험', sub: '4면 · 롱노트', level: 4, bpm: 120, sec: 30 },
+    { id: 'turn', title: '면 전환 시험', sub: '하단↔좌측 · 메트로놈', level: 5, bpm: 120, sec: 30 },
+  ],
+  6: [
+    { id: 'six', title: '6키 시험', sub: '탭 + 롱노트 · 메트로놈', level: 5, bpm: 120, sec: 30 },
+  ],
+};
+
+const settings = loadSettings();
+let themes = {};
+try {
+  themes = (await (await fetch(config.themeFile, { cache: 'no-cache' })).json()).themes;
+} catch (e) { /* 테마를 못 읽으면 기본 색 */ }
+const theme = () => themes[settings.theme] ?? themes.a ?? { background: ['#05010d', '#0a0420'], sides: { top: '#ff2bd6', bottom: '#00f0ff', left: '#ffe600', right: '#39ff88' } };
+const MODE_KEY = 'rhythm4.mode';
+let mode = localStorage.getItem(MODE_KEY) === '6' ? 6 : 4;
+let auto = false;
+
+document.getElementById('game').style.display = 'none';
+document.body.style.touchAction = 'pan-y'; // 메뉴는 위아래로 밀어 볼 수 있게 (게임 화면은 막아 둠)
+const root = document.createElement('div');
+document.body.appendChild(root);
+const style = document.createElement('style');
+document.head.appendChild(style);
+
+function applyTheme() {
+  const t = theme();
+  const [c1, c2] = [t.sides.bottom, t.sides.top];
+  document.body.style.background = `linear-gradient(${t.background[0]}, ${t.background[1] ?? t.background[0]})`;
+  const glow = settings.glow ? 1 : 0;
+  style.textContent = `
+    .m{position:fixed;inset:0;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;align-items:center;gap:14px;padding:calc(28px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;color:#e6f0ff;font-family:system-ui,sans-serif;text-align:center}
+    .logo{font-size:46px;font-weight:900;letter-spacing:4px;color:#fff;text-shadow:0 0 ${10 * glow}px ${c1},0 0 ${26 * glow}px ${c2};margin-top:8vh}
+    .tag{font-size:13px;opacity:.6;letter-spacing:2px}
+    .h{font-size:22px;font-weight:800;color:#fff;text-shadow:0 0 ${8 * glow}px ${c1}}
+    .back{align-self:flex-start;font-size:16px;color:${c1};background:none;border:none;padding:4px 0}
+    .btn{width:100%;max-width:320px;padding:15px;border-radius:14px;border:2px solid ${c1};background:rgba(255,255,255,.04);color:#fff;font-size:18px;font-weight:700;box-shadow:0 0 ${12 * glow}px ${c1}55 inset,0 0 ${10 * glow}px ${c1}66}
+    .btn.sub{border-color:rgba(255,255,255,.25);box-shadow:none;font-weight:600;font-size:16px}
+    .seg{display:flex;width:100%;max-width:320px;border-radius:14px;overflow:hidden;border:2px solid ${c2}}
+    .seg button{flex:1;padding:12px;font-size:17px;font-weight:700;border:none;background:transparent;color:#cfd8ea}
+    .seg button.on{background:${c2};color:#0b0d14}
+    .card{width:100%;max-width:340px;display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);text-align:left;color:#fff}
+    .card .t{font-size:17px;font-weight:700}.card .s{font-size:12px;opacity:.6;margin-top:3px}
+    .chip{min-width:54px;padding:6px 8px;border-radius:10px;font-weight:800;font-size:15px;text-align:center;color:#0b0d14;background:${c1};box-shadow:0 0 ${8 * glow}px ${c1}}
+    .row{width:100%;max-width:340px;display:flex;align-items:center;justify-content:space-between;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,.1);font-size:16px}
+    .row .ctl{display:flex;align-items:center;gap:8px}
+    .sm{min-width:44px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);color:#fff;font-size:16px;padding:0 10px}
+    .sm.on{border-color:${c1};background:${c1};color:#0b0d14;font-weight:700}
+    .note{font-size:12px;opacity:.5;line-height:1.6;max-width:340px}
+    .ver{font-size:11px;opacity:.3;margin-top:auto}
+    .rank{font-size:72px;font-weight:900;color:#fff;text-shadow:0 0 ${14 * glow}px ${c1},0 0 ${30 * glow}px ${c2}}
+    .big{font-size:34px;font-weight:800;letter-spacing:2px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:15px;max-width:300px;width:100%;text-align:left}
+    .grid b{float:right}
+    a{color:${c1}}`;
+}
+
+const html = (s) => { root.innerHTML = s; root.className = 'm'; root.scrollTop = 0; };
+const on = (sel, fn) => root.querySelectorAll(sel).forEach((el) => el.addEventListener('click', fn));
+const ver = `<div class="ver">${VERSION}</div>`;
+const backBtn = '<button class="back" data-go="start">‹ 뒤로</button>';
+const go = (name) => screens[name]();
+
+const screens = {
+  start() {
+    html(`
+      <div class="logo">TURNBEAT</div>
+      <div class="tag">폰을 돌려 잡는 4면 리듬게임</div>
+      <div style="height:4vh"></div>
+      <div class="seg"><button data-mode="4" class="${mode === 4 ? 'on' : ''}">4면</button><button data-mode="6" class="${mode === 6 ? 'on' : ''}">가로 6키</button></div>
+      <div class="note">${mode === 6 ? '6키: 폰을 전원 버튼이 위로 가게 눕혀서 해요' : '4면: 노트가 오는 면에 맞춰 폰을 돌려 잡아요'}</div>
+      <button class="btn" data-go="songs">곡 선택</button>
+      <button class="btn sub" data-go="settings">설정</button>
+      <button class="btn sub" data-calib>소리 지연 보정</button>
+      <button class="btn sub" data-go="credits">크레딧</button>
+      <button class="btn sub" data-go="result" style="opacity:.6">결과 화면 시안 보기</button>
+      ${ver}`);
+    on('[data-mode]', (e) => { mode = Number(e.currentTarget.dataset.mode); localStorage.setItem(MODE_KEY, String(mode)); go('start'); });
+    on('[data-go]', (e) => go(e.currentTarget.dataset.go));
+    on('[data-calib]', () => { location.href = './?calib=1'; });
+  },
+
+  songs() {
+    const list = CHARTS[mode].map((c) => `
+      <button class="card" data-chart="${c.id}">
+        <div class="chip">Lv.${c.level}</div>
+        <div><div class="t">${c.title}</div><div class="s">${c.sub} · BPM ${c.bpm} · ${c.sec}초</div></div>
+      </button>`).join('');
+    html(`
+      ${backBtn}
+      <div class="h">곡 선택 · ${mode === 6 ? '가로 6키' : '4면'}</div>
+      <div class="note">아직 곡이 없어서 시험 채보만 있어요. 곡이 들어오면 여기에 곡과 채보(최대 10개)가 나와요.</div>
+      ${list}
+      <div class="row"><span>자동 플레이로 보기</span><div class="ctl"><button class="sm ${auto ? 'on' : ''}" data-auto>${auto ? '켜짐' : '꺼짐'}</button></div></div>
+      <div class="note">게임 중에는 가운데 원을 눌러 시작·멈춤, 끝나면 브라우저 뒤로 가기로 메뉴에 돌아와요. (일시정지는 Day 22)</div>
+      ${ver}`);
+    on('[data-go]', (e) => go(e.currentTarget.dataset.go));
+    on('[data-auto]', () => { auto = !auto; go('songs'); });
+    on('[data-chart]', (e) => {
+      const id = e.currentTarget.dataset.chart;
+      const q = new URLSearchParams({ play: '1' });
+      if (mode === 6) q.set('mode', '6'); else if (id !== 'beat') q.set('chart', id);
+      if (auto) q.set('auto', '1');
+      location.href = './?' + q.toString();
+    });
+  },
+
+  settings() {
+    const lat = loadLatency();
+    const themeBtns = Object.entries(themes).map(([id, t]) => `
+      <button class="sm ${settings.theme === id ? 'on' : ''}" data-theme="${id}" style="display:flex;align-items:center;gap:6px">
+        <span style="width:12px;height:12px;border-radius:50%;background:${t.sides.bottom};box-shadow:0 0 6px ${t.sides.bottom}"></span>${t.name}</button>`).join('');
+    html(`
+      ${backBtn}
+      <div class="h">설정</div>
+      <div class="row" style="flex-direction:column;align-items:flex-start;gap:10px"><span>테마</span><div class="ctl" style="flex-wrap:wrap">${themeBtns}</div></div>
+      <div class="row"><span>빛 번짐 <span style="opacity:.5;font-size:12px">(버벅이면 끄기)</span></span><div class="ctl"><button class="sm ${settings.glow ? 'on' : ''}" data-glow>${settings.glow ? '켜짐' : '꺼짐'}</button></div></div>
+      <div class="row"><span>노트 속도 <span style="opacity:.5;font-size:12px">(도착까지)</span></span><div class="ctl"><button class="sm" data-travel="-100">−</button><b>${(settings.travelMs / 1000).toFixed(1)}초</b><button class="sm" data-travel="100">+</button></div></div>
+      <div class="row"><span>소리 지연 보정</span><div class="ctl"><button class="sm" data-lat="-5">−5</button><b>${lat}ms</b><button class="sm" data-lat="5">+5</button></div></div>
+      <button class="btn sub" data-calib>지연 보정 자동으로 재기</button>
+      <button class="btn sub" data-reset style="opacity:.7">기본값으로 (보정값 빼고)</button>
+      <div class="note">노트 속도는 짧을수록 빨라요 (0.5~1.5초). 설정은 이 폰에 저장돼요. 음악·효과음 볼륨은 곡이 들어오면 추가해요.</div>
+      ${ver}`);
+    const save = () => { saveSettings(settings); applyTheme(); go('settings'); };
+    on('[data-go]', (e) => go(e.currentTarget.dataset.go));
+    on('[data-theme]', (e) => { settings.theme = e.currentTarget.dataset.theme; save(); });
+    on('[data-glow]', () => { settings.glow = !settings.glow; save(); });
+    on('[data-travel]', (e) => { settings.travelMs = Math.min(1500, Math.max(500, settings.travelMs + Number(e.currentTarget.dataset.travel))); save(); });
+    on('[data-lat]', (e) => { saveLatency(loadLatency() + Number(e.currentTarget.dataset.lat)); go('settings'); });
+    on('[data-calib]', () => { location.href = './?calib=1'; });
+    on('[data-reset]', () => { Object.assign(settings, DEFAULTS); save(); });
+  },
+
+  // 결과 화면 시안 (예시 숫자). 실제 결과와 연결은 Day 24
+  result() {
+    html(`
+      ${backBtn}
+      <div class="note">결과 화면 시안이에요 (숫자는 예시). Day 24에 실제 결과와 연결해요.</div>
+      <div class="h">면 전환 시험 · Lv.5</div>
+      <div class="rank">S</div>
+      <div class="big">0,962,350</div>
+      <div style="font-size:15px;opacity:.8">정확도 96.2% · 최대 콤보 61/68</div>
+      <div class="grid">
+        <span>Perfect <b style="color:#8cf0ff">58</b></span><span>빠름 <b style="color:#78b4ff">4</b></span>
+        <span>Great <b style="color:#82ff96">7</b></span><span>느림 <b style="color:#ff966e">5</b></span>
+        <span>Good <b style="color:#ffdc6e">2</b></span><span></span>
+        <span>Bad <b style="color:#ffa05a">0</b></span><span></span>
+        <span>Miss <b style="color:#ff5a6e">1</b></span><span></span>
+      </div>
+      <button class="btn">다시 하기</button>
+      <button class="btn sub" data-go="songs">곡 선택</button>
+      ${ver}`);
+    on('[data-go]', (e) => go(e.currentTarget.dataset.go));
+  },
+
+  credits() {
+    html(`
+      ${backBtn}
+      <div class="logo" style="font-size:34px;margin-top:4vh">TURNBEAT</div>
+      <div class="row"><span>기획·플레이 테스트</span><b>제작자</b></div>
+      <div class="row"><span>음악</span><b>Suno로 만든 오리지널 곡</b></div>
+      <div class="row"><span>코드</span><b>Claude와 함께</b></div>
+      <div class="note">곡이 들어오면 곡마다 제목과 "Suno 사용"을 적어요. 제작자 이름은 원하실 때 넣을게요.</div>
+      ${ver}`);
+    on('[data-go]', (e) => go(e.currentTarget.dataset.go));
+  },
+};
+
+applyTheme();
+go('start');
