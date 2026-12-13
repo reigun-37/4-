@@ -22,6 +22,7 @@ import { loadLatency } from './game/latency.js';
 import { loadTheme } from './game/theme.js';
 import { loadSettings, speedToTravelMs } from './settings.js';
 import { loadSongs, findChart } from './game/songs.js';
+import { MusicTrack, loadEditorMusic, decodeMusic } from './audio/music.js';
 import { recordId, saveRecord } from './game/records.js';
 import { Tutorial } from './game/tutorial.js';
 
@@ -120,6 +121,15 @@ else if (opts.editorTest) {
   let data = null;
   try { data = JSON.parse(localStorage.getItem(config.editor.testKey) || 'null'); } catch (e) { /* 아래에서 오류로 보여 줌 */ }
   chartUrl = { data };
+}
+// 음악 (Day 31): 에디터에서 음악을 연 채로 "게임에서 해보기"를 누르면, 폰 안에 보관한 그 음악을 채보에 맞춰 틂
+//  "musicShift": 곡의 몇 초 지점이 채보 0초인지 ("지금 위치부터 해보기"). 음악을 다 풀 때까지 시작을 기다림
+let music = null;
+if (opts.editorTest && chartUrl?.data?.music) {
+  music = new MusicTrack(audio, clock, settings.musicVolume / 100);
+  music.shiftSec = Number(chartUrl.data.musicShift) || 0;
+  loadEditorMusic().then((b) => (b ? decodeMusic(b) : null)).then((buf) => { music.buffer = buf; })
+    .catch(() => { /* 음악 없이 진행 */ }).finally(() => { music.ready = true; });
 } else if (!state.fatal && !opts.demoMode) {
   try {
     const found = findChart(await loadSongs(config.songsFile), songId, chartId);
@@ -148,6 +158,7 @@ if (state.fatal) {
   window.addEventListener('resize', drawError);
 } else {
   const play = new ChartPlay(config, opts, clock, audio, hitSound);
+  play.onStart = (startAt, now) => music?.start(startAt, now);
   play.judge.noFail = opts.tutorial || !!opts.practice; // 튜토리얼(Day 26)·연습 모드(Day 27)는 실패 없음
   const tutorial = opts.tutorial ? new Tutorial(config.tutorial) : null;
 
@@ -169,6 +180,7 @@ if (state.fatal) {
   function doPause() {
     if (play.status !== 'playing' || pause.active || tutorial?.showing) return;
     clock.pause();           // 게임 시각이 마지막 프레임에서 멈춤
+    music?.stop();
     touch.releaseAll();      // 누르고 있던 키는 뗀 것으로 (롱노트는 끝나기 전에 다시 잡으면 이어서 인정)
     pause.open();
   }
@@ -223,7 +235,7 @@ if (state.fatal) {
     if (dt * 1000 > config.pause.gapMs) doPause();
     // 길게 누르기가 다 차면 일시정지, 3·2·1이 끝나면 이어하기
     if (pause.hold && pause.holdProgress() >= 1) doPause();
-    if (pause.mode === 'count' && pause.countLeft() === 0) { pause.close(); clock.resume(); }
+    if (pause.mode === 'count' && pause.countLeft() === 0) { pause.close(); clock.resume(); music?.resume(clock.now()); }
     state.pulse = Math.max(0, state.pulse - dt * 2);
     for (const k of Object.keys(state.pressed)) {
       state.pressed[k] = Math.max(0, state.pressed[k] - dt * 4);
@@ -235,7 +247,7 @@ if (state.fatal) {
     const t = clock.now();
     // 자동 시작 (Day 22): 채보를 읽고 소리가 켜져 있으면 바로 시작 → chartLeadMs(2초) 뒤부터 노트.
     // 주소로 바로 연 경우처럼 소리가 아직 잠겨 있으면 화면을 한 번 누르면(소리 켜짐) 시작
-    if (play.status === 'ready' && audio.ready && !opts.demoMode) play.start(t);
+    if (play.status === 'ready' && audio.ready && !opts.demoMode && (!music || music.ready)) play.start(t);
     if (!pause.active) play.update(t, lightKey);
     // 튜토리얼 (Day 26): 안내 박자의 노트가 반쯤 오면 멈추고 안내 (자동 플레이는 멈추지 않음). 끝나면 마무리 안내
     if (tutorial) {

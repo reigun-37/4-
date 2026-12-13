@@ -4,12 +4,16 @@
 // Day 30: 면·칸 격자에 노트 놓기(톡 = 놓기·지우기, 꾹 누른 채 끌기 = 롱노트), 비트 나누기(4~64비트),
 //   4면은 가장자리 띠를 눌러 면 바꾸기(고른 면이 아래에 오도록 돌려 본 모양), 가로 6키 채보,
 //   폰에 자동 저장, 파일로 저장·불러오기, "게임에서 해보기"(음악 없이 메트로놈, 자동 플레이로 보기).
+// Day 31: 실시간 녹음(재생 중 아래 버튼 줄을 두드리면 그 칸에 노트, 길게 = 롱노트, 지연 보정 반영), 되돌리기,
+//   음악과 함께 게임에서 해보기(음악은 폰 안 저장소에 잠깐 보관), 지금 위치부터 해보기.
 // 아래 분류 버튼(박자·노트·파일)을 누르면 그 분류의 버튼만 보인다. 나중에 노트 속성·기믹·채보 정보 분류를 더한다.
 
 import { config, layoutFiles, VERSION } from '../config.js';
 import { AudioEngine } from '../audio/audio.js';
 import { Tempo, tempoFromChart } from '../chart/tempo.js';
 import { readJson } from '../game/layout.js';
+import { saveEditorMusic, loadEditorMusic, decodeMusic } from '../audio/music.js';
+import { loadLatency } from '../game/latency.js';
 import { makePeaks } from './wave.js';
 import { Player } from './player.js';
 import { makeTestBeat } from './testbeat.js';
@@ -29,6 +33,7 @@ let zoom = E.zoom.default;
 let metro = false;
 let rateIdx = 0;
 let showWave = E.showWave;
+const latencyMs = loadLatency(); // 게임 설정에서 잰 소리 지연 보정 (녹음 타이밍에 반영)
 
 // 채보 내용
 let doc = { mode: 4, notes: [], meta: {} }; // meta: 파일에 있던 다른 칸(제목·난이도 등)은 그대로 보관
@@ -83,8 +88,22 @@ function colorOf(n, ci) {
     if (t?.sides) sideColor = t.sides;
     if (t?.six) sixColors = t.six;
   } catch (e) { /* 기본값 */ }
-  if (loadDraft()) info('이전 작업을 불러왔어요 · 음악은 다시 열어 주세요');
+  const had = loadDraft();
   refreshAll();
+  // 마지막에 연 음악도 폰 안 저장소에서 다시 꺼냄 (Day 31)
+  let back = false;
+  try {
+    const blob = await loadEditorMusic();
+    if (blob) {
+      const buf = await decodeMusic(blob);
+      player.setBuffer(buf, blob);
+      wave = makePeaks(buf, E.waveBlockSec);
+      back = true;
+      info(`${musicName || '지난 음악'} · ${fmtTime(buf.duration)}`);
+      refreshAll();
+    }
+  } catch (e) { /* 없으면 그냥 */ }
+  if (had && !back) info('이전 작업을 불러왔어요 · 음악은 다시 열어 주세요');
 })();
 
 // ---- 소리 켜기 (버튼을 누를 때) ----
@@ -117,8 +136,12 @@ $('testBtn').addEventListener('click', async () => {
   $('hint').textContent = `정답: BPM ${E.testBeat.bpm}, 오프셋 ${Math.round(E.testBeat.offsetSec * 1000)}ms`;
 });
 
+let musicName = '';
 function loadBuffer(buf, name, blob = null) {
   player.setBuffer(buf, blob);
+  musicName = name;
+  saveEditorMusic(player.blob).catch(() => {}); // 새로고침·게임에서 돌아와도 음악이 남게 (Day 31)
+  saveDraft();
   wave = makePeaks(buf, E.waveBlockSec);
   info(`${name} · ${fmtTime(buf.duration)}`);
   syncInputs();
@@ -321,6 +344,7 @@ function noteNear(ci, y) {
 }
 function toggleTap(cell, y) {
   const hit = noteNear(cell.ci, y);
+  if (hit || cell.beat >= 0) remember();
   if (hit) {
     doc.notes.splice(doc.notes.indexOf(hit), 1);
   } else {
@@ -331,6 +355,7 @@ function toggleTap(cell, y) {
 }
 // 롱노트: 같은 칸에서 겹치는 노트는 지움 (게임이 같은 칸 겹침을 오류로 봄)
 function addLong(ci, b0, b1) {
+  remember();
   const key = keyOf(cols[ci]);
   doc.notes = doc.notes.filter((n) => keyOf(n) !== key || (n.type === 'long' ? n.end : n.beat) < b0 - 1e-6 || n.beat > b1 + 1e-6);
   doc.notes.push({ beat: b0, ...cols[ci], type: 'long', end: b1 });
@@ -341,6 +366,84 @@ function setFace(f) {
   face = f;
   cols = columns();
   changed(false);
+}
+
+// ---- 되돌리기 (Day 31): 바꾸기 직전 모습을 쌓아 두고 하나씩 꺼냄 ----
+const history = [];
+function remember() {
+  history.push(JSON.stringify({ notes: doc.notes, mode: doc.mode, meta: doc.meta, tempo: tempo.toChart() }));
+  if (history.length > E.undoMax) history.shift();
+  $('undoBtn').disabled = false;
+}
+$('undoBtn').addEventListener('click', () => {
+  const s = history.pop();
+  $('undoBtn').disabled = !history.length;
+  if (!s) return;
+  const d = JSON.parse(s);
+  doc = { mode: d.mode, notes: d.notes, meta: d.meta };
+  tempo = tempoFromChart(d.tempo);
+  cols = columns();
+  resetMetro();
+  changed(false);
+});
+
+// ---- 실시간 녹음 (Day 31) ----
+// 녹음을 켜면 타임라인 아래에 지금 칸과 같은 폭의 버튼 줄. 재생 중에 두드리면 그 순간(지연 보정만큼 당김)을
+// 고른 비트 줄에 붙여 노트로. recHoldMs보다 길게 누르면 누른 길이만큼 롱노트
+let recording = false;
+const recDown = new Map(); // 손가락 → { ci, t0, down, btn }
+$('recBtn').addEventListener('click', () => {
+  recording = !recording;
+  $('recBtn').classList.toggle('on', recording);
+  $('recBtn').textContent = recording ? '■ 녹음 끄기' : '● 녹음';
+  $('pads').classList.toggle('hide', !recording);
+  layoutPads();
+});
+function recTime() {
+  return player.pos - (latencyMs / 1000) * player.rate;
+}
+function layoutPads() {
+  const pads = $('pads');
+  if (!recording) return;
+  pads.innerHTML = '';
+  pads.style.bottom = `${doc.mode === 4 ? E.edgePx : 0}px`;
+  const { A } = geom();
+  cols.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.style.left = `${A.x0 + i * A.colW + 3}px`;
+    b.style.width = `${A.colW - 6}px`;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      b.setPointerCapture(e.pointerId);
+      if (!player.playing) { $('noteInfo').textContent = '▶ 재생 중에 두드려 주세요'; return; }
+      b.classList.add('hit');
+      recDown.set(e.pointerId, { ci: i, t0: recTime(), down: performance.now(), btn: b });
+    });
+    const up = (e) => {
+      const r = recDown.get(e.pointerId);
+      if (!r) return;
+      recDown.delete(e.pointerId);
+      r.btn.classList.remove('hit');
+      const b0 = snap(tempo.secToBeat(r.t0));
+      const b1 = snap(tempo.secToBeat(recTime()));
+      if (performance.now() - r.down >= E.recHoldMs && b1 > b0) addLong(r.ci, b0, b1);
+      else recTap(r.ci, b0);
+    };
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    pads.appendChild(b);
+  });
+}
+window.addEventListener('resize', () => setTimeout(layoutPads, 100));
+// 녹음 탭: 같은 칸 같은 박자에 이미 있거나 롱노트 안이면 그대로 둠
+function recTap(ci, b) {
+  if (b < 0) return;
+  const key = keyOf(cols[ci]);
+  const busy = doc.notes.some((n) => keyOf(n) === key && (Math.abs(n.beat - b) < 1e-6 || (n.type === 'long' && b > n.beat && b <= n.end + 1e-6)));
+  if (busy) return;
+  remember();
+  doc.notes.push({ beat: b, ...cols[ci], type: 'tap' });
+  changed();
 }
 
 // 비트 나누기 고르기 (4비트 = 1박에 1칸 … 64비트 = 1박에 16칸)
@@ -363,12 +466,14 @@ function curIndex() {
 }
 function setBpm(v) {
   if (!(v > 0)) return syncInputs();
+  remember();
   tempo.points[curIndex()].bpm = Math.min(999, Math.max(10, Math.round(v * 100) / 100));
   resetMetro();
   changed(false);
 }
 function setOffset(ms) {
   if (!Number.isFinite(ms)) return syncInputs();
+  remember();
   tempo.offset = Math.round(ms) / 1000;
   resetMetro();
   changed(false);
@@ -408,7 +513,9 @@ function barText(beat) {
 // ---- 곡 중간 BPM 바꾸기 ----
 $('addPt').addEventListener('click', () => {
   const b = Math.round(tempo.secToBeat(player.pos)); // 가장 가까운 박자에
+  remember();
   if (!tempo.addPoint(b, tempo.points[curIndex()].bpm)) {
+    history.pop();
     $('ptList').textContent = '여기에는 넣을 수 없어요 (첫 박이거나 이미 있음)';
     return;
   }
@@ -417,6 +524,7 @@ $('addPt').addEventListener('click', () => {
   changed(false);
 });
 $('delPt').addEventListener('click', () => {
+  remember();
   tempo.removePoint(curIndex());
   resetMetro();
   changed(false);
@@ -437,7 +545,7 @@ function chartData(extra = {}) {
 // 편집할 때마다 폰에 자동 저장
 function saveDraft() {
   try {
-    localStorage.setItem(E.draftKey, JSON.stringify({ chart: chartData(), face, grid }));
+    localStorage.setItem(E.draftKey, JSON.stringify({ chart: chartData(), face, grid, musicName }));
   } catch (e) { /* 저장 못 하면 이번만 */ }
 }
 function loadDraft() {
@@ -447,6 +555,7 @@ function loadDraft() {
     useChart(d.chart);
     if (['top', 'bottom', 'left', 'right'].includes(d.face)) face = d.face;
     if (E.grids.some((g) => g[0] === d.grid)) grid = d.grid;
+    musicName = d.musicName ?? '';
     cols = columns();
     return true;
   } catch (e) {
@@ -465,6 +574,8 @@ function useChart(data) {
     meta,
   };
   delete doc.meta.metronome;
+  delete doc.meta.music;
+  delete doc.meta.musicShift;
   tempo = t;
 }
 
@@ -482,8 +593,9 @@ function refreshAll() {
   const here = doc.mode === 6 ? '가로 6키' : `4면 · ${SIDE_KO[face]} 면 편집 중`;
   $('noteInfo').textContent = `${here} · 노트 ${doc.notes.length}개`;
   $('edgeHelp').style.display = doc.mode === 4 ? '' : 'none';
+  layoutPads();
 }
-function fileStatus(t) { $('fileInfo').textContent = t || '편집 내용은 폰에 자동 저장돼요 (음악은 다시 열어야 해요)'; }
+function fileStatus(t) { $('fileInfo').textContent = t || '편집 내용과 마지막에 연 음악은 폰에 자동 저장돼요'; }
 
 $('saveBtn').addEventListener('click', () => {
   if (!doc.notes.length) return fileStatus('노트가 하나도 없어요');
@@ -502,7 +614,9 @@ $('loadIn').addEventListener('change', async (ev) => {
   const f = ev.target.files[0];
   if (!f) return;
   try {
-    useChart(JSON.parse(await f.text()));
+    const data = JSON.parse(await f.text());
+    remember();
+    useChart(data);
     cols = columns();
     changed(false);
     fileStatus(`불러왔어요: ${f.name}`);
@@ -521,6 +635,7 @@ function newChart(mode, btn) {
     return;
   }
   newArm = null;
+  remember();
   doc = { mode, notes: [], meta: {} };
   face = 'bottom';
   cols = columns();
@@ -530,17 +645,39 @@ function newChart(mode, btn) {
 $('new4').addEventListener('click', () => newChart(4, 'new4'));
 $('new6').addEventListener('click', () => newChart(6, 'new6'));
 
-// 게임에서 해보기 (Day 30): 음악 없이 메트로놈 소리로. 자동 플레이로 보기 = 전부 Perfect인지 확인용
-function testPlay(auto) {
+// 게임에서 해보기 (Day 30, Day 31 음악): 음악을 열어 두었으면 음악과 함께, 아니면 메트로놈 소리로.
+//  here: 지금 재생 위치부터 (그 앞 노트는 빼고, testLeadSec초 앞부터 음악). 자동 플레이로 보기 = 전부 Perfect인지 확인용
+async function testPlay(auto, here = false) {
   if (!doc.notes.length) return fileStatus('노트를 먼저 놓아 주세요');
+  const data = chartData({ title: doc.meta.title || '에디터 채보' });
+  let shift = 0;
+  if (here) {
+    const from = player.pos;
+    data.notes = data.notes.filter((n) => tempo.beatToSec(n.beat) >= from - 0.02);
+    if (!data.notes.length) return fileStatus('지금 위치 뒤에 노트가 없어요');
+    shift = Math.max(0, from - E.testLeadSec);
+    data.offset = Math.round((tempo.offset - shift) * 1e6) / 1e6; // 곡의 shift초 지점이 채보 0초
+  }
+  if (player.buffer) {
+    fileStatus('음악 준비 중…');
+    try {
+      await saveEditorMusic(player.blob); // 이미 열 때 보관했지만 확실하게 한 번 더
+      Object.assign(data, { music: true, musicShift: shift });
+    } catch (e) {
+      data.metronome = true;
+    }
+  } else {
+    data.metronome = true;
+  }
   try {
-    localStorage.setItem(E.testKey, JSON.stringify(chartData({ title: doc.meta.title || '에디터 채보', metronome: true })));
+    localStorage.setItem(E.testKey, JSON.stringify(data));
   } catch (e) {
     return fileStatus('폰에 저장할 수 없어요');
   }
   location.href = `./?play=1&editor=1${doc.mode === 6 ? '&mode=6' : ''}${auto ? '&auto=1' : ''}`;
 }
 $('testPlay').addEventListener('click', () => testPlay(false));
+$('testHere').addEventListener('click', () => testPlay(false, true));
 $('testAuto').addEventListener('click', () => testPlay(true));
 
 // ---- 메트로놈 (박자선마다 클릭, 마디 첫 박은 높은 소리) ----

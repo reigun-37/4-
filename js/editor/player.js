@@ -37,7 +37,8 @@ export class Player {
     this.buffer = buf;
     this.pausedAt = 0;
     if (this.url) URL.revokeObjectURL(this.url);
-    this.url = URL.createObjectURL(blob ?? toWav(buf));
+    this.blob = blob ?? toWav(buf); // 게임에서 해보기(Day 31)에도 넘김
+    this.url = URL.createObjectURL(this.blob);
   }
 
   play() {

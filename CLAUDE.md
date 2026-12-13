@@ -64,7 +64,7 @@
 
 ## 파일 구조
 
-현재 (Day 30):
+현재 (Day 31):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -84,6 +84,7 @@ js/game/view.js       화면 표시 정보: 노트 진행도, 가운데 글자, 
 js/audio/hitsound.js  키 반응음 (Day 9 분리)
 js/config.js          설정값 (판정 기준, 도달 시간, 지연 보정, 버전)
 js/audio/audio.js     Web Audio 래퍼 (터치 시 잠금 해제, 비프음)
+js/audio/music.js     곡 음악 재생 MusicTrack (Day 31): 채보 0초에 맞춰 게임 시계로 예약, 일시정지·이어하기. 에디터 음악 보관(IndexedDB)·해독. 지금은 에디터 해보기(채보 "music": true, "musicShift")에서만
 js/render/canvas2d.js Canvas 2D 렌더러 (그리기만 담당)
 js/game/layout.js     배치 설정 읽기·확인 + 화면 배치 계산 (중앙 생성 영역, 판정선, 격자 레인, 모서리 공유 키)
 data/layout.json      면·레인 설정: 레인 수 4/4/6/6, 판정선 위치, 면 색 (Day 9)
@@ -117,6 +118,7 @@ editor.html           채보 에디터 (Day 29~, 주소 /editor.html로만 엶).
 css/editor.css        에디터 화면 (폰 세로: 위 타임라인·아래 조절판, 가로: 왼쪽·오른쪽)
 js/editor/editor.js   에디터 본체 (Day 29): 음악 열기·시험 비트, 재생·느리게(음 높이 유지), 파형 켜기/끄기(기본 꺼짐), 끌어서 이동·두 손가락 확대, 메트로놈, BPM·오프셋, 곡 중간 BPM 바꾸기
                       (Day 30) 아래 분류 버튼 박자·노트·파일. 면·칸 격자에 톡 = 노트 놓기·지우기, 꾹 눌러 끌기 = 롱노트, 가장자리 띠로 면 바꾸기(고른 면을 아래로 돌려 본 순서), 4~64비트, 4면/6키, 폰에 자동 저장(config.editor.draftKey), 파일 저장·불러오기, 게임에서 해보기(config.editor.testKey → ?play=1&editor=1)
+                      (Day 31) 실시간 녹음(녹음 버튼 줄, 지연 보정, 길게 = 롱노트), 되돌리기, 연 음악 폰에 보관, 음악과 함께 해보기·지금 위치부터
 js/chart/tempo.js     박자↔초 (offset + BPM 바뀌는 점 목록, 채보 "bpms"). 에디터와 게임 채보 읽기가 함께 씀 (Day 29 만들고 Day 30 옮김)
 js/editor/wave.js     파형 미리 계산
 js/editor/player.js   곡 재생 (1배는 오디오 시계 기준, 느리게는 음 높이 유지하는 오디오 요소)

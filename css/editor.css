@@ -87,3 +87,13 @@ button:disabled { opacity: 0.35; }
 .pane .note { margin-top: 6px; line-height: 1.5; }
 .tapRow .chip { flex: 1; text-align: center; }
 .tapRow span .chip { flex: none; }
+
+/* Day 31: 녹음 버튼 줄 (타임라인 아래쪽에 고른 면 칸과 같은 폭으로) */
+#pads { position: absolute; left: 0; right: 0; bottom: 0; height: 70px; }
+#pads.hide { display: none; }
+#pads button {
+  position: absolute; top: 0; bottom: 6px; border-radius: 12px;
+  background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); touch-action: none;
+}
+#pads button.hit { background: rgba(63,210,255,0.45); }
+#recBtn.on { background: rgba(255,77,109,0.2); color: #ff4d6d; }

@@ -74,6 +74,7 @@ export class ChartPlay {
     this.flashes = [];
     this.nextClick = 0;
     this.status = 'playing';
+    this.onStart?.(this.startAt, now); // 음악 맞춰 틀기 (Day 31, 에디터 해보기)
   }
 
   stop() {

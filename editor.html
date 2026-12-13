@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d14">
   <!-- 버전 표시. 게임(index.html)과 같은 값으로 바꾼다 -->
-  <meta name="build" content="Day 30 (재생 중 놓기)">
+  <meta name="build" content="Day 31">
   <title>TURNBEAT 채보 에디터</title>
   <link rel="stylesheet" href="css/editor.css">
 </head>
@@ -16,7 +16,7 @@
       <button class="chip" id="testBtn">시험 비트</button>
       <label class="chip accent" id="openBtn">음악 열기<input type="file" id="fileIn" accept="audio/*,.mp3,.wav,.m4a,.ogg" hidden></label>
     </header>
-    <div id="view"><canvas id="tl"></canvas></div>
+    <div id="view"><canvas id="tl"></canvas><div id="pads" class="hide"></div></div>
     <div id="panel">
       <input type="range" id="seek" min="0" max="1000" value="0">
       <div id="transport">
@@ -53,14 +53,16 @@
       </div>
       <div class="pane" id="t2">
         <div class="gridRow" id="gridRow"></div>
+        <div class="tapRow"><button class="chip" id="recBtn">● 녹음</button><button class="chip" id="undoBtn" disabled>↶ 되돌리기</button></div>
         <div class="note" id="noteInfo"></div>
         <div class="note">톡: 놓기·지우기(재생 중에도) · 꾹 누른 채 끌기: 롱노트 · 그냥 끌기: 이동<span id="edgeHelp"> · 가장자리 띠: 면 바꾸기</span></div>
       </div>
       <div class="pane hide" id="t3">
-        <div class="tapRow"><button class="chip accent" id="testPlay">게임에서 해보기</button><button class="chip" id="testAuto">자동 플레이로 보기</button></div>
+        <div class="tapRow"><button class="chip accent" id="testPlay">게임에서 해보기</button><button class="chip accent" id="testHere">지금 위치부터</button></div>
+        <div class="tapRow"><button class="chip" id="testAuto">자동 플레이로 보기</button></div>
         <div class="tapRow"><button class="chip" id="saveBtn">저장 (파일로)</button><label class="chip" id="loadBtn">불러오기<input type="file" id="loadIn" accept=".json,application/json" hidden></label></div>
         <div class="tapRow"><button class="chip" id="new4">새 4면 채보</button><button class="chip" id="new6">새 6키 채보</button></div>
-        <div class="note" id="fileInfo">편집 내용은 폰에 자동 저장돼요 (음악은 다시 열어야 해요)</div>
+        <div class="note" id="fileInfo">편집 내용과 마지막에 연 음악은 폰에 자동 저장돼요</div>
       </div>
       <div id="ver"></div>
     </div>
@@ -82,6 +84,7 @@
       'js/editor/testbeat.js',
       'js/editor/draw.js',
       'js/audio/audio.js',
+      'js/audio/music.js',
     ];
     async function boot() {
       try {

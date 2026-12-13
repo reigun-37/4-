@@ -95,6 +95,8 @@ export const config = {
     edgePx: 26, // 4면: 타임라인 가장자리 띠(누르면 그 면으로)
     draftKey: 'tb.editor.draft', // 편집 중 자동 저장 (폰 안)
     testKey: 'tb.editorChart',   // "게임에서 해보기"로 게임에 넘기는 채보
+    // Day 31: 녹음 버튼을 이만큼(ms) 넘게 누르고 있으면 롱노트, 되돌리기 최대 횟수, "지금 위치부터 해보기"는 이만큼(초) 앞부터 음악
+    recHoldMs: 250, undoMax: 200, testLeadSec: 1,
   },
   calib: { rounds: 4, clicks: 3, intervalMs: 500, restBeats: 3, leadMs: 1500, tapWindowMs: 300, freq: 1000, targetFreq: 2000, durationSec: 0.05, volume: 0.35 },
 };
