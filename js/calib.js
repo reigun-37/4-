@@ -1,7 +1,7 @@
 // 소리 지연 보정 화면 (Day 17, 보완: 아르케아식). 주소 뒤 ?calib=1 로 연다. 설정 화면(Day 23)이 생기면 그쪽으로 옮긴다.
 //
 // 재는 법: rounds번 반복한다. 한 번에 삑 소리를 clicks번(intervalMs 간격) 들려주고,
-// 그다음 박자에는 소리 없이 플레이어가 탭한다. 그 뒤 restBeats박 쉬고 다음 번.
+// 그다음 박자에 다른 소리(띡)가 날 때 플레이어가 탭한다 (Day 17 보완: 똑똑똑띡). 그 뒤 restBeats박 쉬고 다음 번.
 //  - 탭 시각 - 소리 없는 박자의 예약 시각 = 소리가 늦게 들리는 시간 (박자를 들은 대로 다음 박을 치므로)
 //  - tapWindowMs 안의 첫 탭만 인정. 인정된 탭들의 평균(5ms 단위)을 보정값으로 폰에 저장
 //  - 박자 동그라미 4개 (Day 17 보완): 1~3번은 삑 예약 시각에 켜지고, 4번(탭할 박자)은 미리 켜지지 않고
@@ -24,8 +24,8 @@ root.innerHTML = `
   <div style="font-size:22px;font-weight:bold">소리 지연 보정</div>
   <div id="guide" style="font-size:15px;line-height:1.7;opacity:.85;text-align:left;max-width:340px">
     <b>하는 법</b><br>
-    1. 시작을 누르면 "삑 · 삑 · 삑" 세 번 울려요<br>
-    2. 같은 박자로 <b>네 번째 박자</b>(노란 점선 동그라미)에 화면 아무 데나 탭하세요 (네 번째는 소리가 안 나요)<br>
+    1. 시작을 누르면 "똑 · 똑 · 똑 · 띡" 소리가 나요<br>
+    2. 네 번째 <b>띡</b>(노란 점선 동그라미)에 맞춰 화면 아무 데나 탭하세요<br>
     3. 이걸 ${cfg.rounds}번 반복해요. 끝나면 평균을 저장해요<br>
     <span style="opacity:.7">동그라미보다 소리에 맞춰 치는 게 더 정확해요. 이어폰을 쓸 거면 끼고 재요.</span>
   </div>
@@ -97,6 +97,7 @@ $('start').addEventListener('click', async (e) => {
     const base = t0 + r * roundBeats * cfg.intervalMs;
     for (let i = 0; i < cfg.clicks; i++) audio.beep(cfg.freq, cfg.durationSec, (base + i * cfg.intervalMs) / 1000, cfg.volume);
     targets.push(base + cfg.clicks * cfg.intervalMs);
+    audio.beep(cfg.targetFreq, cfg.durationSec, targets[r] / 1000, cfg.volume); // 탭할 박자: 다른 소리
   }
   taps = targets.map(() => null);
   $('start').style.visibility = 'hidden';

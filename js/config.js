@@ -62,8 +62,8 @@ export const config = {
   // 소리 지연 보정 (Day 17): 범위 ±rangeMs, stepMs 단위
   latency: { rangeMs: 300, stepMs: 5 },
   // 보정 화면 (?calib=1, Day 17 보완): rounds번 반복. 한 번에 intervalMs 간격으로 삑 clicks번 들려주고,
-  // 그다음 박자(소리 없음)에 탭. 사이에 restBeats박 쉼. tapWindowMs 안의 탭만 인정. 평균을 보정값으로
-  calib: { rounds: 4, clicks: 3, intervalMs: 500, restBeats: 3, leadMs: 1500, tapWindowMs: 300, freq: 1000, durationSec: 0.05, volume: 0.35 },
+  // 그다음 박자(다른 소리 targetFreq, 똑똑똑띡)에 탭. 사이에 restBeats박 쉼. tapWindowMs 안의 탭만 인정. 평균을 보정값으로
+  calib: { rounds: 4, clicks: 3, intervalMs: 500, restBeats: 3, leadMs: 1500, tapWindowMs: 300, freq: 1000, targetFreq: 2000, durationSec: 0.05, volume: 0.35 },
 };
 
 // 화면 배치 (면별 레인 수, 판정선 위치, 면 색 등)는 Day 9부터 data/layout.json에 있다.
