@@ -61,7 +61,7 @@
 
 ## 파일 구조
 
-현재 (Day 13):
+현재 (Day 14):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -95,6 +95,7 @@ docs/chart-guide.md   채보 쉬운 가이드 (사용자용, 폰에서 고치는
 docs/layout-guide.md  배치 설정 쉬운 가이드 (사용자용, 코드 파일 역할 표 포함)
 docs/plan.md          전체 개발 계획서
 docs/versions.md      Day별 버전 목록 (Day 끝날 때 한 줄 추가)
+docs/issues.md        불편한 점 목록 (점검일·플레이 테스트에서 나온 것, 나중에 고칠 것) (Day 14)
 .nojekyll             GitHub Pages가 파일을 그대로 배포하도록
 ```
 
