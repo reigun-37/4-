@@ -14,6 +14,10 @@
     {
       "beat": 16,
       "text": "긴 노트(롱노트)예요.\n선에 닿을 때 누르고, 끝날 때까지\n누르고 있다가 끝에서 떼요."
+    },
+    {
+      "beat": 40,
+      "text": "빨간 X 노트는 함정이에요.\n누르면 점수가 깎여요.\n누르지 말고 그냥 보내요."
     }
   ],
   "endText": "튜토리얼 끝!\n이제 곡 선택에서 시험 곡을 해 보세요.\n\n아이폰은 저전력 모드를 끄면\n화면이 더 부드러워요.",
@@ -43,6 +47,13 @@
     {"beat": 34, "side": "six", "lane": 3, "type": "tap"},
     {"beat": 35, "side": "six", "lane": 4, "type": "tap"},
     {"beat": 36, "side": "six", "lane": 1, "type": "tap"},
-    {"beat": 36, "side": "six", "lane": 6, "type": "tap"}
+    {"beat": 36, "side": "six", "lane": 6, "type": "tap"},
+    {"beat": 40, "side": "six", "lane": 3, "type": "tap", "attr": "trap"},
+    {"beat": 41, "side": "six", "lane": 2, "type": "tap"},
+    {"beat": 42, "side": "six", "lane": 4, "type": "tap", "attr": "trap"},
+    {"beat": 43, "side": "six", "lane": 5, "type": "tap"},
+    {"beat": 44, "side": "six", "lane": 2, "type": "tap", "attr": "trap"},
+    {"beat": 44, "side": "six", "lane": 6, "type": "tap"},
+    {"beat": 45, "side": "six", "lane": 3, "type": "tap"}
   ]
 }

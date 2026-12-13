@@ -2,7 +2,7 @@
 // 레인·판정선·노트만 한 면(아래쪽 6키, 사다리꼴)으로 그린다. 그리기만 담당하고 게임 로직은 모른다.
 // 배치 좌표는 "눕혀 든 화면" 기준 (js/game/layout6.js). 세로 화면이면 캔버스를 돌려서 그린다.
 
-import { Canvas2DRenderer, scaleAt, withLongTails, hexA } from './canvas2d.js';
+import { Canvas2DRenderer, scaleAt, withLongTails, hexA, drawX } from './canvas2d.js';
 
 export class Canvas2DSixRenderer extends Canvas2DRenderer {
   draw(state) {
@@ -108,7 +108,7 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
       const gap = 3 * s;
       const a = proj(layout, { x: key.x, y: layout.judgeY }, s);
       const b = proj(layout, { x: key.x + key.w, y: layout.judgeY }, s);
-      const lc = laneColor(state.style, n.key, color); // 레인마다 테마 두 색 번갈아 (Day 19 보완)
+      const lc = n.trap ?? laneColor(state.style, n.key, color); // 레인마다 테마 두 색 번갈아 (Day 19 보완), 함정은 함정 색 (Day 41)
       ctx.fillStyle = hexA(lc, 0.95 * n.fade);
       ctx.shadowColor = lc;
       ctx.shadowBlur = this.glow * s * n.fade;
@@ -120,6 +120,7 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
       ctx.moveTo(a.x + gap, a.y);
       ctx.lineTo(b.x - gap, b.y);
       ctx.stroke();
+      if (n.trap) drawX(ctx, { x: (a.x + b.x) / 2, y: a.y }, Math.max(5, th * 0.9), Math.max(1.5, 2.5 * s), n.fade); // 함정 X (Day 41)
     }
   }
 

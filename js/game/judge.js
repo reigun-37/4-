@@ -46,12 +46,12 @@ export class Judge {
 
   // 노트 목록의 판정 개수 (롱노트 = 시작 + 틱 수 + 끝)
   static unitCount(notes) {
-    return notes.reduce((sum, n) => sum + (n.type === 'long' ? 2 + n.ticks.length : 1), 0);
+    return notes.reduce((sum, n) => sum + (n.trap ? 0 : n.type === 'long' ? 2 + n.ticks.length : 1), 0); // 함정은 안 셈 (Day 41)
   }
 
   get score() {
     const div = this.total ?? this.judged;
-    return div > 0 ? Math.round((this.cfg.maxScore * this.ratioSum) / div) : 0;
+    return div > 0 ? Math.max(0, Math.round((this.cfg.maxScore * this.ratioSum) / div)) : 0; // 함정 감점으로 0 밑으로는 안 감
   }
 
   // key 키를 now(ms)에 눌렀을 때. notes에서 아직 판정 안 된 그 키의 노트 중 가장 가까운 것을 판정한다.
@@ -72,11 +72,17 @@ export class Judge {
     }
     let best = null;
     for (const n of notes) {
-      if (n.key !== key || n.judged) continue;
+      if (n.key !== key || n.judged || n.trap) continue;
       const d = Math.abs(now - n.time);
       if (d <= this.maxWindow && (!best || d < Math.abs(now - best.time))) best = n;
     }
-    if (!best) return null;
+    // 함정 (Day 41): 진짜 노트가 범위에 없을 때, 함정 시각 ± trap.ms 안에 누르면 밟은 것
+    if (!best) {
+      const t = this.cfg.trap;
+      const trap = notes.find((n) => n.trap && !n.judged && n.key === key && Math.abs(now - n.time) <= t.ms);
+      if (trap) this.stepTrap(trap, now);
+      return null;
+    }
     const diff = now - best.time;                       // 음수 = 빠름, 양수 = 느림
     const w = this.windows.find((x) => Math.abs(diff) <= x.ms);
     const timing = w === this.windows[0] ? null : diff < 0 ? 'fast' : 'slow';
@@ -127,6 +133,11 @@ export class Judge {
   update(notes, now, tickHit = () => {}) {
     const missed = [];
     for (const n of notes) {
+      // 함정 (Day 41): 안 밟고 지나가면 아무 판정 없이 끝
+      if (n.trap) {
+        if (!n.judged && now - n.time > this.cfg.trap.ms) n.judged = 'pass';
+        continue;
+      }
       if (!n.judged && now - n.time > this.maxWindow) {
         this.apply(n, this.cfg.miss, null, now);
         missed.push(n);
@@ -155,6 +166,18 @@ export class Judge {
       else if (n.hold === 'holding' && now > n.endTime + this.long.endMs) this.finishLong(n, null, null, now);
     }
     return missed;
+  }
+
+  // 함정을 밟음 (Day 41): 노트 1개 만점만큼 감점, 콤보 끊김, 게이지 감소, 가운데 글자 TRAP
+  stepTrap(n, now) {
+    const t = this.cfg.trap;
+    n.judged = 'Trap';
+    this.ratioSum -= 1;
+    this.counts.Trap = (this.counts.Trap || 0) + 1;
+    this.combo = 0;
+    if (!this.failed) this.gauge = Math.min(100, Math.max(0, this.gauge + t.gauge));
+    if (this.gauge <= 0 && !this.noFail) this.failed = true;
+    this.last = { name: t.name, timing: null, at: now };
   }
 
   // part: 롱노트의 틱·끝 판정이면 true (노트 자체의 judged는 시작 판정 그대로 둠)

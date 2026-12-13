@@ -14,6 +14,9 @@ export const config = {
     { name: 'Bad',     ms: 200, ratio: 0.1, combo: false, gauge: -5 },
   ],
   miss: { name: 'Miss', ratio: 0, combo: false, gauge: -9 },
+  // 함정 노트 (Day 41): 노트 시각 ± ms 안에 누르면 밟은 것(Bad 범위까지). 노트 1개 만점만큼 감점, 콤보 끊김, 게이지 변화, 가운데 글자.
+  //  안 누르면 아무 일 없음. 색(어두운 빨강)과 X 표시
+  trap: { ms: 200, gauge: -8, name: 'Trap', color: '#b0142e' },
   // 게이지 (Day 24): 시작 50%, 판정마다 위 gauge 값만큼 변함(0~100%). 0%가 되면 실패(곡은 끝까지 하고, 게이지는 다시 안 참)
   //  Day 24 보완: 회복은 조금 줄이고(Perfect +2→1.5, Great +1→0.75) Bad·Miss는 더 깎이게(Bad -3→-5, Miss -6→-9)
 //  화면 가운데 아래 얇은 막대로 표시: 찬 곳은 파란색, 닳은 곳은 빨간색 (gaugeBar)

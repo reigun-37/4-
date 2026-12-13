@@ -55,7 +55,12 @@ export function updateView(state, play, now, config, opts) {
       let fade = Math.min(1, t * 8);
       if (broken) fade = 0.35 * (over > 0 ? Math.max(0, 1 - over) : 1);
       const out = { key: n.key, t, tEnd, fade, long: true, holding: n.hold === 'holding' };
-      if (sight) {
+      // 탭→롱 (Day 41): 한 번이라도 누르기 전에는 탭처럼 (몸통·꼬리 숨김)
+      if (n.tapToLong) {
+        if (n.hold === 'holding' || n.hold === 'released') n.revealed = true;
+        if (!n.revealed) { out.bodyT = 0; out.bodyTEnd = 1; out.tailFade = 0; }
+      }
+      if (sight && !(n.tapToLong && !n.revealed)) {
         // 머리·꼬리는 각자 자리에서 스르륵, 몸통은 보이는 범위(나타나는 지점 ~ 사라지는 지점)만 잘라서
         out.headFade = seen(sight, t);
         out.tailFade = seen(sight, tEnd);
@@ -67,7 +72,14 @@ export function updateView(state, play, now, config, opts) {
     }
     const over = (now - n.time) / config.notePassMs;
     const fade = over > 0 ? Math.max(0, 1 - over) * 0.6 : Math.min(1, t * 8);
-    state.notes.push({ key: n.key, t, fade: fade * seen(sight, t) });
+    const out = { key: n.key, t, fade: fade * seen(sight, t) };
+    if (n.trap) out.trap = config.trap.color; // 함정 (Day 41): 어두운 빨강 + X (렌더러가 이 색으로)
+    // 롱→탭 (Day 41): 누르기 전에는 롱노트처럼 몸통·꼬리를 그림 (판정은 탭 하나)
+    if (n.fakeEnd != null && !n.judged) {
+      Object.assign(out, { long: true, tEnd: Math.max(0, progress(n.fakeEnd)), holding: false });
+      if (sight) Object.assign(out, { fade, headFade: seen(sight, t), tailFade: seen(sight, out.tEnd), bodyT: Math.min(t, sight.vanish), bodyTEnd: Math.max(out.tEnd, sight.appear) });
+    }
+    state.notes.push(out);
   }
   // 먼(작은) 노트부터 그려서 가까운 노트가 위에 오게
   state.notes.sort((a, b) => a.t - b.t);

@@ -18,7 +18,7 @@ export class AutoPlayer {
   update(notes, now, onSound, onPress, onRelease = () => {}, soundNow = now) {
     for (const n of notes) {
       if (n.type === 'long' && n.hold === 'holding' && n.endTime <= now) onRelease(n);
-      if (n.judged) continue;
+      if (n.judged || n.trap) continue; // 함정(Day 41)은 안 누름
       if (!n.autoSound && n.time - soundNow <= this.soundLeadMs) {
         n.autoSound = true;
         onSound(n);

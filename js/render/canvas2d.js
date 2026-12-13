@@ -260,8 +260,9 @@ export class Canvas2DRenderer {
         b = ext(b, bIsCorner ? th / 2 : -gap);
         const out = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[side];
         const h = th / 2;
-        ctx.fillStyle = hexA(style.colors[side], 0.95 * n.fade);
-        ctx.shadowColor = style.colors[side];
+        const col = n.trap ?? style.colors[side]; // 함정(Day 41)은 함정 색
+        ctx.fillStyle = hexA(col, 0.95 * n.fade);
+        ctx.shadowColor = col;
         ctx.shadowBlur = this.glow * s * n.fade;
         ctx.beginPath();
         ctx.moveTo(a.x - out[0] * h, a.y - out[1] * h);
@@ -287,6 +288,11 @@ export class Canvas2DRenderer {
         ctx.moveTo(center[0][0].x, center[0][0].y); ctx.lineTo(center[0][1].x, center[0][1].y);
       }
       ctx.stroke();
+      // 함정 (Day 41): 가운데에 흰 X (모서리 노트는 꺾이는 점에)
+      if (n.trap) {
+        const m = corner ? p(cornerPoint(layout, key.id)) : { x: (center[0][0].x + center[0][1].x) / 2, y: (center[0][0].y + center[0][1].y) / 2 };
+        drawX(ctx, m, Math.max(5, th * 0.9), Math.max(1.5, 2.5 * s), n.fade);
+      }
     }
   }
 
@@ -693,7 +699,20 @@ const JUDGE_COLORS = {
   Good: '255,220,110',
   Bad: '255,160,90',
   Miss: '255,90,110',
+  Trap: '255,40,70',
 };
+
+// 함정 노트 X 표시 (Day 41): 중심 m, 반지름 r, 선 두께 lw
+export function drawX(ctx, m, r, lw, a) {
+  ctx.strokeStyle = `rgba(255,255,255,${0.95 * a})`;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(m.x - r, m.y - r); ctx.lineTo(m.x + r, m.y + r);
+  ctx.moveTo(m.x + r, m.y - r); ctx.lineTo(m.x - r, m.y + r);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+}
 
 // 판정선 위에서 한 레인이 차지하는 구간 (양 끝점). 모서리 레인은 판정선 끝(교차점)까지로 자름
 //  레인 번호가 소수면(레인 교환으로 미끄러지는 중, Day 40) 격자 사이를 곧게 나눈 자리

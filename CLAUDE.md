@@ -64,7 +64,7 @@
 
 ## 파일 구조
 
-현재 (Day 40):
+현재 (Day 41):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -103,7 +103,7 @@ js/game/timeline.js   기믹 타임라인 (Day 36): 채보 gimmicks → 노트 �
 js/game/swap.js       레인 교환 (Day 40): 걸린 교환으로 키(누르는 칸·노트 레인)를 옮긴 배치를 만듦(state.swapLayout). 그리기·터치가 같이 씀. 뒤집기·무작위, 모서리 칸 제외, 6키는 뒤집기만
 js/game/clock.js      게임 시계 (오디오 재생 시각 기준, 소리 켜기 전엔 화면 시계)
 js/game/demo.js       데모 모드(?demo=1): 박자에 맞춰 노트를 계속 만듦 (0.5초 간격, 10번째마다 동시 노트)
-js/game/judge.js      판정·콤보·점수·게이지 계산 (그리기와 분리)
+js/game/judge.js      판정·콤보·점수·게이지 계산 (그리기와 분리). 함정(Day 41): 진짜 노트가 없을 때 ±200ms 안에 누르면 밟음(stepTrap), 전체 수에 안 셈
 js/game/autoplay.js   자동 플레이(?auto=1): 노트 시각에 정확히 대신 누름 (회귀 테스트용, 전부 Perfect여야 정상)
 js/chart/chart.js     채보 읽기: JSON → 노트 목록, 박자 단위(초 단위도 읽기 가능), 곡 중간 BPM(bpms, Day 30), 오류 안내. parseChart = 에디터에서 온 채보
 songs/test/           테스트 채보 (chart-beat.json, 박자 단위. 채보 시간은 박자 단위로 확정)

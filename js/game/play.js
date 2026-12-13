@@ -63,6 +63,15 @@ export class ChartPlay {
     this.startAt = now + this.config.chartLeadMs;
     this.notes = c.notes.map((n) => {
       const note = { key: chartKey(this.layout, n.side, n.lane), time: this.startAt + n.time, type: n.type };
+      // 함정 (Day 41): 누르면 감점, 안 누르면 아무 일 없음 (전체 노트 수에 안 셈)
+      if (n.attr === 'trap' && n.type === 'tap') note.trap = true;
+      // 롱→탭 (Day 41): 롱노트처럼 보이지만 판정은 탭 하나 (누른 순간 끝). 몸통 그리기용 끝 시각만 남김
+      if (n.attr === 'longToTap' && n.type === 'long') {
+        Object.assign(note, { type: 'tap', fakeEnd: this.startAt + n.endTime });
+        return note;
+      }
+      // 탭→롱 (Day 41): 판정은 롱노트 그대로, 누르기 전엔 탭처럼 보임 (몸통·꼬리 숨김, view.js)
+      if (n.attr === 'tapToLong' && n.type === 'long') note.tapToLong = true;
       if (n.type === 'long') {
         // hold: 'wait'(시작 전) | 'holding'(누르는 중) | 'released'(뗌, 다시 잡기 기다림)
         //       | 'missed'(시작이나 중간을 놓침, 다시 잡기 기다림) | 'done'(끝 판정 받음) | 'broken'(실패)
@@ -161,7 +170,7 @@ export class ChartPlay {
     // 롱노트: 성공하면 바로 지우고, 실패하면 끝부분이 판정선을 지나 notePassMs 뒤에 지움
     this.notes = this.notes.filter((n) => {
       if (n.type === 'long') return n.hold !== 'done' && !(n.hold === 'broken' && n.endTime + config.notePassMs <= now);
-      return !n.judged || (n.judged === 'Miss' && n.time + config.notePassMs > now);
+      return !n.judged || ((n.judged === 'Miss' || n.judged === 'pass') && n.time + config.notePassMs > now); // pass = 안 밟고 지나간 함정 (Day 41)
     });
     this.flashes = this.flashes.filter((f) => now - f.at < config.hitFlashMs);
   }
