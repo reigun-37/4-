@@ -6,7 +6,7 @@ import { Judge } from './judge.js';
 import { ScrollMap } from './scrollmap.js';
 import { DemoSpawner } from './demo.js';
 import { AutoPlayer } from './autoplay.js';
-import { loadChart, chartKey } from '../chart/chart.js';
+import { loadChart, parseChart, chartKey } from '../chart/chart.js';
 import { cutSection } from './practice.js';
 
 export class ChartPlay {
@@ -33,8 +33,11 @@ export class ChartPlay {
   }
 
   // 채보 파일 읽기. 면·레인 번호가 화면 배치와 맞는지도 미리 확인한다.
-  load(url) {
-    loadChart(url, this.config.longNote.tickBeats).then((chart) => {
+  // src: 채보 파일 주소, 또는 { data: 채보 내용 } (Day 30: 에디터에서 온 채보)
+  load(src) {
+    const tick = this.config.longNote.tickBeats;
+    const loading = typeof src === 'string' ? loadChart(src, tick) : Promise.resolve().then(() => parseChart(src.data, tick));
+    loading.then((chart) => {
       const busyUntil = new Map(); // 키 → 그 키 롱노트가 끝나는 시각 (같은 레인에서 롱노트와 겹치는 노트 찾기)
       for (const [i, n] of chart.notes.entries()) {
         let k;
@@ -109,9 +112,8 @@ export class ChartPlay {
     const soundNow = now + this.clock.latencyMs; // 소리 지연 보정 (Day 17): 소리는 이만큼 먼저 예약해야 제때 들림
     const m = this.config.metronome;
     const c = this.chart;
-    const beatMs = 60000 / c.bpm;
     for (;;) {
-      const t = this.startAt + c.offset * 1000 + this.nextClick * beatMs;
+      const t = this.startAt + c.beatMs(this.nextClick); // BPM 바뀌는 곡도 박자선에 맞게 (Day 30)
       if (t > this.startAt + c.end || t > soundNow + 200) break;
       const at = this.clock.toAudioTime(t + this.config.audioOffsetMs);
       if (at !== null && t >= soundNow - 20) {

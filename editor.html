@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d14">
   <!-- 버전 표시. 게임(index.html)과 같은 값으로 바꾼다 -->
-  <meta name="build" content="Day 29 (파형 켜기·음 유지)">
+  <meta name="build" content="Day 30">
   <title>TURNBEAT 채보 에디터</title>
   <link rel="stylesheet" href="css/editor.css">
 </head>
@@ -28,10 +28,11 @@
         <button class="icon txt" id="waveBtn" title="파형">〰</button>
       </div>
       <div id="tabs">
-        <button class="tab on" data-tab="t1">BPM·오프셋</button>
-        <button class="tab" data-tab="t3">BPM 바꾸기</button>
+        <button class="tab" data-tab="t1">박자</button>
+        <button class="tab on" data-tab="t2">노트</button>
+        <button class="tab" data-tab="t3">파일</button>
       </div>
-      <div class="pane" id="t1">
+      <div class="pane hide" id="t1">
         <div class="stepper">
           <div class="name" id="bpmLabel">BPM</div>
           <button class="pm" data-bpm="-1">−</button>
@@ -46,11 +47,20 @@
           <button class="pm" data-off="1">+</button>
           <div class="steps" data-for="off"><button data-v="1">1</button><button class="on" data-v="10">10</button></div>
         </div>
+        <div class="tapRow"><span class="note">곡 중간 BPM 바꾸기</span><span><button class="chip" id="addPt">지금 위치에서</button> <button class="chip" id="delPt">이 구간 지우기</button></span></div>
+        <div id="ptList"></div>
         <div class="note" id="hint">메트로놈(♩) 소리가 곡과 겹치면 성공 · 파형(〰)을 켜면 눈으로도 확인</div>
       </div>
+      <div class="pane" id="t2">
+        <div class="gridRow" id="gridRow"></div>
+        <div class="note" id="noteInfo"></div>
+        <div class="note">톡: 놓기·지우기 · 꾹 누른 채 끌기: 롱노트 · 그냥 끌기: 이동<span id="edgeHelp"> · 가장자리 띠: 면 바꾸기</span></div>
+      </div>
       <div class="pane hide" id="t3">
-        <div id="ptList"></div>
-        <div class="tapRow"><button class="chip" id="addPt">지금 위치에서 바꾸기</button><button class="chip" id="delPt">이 구간 지우기</button></div>
+        <div class="tapRow"><button class="chip accent" id="testPlay">게임에서 해보기</button><button class="chip" id="testAuto">자동 플레이로 보기</button></div>
+        <div class="tapRow"><button class="chip" id="saveBtn">저장 (파일로)</button><label class="chip" id="loadBtn">불러오기<input type="file" id="loadIn" accept=".json,application/json" hidden></label></div>
+        <div class="tapRow"><button class="chip" id="new4">새 4면 채보</button><button class="chip" id="new6">새 6키 채보</button></div>
+        <div class="note" id="fileInfo">편집 내용은 폰에 자동 저장돼요 (음악은 다시 열어야 해요)</div>
       </div>
       <div id="ver"></div>
     </div>
@@ -61,7 +71,12 @@
       'css/editor.css',
       'js/config.js',
       'js/editor/editor.js',
-      'js/editor/tempo.js',
+      'js/chart/tempo.js',
+      'js/chart/chart.js',
+      'js/game/layout.js',
+      'data/layout.json',
+      'data/layout6.json',
+      'data/themes.json',
       'js/editor/wave.js',
       'js/editor/player.js',
       'js/editor/testbeat.js',

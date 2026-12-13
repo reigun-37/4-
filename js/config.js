@@ -88,6 +88,13 @@ export const config = {
     defaultBpm: 120,
     testBeat: { bpm: 128, offsetSec: 0.37, lengthSec: 40 },
     waveBlockSec: 0.004,
+    // Day 30: 비트 나누기(이름, 1박을 몇 칸으로), 기본 16비트. 꾹 누르기(ms, 이만큼 누른 채 끌면 롱노트), 톡·끌기 구분(px)
+    grids: [[4, 1], [8, 2], [12, 3], [16, 4], [24, 6], [32, 8], [48, 12], [64, 16]],
+    defaultGrid: 16,
+    holdMs: 300, moveTol: 9,
+    edgePx: 26, // 4면: 타임라인 가장자리 띠(누르면 그 면으로)
+    draftKey: 'tb.editor.draft', // 편집 중 자동 저장 (폰 안)
+    testKey: 'tb.editorChart',   // "게임에서 해보기"로 게임에 넘기는 채보
   },
   calib: { rounds: 4, clicks: 3, intervalMs: 500, restBeats: 3, leadMs: 1500, tapWindowMs: 300, freq: 1000, targetFreq: 2000, durationSec: 0.05, volume: 0.35 },
 };

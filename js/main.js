@@ -58,6 +58,9 @@ opts.sixMode = params.get('mode') === '6';
 opts.autoMode = !opts.demoMode && params.get('auto') === '1';
 // 튜토리얼 (Day 26): ?tutorial=1 (6키는 &mode=6). 안내 때 잠깐 멈춤, 실패 없음, 기록 안 남김
 opts.tutorial = !opts.demoMode && params.get('tutorial') === '1';
+// 에디터 채보 해보기 (Day 30): ?play=1&editor=1 (6키는 &mode=6). 에디터가 폰에 저장해 둔 채보(config.editor.testKey)를 엶.
+//  기록 안 남김, 나가기·곡 선택 버튼은 에디터로 돌아감
+opts.editorTest = !opts.demoMode && !opts.tutorial && params.get('editor') === '1';
 // 연습 모드 (Day 27): ?practice=1&from=시작마디&to=끝마디. 고른 구간만, 실패 없음, 기록 안 남김
 if (!opts.demoMode && !opts.tutorial && params.get('practice') === '1') {
   const from = Math.max(1, Math.floor(Number(params.get('from')) || 1));
@@ -113,7 +116,11 @@ if (!state.fatal) {
 }
 
 if (opts.tutorial) chartUrl = opts.sixMode ? config.tutorial.six : config.tutorial.four;
-else if (!state.fatal && !opts.demoMode) {
+else if (opts.editorTest) {
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem(config.editor.testKey) || 'null'); } catch (e) { /* 아래에서 오류로 보여 줌 */ }
+  chartUrl = { data };
+} else if (!state.fatal && !opts.demoMode) {
   try {
     const found = findChart(await loadSongs(config.songsFile), songId, chartId);
     if (!found) throw new Error(`곡 ${songId}에 채보 ${chartId}가 없음`);
@@ -168,11 +175,12 @@ if (state.fatal) {
   function onPauseButton(id) {
     if (id === 'resume') pause.startCount();
     else if (id === 'restart') { pause.close(); clock.resume(); tutorial?.reset(); play.start(clock.now()); }
-    else if (id === 'exit') location.href = './';
+    else if (id === 'exit') location.href = opts.editorTest ? 'editor.html' : './';
   }
   // 결과 화면 버튼 (Day 24): 다시 하기 = 같은 채보 처음부터, 곡 선택 = 메뉴의 곡 선택 화면
   function onResultButton(id) {
     if (id === 'retry') play.start(clock.now());
+    else if (id === 'songs' && opts.editorTest) location.href = 'editor.html';
     else if (id === 'songs') { sessionStorage.setItem('tb.menu', 'songs'); location.href = './'; }
     // 연습 모드 (Day 27): 메인 메뉴, 구간 다시 고르기(같은 채보의 구간 고르기 화면으로)
     else if (id === 'menu') location.href = './';
@@ -202,7 +210,7 @@ if (state.fatal) {
   function recordResult(res) {
     if (recorded) return;
     recorded = true;
-    if (opts.autoMode || opts.tutorial || opts.practice || res.failed) return;
+    if (opts.autoMode || opts.tutorial || opts.practice || opts.editorTest || res.failed) return;
     const j = play.judge;
     saveRecord(recordId(songId, chartId), { score: j.score, rank: res.rank, fullCombo: j.total > 0 && j.maxCombo === j.total });
   }

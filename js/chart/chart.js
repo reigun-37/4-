@@ -3,6 +3,7 @@
 //
 // 시간 단위: 채보는 박자 단위로 적는다 (Day 4 결정).
 //  - "unit": "beat" → 노트마다 "beat"(박자), 채보의 "bpm"과 "offset"(초)으로 초를 계산
+//      곡 중간에 BPM이 바뀌면 "bpms": [{ "beat": 0, "bpm": 128 }, { "beat": 64, "bpm": 140 }] (Day 30, 에디터가 적음)
 //  - "unit": "sec"  → 노트마다 "time"(초). 테스트·비교용으로 읽기만 남겨 둠
 // 면·레인:
 //  - "side": "top" | "bottom" | "left" | "right", "lane": 1부터 (모서리 칸은 빼고 센다)
@@ -18,6 +19,8 @@
 // 튜토리얼 안내 (Day 26, 없어도 됨):
 //  - "guides": [{ "beat": 4, "text": "안내 글자" }] → 그 박자의 노트가 반쯤 왔을 때 게임을 잠깐 멈추고 안내. "\n"은 줄바꿈
 //  - "endText": 마지막에 보여 줄 안내 글자
+
+import { tempoFromChart } from './tempo.js';
 
 const SIDES = ['top', 'bottom', 'left', 'right'];
 const CORNERS = { 1: 'TL', 2: 'TR', 3: 'BL', 4: 'BR' };
@@ -42,16 +45,23 @@ export async function loadChart(url, defaultTickBeats = 0.25) {
   return checkChart(data, defaultTickBeats);
 }
 
+// 이미 읽어 둔 채보 내용(JSON 객체)을 확인한다 (Day 30: 에디터의 "게임에서 해보기"는 파일 대신 폰에 저장된 채보를 씀)
+export function parseChart(data, defaultTickBeats = 0.25) {
+  if (!data || typeof data !== 'object') throw new Error('에디터 채보가 없음 (에디터에서 다시 눌러 주세요)');
+  return checkChart(data, defaultTickBeats);
+}
+
 function checkChart(data, defaultTickBeats) {
   const unit = data.unit === 'beat' ? 'beat' : 'sec';
-  if (unit === 'beat' && !(data.bpm > 0)) throw new Error('박자 단위 채보에는 bpm 숫자가 필요함');
+  const tempo = unit === 'beat' ? tempoFromChart(data) : null; // 박자 → 초 (BPM 바뀌는 곡 포함, Day 30)
+  const beatSec = (b) => tempo.beatToSec(b);
   if (!Array.isArray(data.notes)) throw new Error('notes 목록이 없음');
   const offset = Number(data.offset) || 0;
   const notes = data.notes.map((n, i) => {
     const where = `${i + 1}번째 노트`;
     const t = unit === 'beat' ? n.beat : n.time;
     if (typeof t !== 'number') throw new Error(`${where}: ${unit === 'beat' ? 'beat' : 'time'} 숫자가 없음`);
-    const sec = unit === 'beat' ? offset + (t * 60) / data.bpm : t;
+    const sec = unit === 'beat' ? beatSec(t) : t;
     if (n.side !== 'corner' && n.side !== 'six' && !SIDES.includes(n.side)) throw new Error(`${where}: side 이름 오류 (${n.side})`);
     if (!Number.isInteger(n.lane)) throw new Error(`${where}: lane 숫자가 없음`);
     const type = n.type ?? 'tap';
@@ -64,7 +74,7 @@ function checkChart(data, defaultTickBeats) {
       if (e <= t) throw new Error(`${where}: 롱노트 ${eName}가 시작보다 뒤여야 함`);
       const tick = n.tick ?? (unit === 'beat' ? defaultTickBeats : (defaultTickBeats * 60) / (data.bpm || 120));
       if (!(typeof tick === 'number' && tick > 0)) throw new Error(`${where}: tick은 0보다 큰 숫자`);
-      const toMs = (v) => (unit === 'beat' ? offset + (v * 60) / data.bpm : v) * 1000;
+      const toMs = (v) => (unit === 'beat' ? beatSec(v) : v) * 1000;
       out.endTime = toMs(e);
       out.tick = tick;
       // 틱 시각: 시작부터 tick 간격마다, 끝점 전까지 (끝점과 겹치는 틱은 끝 판정이 대신함)
@@ -77,7 +87,7 @@ function checkChart(data, defaultTickBeats) {
   const guides = (Array.isArray(data.guides) ? data.guides : []).map((g, i) => {
     const t = unit === 'beat' ? g.beat : g.time;
     if (typeof t !== 'number' || typeof g.text !== 'string') throw new Error(`${i + 1}번째 안내: 박자 숫자나 text가 없음`);
-    return { time: (unit === 'beat' ? offset + (t * 60) / data.bpm : t) * 1000, text: g.text };
+    return { time: (unit === 'beat' ? beatSec(t) : t) * 1000, text: g.text };
   }).sort((a, b) => a.time - b.time);
   return {
     guides,                                // 튜토리얼 안내 (Day 26)
@@ -88,6 +98,8 @@ function checkChart(data, defaultTickBeats) {
     unit,
     bpm: data.bpm ?? null,
     offset,
+    // b박의 채보 시각(ms) (메트로놈·연습 모드 구간용, Day 30부터 BPM 바뀌는 곡도 맞게)
+    beatMs: (b) => (tempo ? tempo.beatToSec(b) : offset + (b * 60) / (data.bpm || 120)) * 1000,
     metronome: unit === 'beat' && data.metronome === true, // 메트로놈 클릭 (Day 11 면 전환 시험용)
     notes,
     end: notes.reduce((m, n) => Math.max(m, n.endTime ?? n.time), 0),

@@ -64,7 +64,7 @@
 
 ## 파일 구조
 
-현재 (Day 29):
+현재 (Day 30):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -102,7 +102,7 @@ js/game/clock.js      게임 시계 (오디오 재생 시각 기준, 소리 켜�
 js/game/demo.js       데모 모드(?demo=1): 박자에 맞춰 노트를 계속 만듦 (0.5초 간격, 10번째마다 동시 노트)
 js/game/judge.js      판정·콤보·점수·게이지 계산 (그리기와 분리)
 js/game/autoplay.js   자동 플레이(?auto=1): 노트 시각에 정확히 대신 누름 (회귀 테스트용, 전부 Perfect여야 정상)
-js/chart/chart.js     채보 읽기: JSON → 노트 목록, 박자 단위(초 단위도 읽기 가능), 오류 안내
+js/chart/chart.js     채보 읽기: JSON → 노트 목록, 박자 단위(초 단위도 읽기 가능), 곡 중간 BPM(bpms, Day 30), 오류 안내. parseChart = 에디터에서 온 채보
 songs/test/           테스트 채보 (chart-beat.json, 박자 단위. 채보 시간은 박자 단위로 확정)
                       chart-long.json 롱노트 시험 채보 (?chart=long)
                       chart-turn.json 면 전환 시험 채보 (?chart=turn, Day 11)
@@ -115,12 +115,13 @@ docs/versions.md      Day별 버전 목록 (Day 끝날 때 한 줄 추가)
 docs/issues.md        불편한 점 목록 (점검일·플레이 테스트에서 나온 것, 나중에 고칠 것) (Day 14)
 editor.html           채보 에디터 (Day 29~, 주소 /editor.html로만 엶). 새 버전 자동 불러오기는 이 파일 안 FILES 목록 (에디터 파일을 만들면 추가)
 css/editor.css        에디터 화면 (폰 세로: 위 타임라인·아래 조절판, 가로: 왼쪽·오른쪽)
-js/editor/editor.js   에디터 본체 (Day 29): 음악 열기·시험 비트, 재생·느리게(음 높이 유지), 파형 켜기/끄기(기본 꺼짐), 끌어서 이동·두 손가락 확대, 아래 탭(BPM·오프셋/BPM 바꾸기), 메트로놈, 곡 중간 BPM 바꾸기
-js/editor/tempo.js    박자↔초 (offset + BPM 바뀌는 점 목록 bpms). Day 30에 게임 채보 읽기도 함께 씀
+js/editor/editor.js   에디터 본체 (Day 29): 음악 열기·시험 비트, 재생·느리게(음 높이 유지), 파형 켜기/끄기(기본 꺼짐), 끌어서 이동·두 손가락 확대, 메트로놈, BPM·오프셋, 곡 중간 BPM 바꾸기
+                      (Day 30) 아래 분류 버튼 박자·노트·파일. 면·칸 격자에 톡 = 노트 놓기·지우기, 꾹 눌러 끌기 = 롱노트, 가장자리 띠로 면 바꾸기(고른 면을 아래로 돌려 본 순서), 4~64비트, 4면/6키, 폰에 자동 저장(config.editor.draftKey), 파일 저장·불러오기, 게임에서 해보기(config.editor.testKey → ?play=1&editor=1)
+js/chart/tempo.js     박자↔초 (offset + BPM 바뀌는 점 목록, 채보 "bpms"). 에디터와 게임 채보 읽기가 함께 씀 (Day 29 만들고 Day 30 옮김)
 js/editor/wave.js     파형 미리 계산
 js/editor/player.js   곡 재생 (1배는 오디오 시계 기준, 느리게는 음 높이 유지하는 오디오 요소)
 js/editor/testbeat.js 시험 비트 만들기 (config.editor.testBeat의 정답 BPM·오프셋)
-js/editor/draw.js     에디터 타임라인 그리기 (아래→위로 흐름, 파형·박자선·마디선·BPM 바뀌는 점)
+js/editor/draw.js     에디터 타임라인 그리기 (아래→위로 흐름, 칸×박자 격자, 노트·롱노트, 다른 면 노트 표시, 면 띠, 파형, BPM 바뀌는 점)
 fonts/                영문·숫자 글꼴 Orbitron(Day 21, OFL 라이선스 파일 포함). css의 TBDisplay 이름으로 로고·판정 글자·콤보·점수에만. 한글은 기본 글꼴
 .nojekyll             GitHub Pages가 파일을 그대로 배포하도록
 ```

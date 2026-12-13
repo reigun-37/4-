@@ -17,10 +17,11 @@ export class Player {
     this.startCtx = 0; // 재생을 시작한 오디오 시각
     this.startPos = 0; // 재생을 시작한 곡 위치
     this.onEnd = null;
+    this.fallback = 60; // 음악을 아직 안 열었을 때 움직일 수 있는 길이(초) (Day 30: 음악 없이도 노트 보기·고치기)
   }
 
   get duration() {
-    return this.buffer ? this.buffer.duration : 0;
+    return this.buffer ? this.buffer.duration : this.fallback;
   }
 
   // 지금 곡 위치(초)
@@ -40,7 +41,7 @@ export class Player {
   }
 
   play() {
-    if (!this.buffer || this.playing) return;
+    if (!this.buffer || !this.ctx || this.playing) return;
     if (this.pausedAt >= this.duration - 0.01) this.pausedAt = 0;
     this.playing = true;
     if (this.rate !== 1) return this.playSlow();

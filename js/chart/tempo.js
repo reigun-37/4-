@@ -1,8 +1,7 @@
-// 박자 ↔ 초 바꾸기 (Day 29 에디터). 곡 중간에 BPM이 바뀌는 곡도 다룰 수 있게 "BPM 바뀌는 점" 목록으로 관리한다.
+// 박자 ↔ 초 바꾸기 (Day 29 에디터에서 만들고 Day 30부터 게임 채보 읽기도 같이 씀). 곡 중간에 BPM이 바뀌는 곡도 다룰 수 있게 "BPM 바뀌는 점" 목록으로 관리한다.
 //  offset: 0박의 시각(초). 곡이 시작하고 첫 박이 나오는 때
 //  points: [{ beat, bpm }] 박자 순서. 첫 점은 항상 0박. 그 박부터 다음 점 전까지 그 BPM
 //  BPM이 바뀌어도 뒤쪽 점들은 "몇 박째"가 그대로이고 시각만 따라 움직인다.
-// 나중(Day 30)에 게임의 채보 읽기도 이 계산을 같이 쓴다.
 
 export class Tempo {
   constructor(offset = 0, bpm = 120) {
@@ -54,8 +53,27 @@ export class Tempo {
     if (i > 0 && i < this.points.length) this.points.splice(i, 1);
   }
 
-  // 저장용 (Day 30 채보 저장에서 씀)
-  toJSON() {
-    return { offset: this.offset, bpms: this.points.map((p) => ({ beat: p.beat, bpm: p.bpm })) };
+  // 채보 파일에 적는 칸 (Day 30): bpm(첫 BPM), 곡 중간에 바뀌면 bpms 목록도
+  toChart() {
+    const out = { bpm: this.points[0].bpm, offset: Math.round(this.offset * 1000) / 1000 };
+    if (this.points.length > 1) out.bpms = this.points.map((p) => ({ beat: p.beat, bpm: p.bpm }));
+    return out;
   }
+}
+
+// 채보 파일(JSON)의 bpm·bpms·offset으로 Tempo 만들기 (Day 30). 문제가 있으면 쉬운 한국어 오류
+//  "bpms": [{ "beat": 0, "bpm": 128 }, { "beat": 64, "bpm": 140 }] → 64박부터 BPM 140. 없으면 "bpm" 하나로 곡 전체
+export function tempoFromChart(data) {
+  const t = new Tempo(Number(data.offset) || 0, data.bpm);
+  if (Array.isArray(data.bpms) && data.bpms.length) {
+    const pts = data.bpms.map((p, i) => {
+      if (!(typeof p.beat === 'number' && p.beat >= 0 && p.bpm > 0)) throw new Error(`bpms ${i + 1}번째: beat(0 이상)와 bpm(0보다 큼) 숫자가 필요함`);
+      return { beat: p.beat, bpm: p.bpm };
+    }).sort((a, b) => a.beat - b.beat);
+    if (pts[0].beat !== 0) throw new Error('bpms 첫 줄은 beat 0이어야 함');
+    t.points = pts;
+  } else if (!(data.bpm > 0)) {
+    throw new Error('박자 단위 채보에는 bpm 숫자가 필요함');
+  }
+  return t;
 }
