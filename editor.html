@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d14">
+  <!-- 버전 표시. 게임(index.html)과 같은 값으로 바꾼다 -->
+  <meta name="build" content="Day 29">
+  <title>TURNBEAT 채보 에디터</title>
+  <link rel="stylesheet" href="css/editor.css">
+</head>
+<body>
+  <div id="app">
+    <header id="top">
+      <label class="btn" id="openBtn">음악 파일 열기<input type="file" id="fileIn" accept="audio/*,.mp3,.wav,.m4a,.ogg" hidden></label>
+      <button class="btn" id="testBtn">시험 비트</button>
+      <div id="info">음악 파일을 열거나 시험 비트를 눌러 주세요</div>
+    </header>
+    <div id="view"><canvas id="tl"></canvas></div>
+    <div id="panel">
+      <div class="row">
+        <button class="btn" id="homeBtn">⏮</button>
+        <button class="btn wide" id="playBtn">▶ 재생</button>
+        <button class="btn" id="rateBtn">속도 1배</button>
+        <button class="btn" id="metroBtn">메트로놈 끔</button>
+      </div>
+      <div class="row">
+        <input type="range" id="seek" min="0" max="1000" value="0">
+      </div>
+      <div class="row small" id="posText">0:00.00 / 0:00.00</div>
+
+      <div class="label" id="bpmLabel">BPM</div>
+      <div class="row">
+        <button class="btn s" data-bpm="-1">−1</button>
+        <button class="btn s" data-bpm="-0.1">−.1</button>
+        <button class="btn s" data-bpm="-0.01">−.01</button>
+        <input type="text" inputmode="decimal" id="bpmIn" class="num">
+        <button class="btn s" data-bpm="0.01">+.01</button>
+        <button class="btn s" data-bpm="0.1">+.1</button>
+        <button class="btn s" data-bpm="1">+1</button>
+      </div>
+
+      <div class="label">오프셋 (첫 박이 나오는 때, ms)</div>
+      <div class="row">
+        <button class="btn s" data-off="-10">−10</button>
+        <button class="btn s" data-off="-1">−1</button>
+        <input type="text" inputmode="numeric" id="offIn" class="num">
+        <button class="btn s" data-off="1">+1</button>
+        <button class="btn s" data-off="10">+10</button>
+      </div>
+
+      <div class="label">박자 두드리기 (박자에 맞춰 여러 번 누르기)</div>
+      <div class="row">
+        <button class="btn wide tap" id="tapBtn">두드리기</button>
+        <button class="btn" id="tapUse" disabled>이 BPM 넣기</button>
+      </div>
+      <div class="row small" id="tapText">두드린 BPM: -</div>
+
+      <div class="label">곡 중간에 BPM 바뀌기</div>
+      <div class="row">
+        <button class="btn" id="addPt">여기서 BPM 바꾸기</button>
+        <button class="btn" id="delPt">이 구간 지우기</button>
+      </div>
+      <div class="row small" id="ptText"></div>
+
+      <div class="label">화면 확대</div>
+      <div class="row">
+        <button class="btn s" id="zoomOut">−</button>
+        <button class="btn s" id="zoomIn">+</button>
+      </div>
+      <div class="row small" id="hint"></div>
+      <div id="ver"></div>
+    </div>
+  </div>
+  <script type="module">
+    // 새 버전 자동 불러오기 (게임 index.html과 같은 방식). 에디터 파일을 새로 만들면 이 목록에 추가한다.
+    const FILES = [
+      'css/editor.css',
+      'js/config.js',
+      'js/editor/editor.js',
+      'js/editor/tempo.js',
+      'js/editor/wave.js',
+      'js/editor/player.js',
+      'js/editor/testbeat.js',
+      'js/editor/draw.js',
+      'js/audio/audio.js',
+    ];
+    async function boot() {
+      try {
+        const res = await fetch('editor.html', { cache: 'no-cache' });
+        const html = await res.text();
+        const m = html.match(/<meta name="build" content="([^"]*)"/);
+        const mine = document.querySelector('meta[name="build"]').content;
+        if (m && m[1] !== mine && sessionStorage.getItem('editorReloadedFor') !== m[1]) {
+          sessionStorage.setItem('editorReloadedFor', m[1]);
+          location.reload();
+          return;
+        }
+        await Promise.all(FILES.map((f) => fetch(f, { cache: 'no-cache' }).catch(() => {})));
+        const link = document.querySelector('link[rel="stylesheet"]');
+        link.href = 'css/editor.css?v=' + encodeURIComponent(mine);
+      } catch (e) { /* 오프라인이면 저장된 것으로 */ }
+      await import('./js/editor/editor.js');
+    }
+    boot();
+  </script>
+</body>
+</html>
