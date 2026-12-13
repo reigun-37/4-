@@ -123,11 +123,36 @@ vec3 env(vec3 r){
 // 무지갯빛 (얇은 막 반사)
 vec3 irid(float t){ return 0.5 + 0.5 * cos(6.2831 * (t + vec3(0.0, 0.33, 0.67))); }
 
+// 유리 속 빛: 굴절된 시선이 가운데 빛 덩어리에 얼마나 가까이 지나가는지 (색마다 굴절이 달라 무지갯빛 테두리)
+float innerLight(vec3 p, vec3 rd, vec3 n, float ior){
+  vec3 rr = refract(rd, n, 1.0 / ior);
+  vec3 c = p - dot(p, rr) * rr;                 // 가운데에서 그 시선까지 가장 가까운 점
+  float d2 = dot(c, c);
+  return exp(-d2 * 2.6) * 0.75 + exp(-d2 * 14.0) * 0.9 + exp(-d2 * 60.0) * 1.2;
+}
+
 vec3 background(vec2 uv){
   float g = exp(-dot(uv, uv) * 1.6);
   vec3 col = mix(vec3(0.028, 0.024, 0.075), vec3(0.075, 0.06, 0.16), g);
   col += vec3(0.25, 0.22, 0.55) * g * 0.35 * uPur;          // 정화될수록 뒤 빛이 밝아짐
   col += vec3(0.20, 0.02, 0.25) * g * 0.25 * (1.0 - uPur);  // 잠식 중엔 붉은 보라 기운
+  // 정화될수록: 코어 둘레 후광 + 천천히 도는 빛줄기 + 반짝이
+  float r = length(uv) / 0.355;                             // 코어 테두리 = 1
+  float holy = smoothstep(0.15, 1.0, uPur);
+  vec3 warm = vec3(1.0, 0.93, 0.78);
+  col += warm * exp(-max(r - 1.0, 0.0) * 3.2) * 0.55 * holy;
+  col += vec3(0.75, 0.8, 1.0) * exp(-max(r - 1.0, 0.0) * 0.9) * 0.12 * holy;
+  float a = atan(uv.y, uv.x);
+  float rays = pow(0.5 + 0.5 * sin(a * 9.0 + uTime * 0.15), 6.0) + 0.6 * pow(0.5 + 0.5 * sin(a * 14.0 - uTime * 0.22 + 1.7), 8.0);
+  col += warm * rays * exp(-max(r - 1.0, 0.0) * 1.1) * 0.22 * holy * holy * step(1.0, r);
+  vec2 gp = uv * 22.0, gi = floor(gp);
+  float hs = hash(vec3(gi, 7.0));
+  if (hs > 0.93){
+    vec2 sp = gi + 0.5 + 0.3 * vec2(sin(hs * 40.0 + uTime * 0.3), cos(hs * 31.0 + uTime * 0.25));
+    float tw = 0.5 + 0.5 * sin(uTime * (1.5 + hs * 3.0) + hs * 50.0);
+    float dd = length(gp - sp);
+    col += warm * smoothstep(0.18, 0.0, dd) * tw * holy * exp(-max(r - 1.0, 0.0) * 0.5) * 1.3;
+  }
   return col;
 }
 
@@ -158,10 +183,21 @@ void main(){
       float fres = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
       vec3 r = reflect(rd, n);
 
-      // 크롬
+      // 크롬 (겉 반사)
       vec3 chrome = env(r) * mix(vec3(0.78, 0.80, 0.86), vec3(1.0), fres);
       float band = smoothstep(0.35, 0.0, abs(r.y - 0.1)) * (0.25 + 0.75 * fres);
       chrome += irid(dot(n, -rd) * 1.3 + q.y * 0.6 + uTime * 0.05) * band * 0.35;
+
+      // 유리 + 속빛: 가운데는 비쳐서 안쪽 빛이 보이고, 가장자리로 갈수록 크롬 반사
+      float beat = 0.85 + 0.15 * sin(uTime * 1.6);
+      float flick = 0.8 + 0.4 * fbm(q * 3.0 + vec3(0.0, uTime * 0.4, 0.0));
+      vec3 inner = vec3(innerLight(p, rd, n, 1.40), innerLight(p, rd, n, 1.45), innerLight(p, rd, n, 1.51));
+      vec3 glass = inner * vec3(1.0, 0.95, 0.85) * beat * flick * (0.5 + 0.9 * uPur);
+      glass += env(refract(rd, n, 0.7)) * 0.22 + vec3(0.55, 0.62, 0.85) * 0.12;   // 뒤가 살짝 비치는 맑은 유리
+      glass += irid(dot(n, -rd) * 2.2 - uTime * 0.04) * pow(1.0 - max(dot(n, -rd), 0.0), 2.0) * 0.35; // 가장자리 무지갯빛
+      float gf = 0.06 + 0.94 * pow(1.0 - max(dot(n, -rd), 0.0), 4.0);
+      chrome = mix(glass, chrome, mix(0.3, gf, 0.65));          // 크롬과 유리를 섞음
+      chrome += vec3(1.0, 0.95, 0.85) * pow(max(dot(r, normalize(vec3(-0.5, 0.7, 0.5))), 0.0), 60.0) * 2.0; // 반짝 하이라이트
 
       // 다크 에너지 (무광 검정 + 꿈틀대는 보라 핏줄)
       float vein = abs(fbm(q * 4.0 + vec3(uTime * 0.12)) - 0.5);
@@ -171,7 +207,7 @@ void main(){
 
       // 걷히는 경계는 하얗게 반짝
       float edge = c * (1.0 - c) * 4.0;
-      col = mix(chrome, dark, c) + vec3(0.8, 0.75, 1.0) * edge * 0.35;
+      col = mix(chrome, dark, c) + vec3(1.0, 0.9, 0.7) * edge * 0.6;
     }
   }
   col = col / (1.0 + col * 0.15);
