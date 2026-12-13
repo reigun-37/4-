@@ -26,6 +26,7 @@ button:disabled { opacity: 0.35; }
 #info { flex: 1; min-width: 0; font-size: 13px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip { background: var(--card); padding: 8px 14px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
 .chip.accent { background: rgba(63,210,255,0.16); color: var(--accent); }
+.chip.on { background: rgba(63,210,255,0.16); color: var(--accent); }
 .chip:active { filter: brightness(1.4); }
 #view { grid-area: view; position: relative; min-height: 0; touch-action: none; }
 #tl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

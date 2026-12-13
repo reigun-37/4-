@@ -102,6 +102,8 @@ export const config = {
     // Day 33: 곡당 채보 수(4면·6키 따로), 기믹 종류 (채보 "gimmicks": [{ type, beat, end, ...강도 }]. 게임 동작은 Day 36~)
     //  params: 강도 칸 { key, opts(고를 값), unit(글자), def(기본) }. 역주행은 보류라 없음
     maxCharts: 10,
+    // 기믹 시험 (Day 34): BPM, 전체 마디 수, 기믹을 켤 마디(from~to, 1부터), 노트 간격(박)
+    gimTest: { bpm: 120, bars: 16, from: 5, to: 12, step: 0.5 },
     gimmicks: {
       speed:       { ko: '변속', color: '#ffa53c', params: [{ key: 'x', opts: [0.25, 0.5, 0.75, 1.5, 2, 3, 4], unit: '배', def: 2 }] },
       stop:        { ko: '정지', color: '#7fd8ff', params: [] },

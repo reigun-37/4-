@@ -802,6 +802,8 @@ const SWAP_KO = { all: '전체', bottom: '하단', top: '상단', left: '좌측'
 let gimType = 'speed';
 let gimSel = null;      // 고른 기믹 (doc.gimmicks 안의 객체)
 let gimPending = null;  // "여기서 시작"을 누른 박자
+const gimTestParams = {}; // 고른 기믹이 없을 때 고르는 강도 (기믹 시험·새 기믹에 씀, Day 34)
+let gimTestOn = true;
 function gimDefaults(type) {
   const g = { type };
   for (const p of GIM[type].params) g[p.key] = p.def;
@@ -834,18 +836,25 @@ function refreshGim() {
   }
   $('gimDel').disabled = !gimSel;
   $('gimEnd').disabled = gimPending === null;
-  const target = gimSel ?? null;
+  gimTestParams[gimType] ??= gimDefaults(gimType);
+  const target = gimSel ?? gimTestParams[gimType];
   const rows = [$('gimParamRow'), $('gimParamRow2')];
   rows.forEach((r) => { r.innerHTML = ''; });
   if (target) {
     GIM[target.type].params.forEach((p, i) => {
       for (const v of p.opts) {
         const label = p.key === 'side' ? SWAP_KO[v] : `${v}${p.unit}`;
-        chip(rows[i], label, target[p.key] === v, () => { remember(); target[p.key] = v; changed(false); }, p.key === 'side' && doc.mode === 6 && v !== 'all');
+        chip(rows[i], label, target[p.key] === v, () => {
+          if (gimSel) { remember(); target[p.key] = v; changed(false); } else { target[p.key] = v; refreshGim(); }
+        }, p.key === 'side' && doc.mode === 6 && v !== 'all');
       }
     });
-    $('gimInfo').textContent = `${gimLabel(target)} · ${barText(target.beat)} ~ ${barText(target.end)}`;
-  } else if (gimPending !== null) {
+    $('gimInfo').textContent = gimSel ? `${gimLabel(target)} · ${barText(target.beat)} ~ ${barText(target.end)}` : '';
+  }
+  $('gtOn').textContent = gimTestOn ? '기믹 켜짐' : '기믹 꺼짐';
+  $('gtOn').classList.toggle('on', gimTestOn);
+  if (gimSel) return;
+  if (gimPending !== null) {
     $('gimInfo').textContent = `${GIM[gimType].ko} 시작: ${barText(gimPending)} → 재생 위치를 끝으로 옮기고 "여기서 끝"`;
   } else {
     $('gimInfo').textContent = `기믹 ${doc.gimmicks.length}개 · 종류를 고르고 "여기서 시작" (구간을 톡 하면 선택)`;
@@ -862,7 +871,7 @@ $('gimEnd').addEventListener('click', () => {
   const [b0, b1] = b >= gimPending ? [gimPending, b] : [b, gimPending];
   if (b1 - b0 < 1e-6) { $('gimInfo').textContent = '시작과 끝이 같아요. 재생 위치를 옮겨 주세요'; return; }
   remember();
-  const g = { ...gimDefaults(gimType), beat: b0, end: b1 };
+  const g = { ...gimDefaults(gimType), ...gimTestParams[gimType], beat: b0, end: b1 };
   doc.gimmicks.push(g);
   gimPending = null;
   gimSel = g;
@@ -875,6 +884,40 @@ $('gimDel').addEventListener('click', () => {
   gimSel = null;
   changed(false);
 });
+
+// 기믹 시험 (Day 34): 곡 없이 메트로놈 + 자동 노트(지금 편집 중인 면의 칸을 오가며), 가운데 마디에만 기믹
+function gimTestChart() {
+  const T = E.gimTest;
+  const type = gimSel ? gimSel.type : gimType;
+  const params = gimSel ?? gimTestParams[type] ?? gimDefaults(type);
+  const notes = [];
+  const n = cols.length;
+  let i = 0;
+  for (let b = 4; b < T.bars * 4 - 1e-6; b += T.step, i++) {
+    const k = i % (2 * n - 2 || 1);
+    const c = cols[k < n ? k : 2 * n - 2 - k];
+    notes.push({ beat: b, side: c.side, lane: c.lane, type: 'tap' });
+  }
+  const data = { title: '기믹 시험', chart: GIM[type].ko + (gimTestOn ? '' : ' (꺼짐)'), difficulty: 1, mode: doc.mode, unit: 'beat', bpm: T.bpm, offset: 0, metronome: true, notes };
+  if (gimTestOn) {
+    const g = { ...gimDefaults(type) };
+    for (const p of GIM[type].params) g[p.key] = params[p.key];
+    data.gimmicks = [{ ...g, beat: (T.from - 1) * 4, end: T.to * 4 }];
+  }
+  return data;
+}
+function gimTest(auto) {
+  try {
+    localStorage.setItem(E.testKey, JSON.stringify(gimTestChart()));
+  } catch (e) {
+    $('gimInfo').textContent = '폰에 저장할 수 없어요';
+    return;
+  }
+  location.href = `./?play=1&editor=1${doc.mode === 6 ? '&mode=6' : ''}${auto ? '&auto=1' : ''}`;
+}
+$('gtOn').addEventListener('click', () => { gimTestOn = !gimTestOn; refreshGim(); });
+$('gtAuto').addEventListener('click', () => gimTest(true));
+$('gtPlay').addEventListener('click', () => gimTest(false));
 
 // 게임에서 해보기 (Day 30, Day 31 음악): 음악을 열어 두었으면 음악과 함께, 아니면 메트로놈 소리로.
 //  here: 지금 재생 위치부터 (그 앞 노트는 빼고, testLeadSec초 앞부터 음악). 자동 플레이로 보기 = 전부 Perfect인지 확인용
