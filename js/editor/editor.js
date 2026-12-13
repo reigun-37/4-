@@ -8,7 +8,10 @@
 //   음악과 함께 게임에서 해보기(음악은 폰 안 저장소에 잠깐 보관), 지금 위치부터 해보기.
 // Day 32: "속성" 분류. 노트를 톡 하면 선택, 탭 노트는 함정·레이저(모서리는 레이저 불가), 롱노트는 탭→롱·롱→탭과 틱 간격.
 //   채보 노트의 "attr"("trap" | "laser" | "tapToLong" | "longToTap")와 "tick"(박)으로 저장. 틱은 게임에 바로 반영
-// 아래 분류 버튼(박자·노트·속성·파일)을 누르면 그 분류의 버튼만 보인다. 나중에 노트 속성·기믹·채보 정보 분류를 더한다.
+// Day 33: 곡 하나에 채보 여러 개(4면·6키 각각 최대 config.editor.maxCharts개), 채보 이름·난이도(1~100)·곡 제목,
+//   "기믹" 분류: 종류 고르고 여기서 시작 → 여기서 끝, 강도 고르기, 톡 = 선택 (채보 "gimmicks", 게임 동작은 Day 36~),
+//   곡 묶음 파일(채보 전부 + BPM·오프셋 + 곡 제목) 저장·불러오기. BPM·오프셋은 곡 전체가 같이 씀
+// 아래 분류 버튼(박자·노트·속성·기믹·채보·파일)을 누르면 그 분류의 버튼만 보인다. 나중에 노트 속성·기믹·채보 정보 분류를 더한다.
 
 import { config, layoutFiles, VERSION } from '../config.js';
 import { AudioEngine } from '../audio/audio.js';
@@ -38,7 +41,10 @@ let showWave = E.showWave;
 const latencyMs = loadLatency(); // 게임 설정에서 잰 소리 지연 보정 (녹음 타이밍에 반영)
 
 // 채보 내용
-let doc = { mode: 4, notes: [], meta: {} }; // meta: 파일에 있던 다른 칸(제목·난이도 등)은 그대로 보관
+// 곡 = 채보 여러 개. doc = 지금 고른 채보 { mode, name, level, notes, gimmicks, meta(파일에 있던 다른 칸은 그대로 보관) }
+const newDoc = (mode, name = '새 채보') => ({ mode, name, level: 1, notes: [], gimmicks: [], meta: {} });
+let song = { title: '', charts: [newDoc(4)], cur: 0 };
+let doc = song.charts[0];
 let face = 'bottom';
 let grid = E.defaultGrid;
 
@@ -160,11 +166,14 @@ document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () 
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('hide', p.id !== t.dataset.tab));
   tabNow = t.dataset.tab;
   if (tabNow !== 't4') { sel = null; }
+  if (tabNow !== 't6') { gimSel = null; gimPending = null; }
   refreshAttr();
+  refreshGim();
 }));
 const attrMode = () => tabNow === 't4';
+const gimMode = () => tabNow === 't6';
 // − + 버튼이 움직이는 크기 (BPM .01·.1·1, 오프셋 1·10ms)
-const step = { bpm: 1, off: 10 };
+const step = { bpm: 1, off: 10, lv: 1 };
 document.querySelectorAll('.steps').forEach((g) => g.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
   g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
   step[g.dataset.for] = Number(b.dataset.v);
@@ -271,7 +280,7 @@ cv.addEventListener('pointerdown', (e) => {
   const x = e.clientX - r.left, y = e.clientY - r.top;
   const st = { id: e.pointerId, x, y, pos: player.pos, kind: 'wait', edge: edgeAt(x, y), cell: cellAt(x, y) };
   // 꾹 누르기: 칸 위에서 holdMs 동안 안 움직이면 롱노트 시작
-  if (st.cell && st.cell.beat >= 0 && !attrMode()) {
+  if (st.cell && st.cell.beat >= 0 && !attrMode() && !gimMode()) {
     st.timer = setTimeout(() => {
       if (touchSt !== st || st.kind !== 'wait') return;
       st.kind = 'long';
@@ -318,6 +327,7 @@ function endTouch(e) {
   if (st.kind === 'wait') {
     if (st.edge) setFace(st.edge);
     else if (st.cell && attrMode()) { sel = noteNear(st.cell.ci, st.y); refreshAttr(); }
+    else if (gimMode()) { gimSel = gimAt(st.y); refreshGim(); }
     else if (st.cell) toggleTap(st.cell, st.y);
   } else if (st.kind === 'long') {
     if (preview && preview.end > preview.beat) addLong(st.cell.ci, preview.beat, preview.end);
@@ -432,7 +442,7 @@ function refreshAttr() {
 // ---- 되돌리기 (Day 31): 바꾸기 직전 모습을 쌓아 두고 하나씩 꺼냄 ----
 const history = [];
 function remember() {
-  history.push(JSON.stringify({ notes: doc.notes, mode: doc.mode, meta: doc.meta, tempo: tempo.toChart() }));
+  history.push(JSON.stringify(songData()));
   if (history.length > E.undoMax) history.shift();
   $('undoBtn').disabled = false;
 }
@@ -440,10 +450,7 @@ $('undoBtn').addEventListener('click', () => {
   const s = history.pop();
   $('undoBtn').disabled = !history.length;
   if (!s) return;
-  const d = JSON.parse(s);
-  doc = { mode: d.mode, notes: d.notes, meta: d.meta };
-  tempo = tempoFromChart(d.tempo);
-  cols = columns();
+  useSong(JSON.parse(s));
   resetMetro();
   changed(false);
 });
@@ -594,27 +601,78 @@ $('delPt').addEventListener('click', () => {
 
 // ---- 저장 ----
 // 채보 파일 내용 (docs/chart-format.md 형식). 6키는 side "six"
-function chartData(extra = {}) {
-  const notes = [...doc.notes].sort((a, b) => a.beat - b.beat || keyOf(a).localeCompare(keyOf(b))).map((n) => {
+function chartData(d = doc, extra = {}) {
+  const notes = [...d.notes].sort((a, b) => a.beat - b.beat || keyOf(a).localeCompare(keyOf(b))).map((n) => {
     const { beat, side, lane, type, end, ...rest } = n;
     return type === 'long' ? { beat, side, lane, type, end, ...rest } : { beat, side, lane, type, ...rest };
   });
-  return {
-    title: doc.meta.title ?? '', chart: doc.meta.chart ?? '새 채보', difficulty: doc.meta.difficulty ?? 1,
-    ...doc.meta, mode: doc.mode, unit: 'beat', ...tempo.toChart(), ...extra, notes,
+  const out = {
+    ...d.meta, title: song.title, chart: d.name, difficulty: d.level,
+    mode: d.mode, unit: 'beat', ...tempo.toChart(), ...extra, notes,
   };
+  if (d.gimmicks.length) out.gimmicks = [...d.gimmicks].sort((a, b) => a.beat - b.beat);
+  return out;
+}
+// 곡 묶음 (Day 33): 곡 제목, BPM·오프셋, 채보 전부. 이 파일 하나로 게임에 곡을 넣을 수 있게
+function songData() {
+  return { turnbeatSong: 1, title: song.title, ...tempo.toChart(), cur: song.cur, charts: song.charts.map((d) => chartData(d)) };
+}
+// 채보 내용(JSON) → 편집용 채보
+function docFromChart(data) {
+  if (!Array.isArray(data.notes)) throw new Error('notes 목록이 없음');
+  if (data.unit && data.unit !== 'beat') throw new Error('박자 단위(unit "beat") 채보만 열 수 있어요');
+  const { notes, bpm, bpms, offset, unit, mode, title, chart, difficulty, gimmicks, metronome, music, musicShift, ...meta } = data;
+  return {
+    mode: mode === 6 || notes.some((n) => n.side === 'six') ? 6 : 4,
+    name: chart || '새 채보',
+    level: clampLevel(difficulty ?? 1),
+    notes: notes.map((n) => ({ ...n, type: n.type ?? 'tap' })),
+    gimmicks: Array.isArray(gimmicks) ? gimmicks.map((g) => ({ ...g })) : [],
+    meta,
+  };
+}
+const clampLevel = (v) => Math.min(100, Math.max(1, Math.round(Number(v) || 1)));
+// 곡 묶음 → 편집 상태
+function useSong(data) {
+  if (!Array.isArray(data.charts) || !data.charts.length) throw new Error('곡 묶음에 채보가 없음');
+  const t = tempoFromChart(data);
+  const charts = data.charts.map(docFromChart);
+  song = { title: data.title ?? '', charts, cur: Math.min(charts.length - 1, Math.max(0, data.cur ?? 0)) };
+  tempo = t;
+  pickChart(song.cur, true);
+}
+// 채보 파일 하나 → 지금 채보 자리에 (곡 제목이 비어 있으면 같이)
+function useChart(data) {
+  const t = tempoFromChart(data);
+  const d = docFromChart(data);
+  song.charts[song.cur] = d;
+  if (!song.title && data.title) song.title = data.title;
+  tempo = t;
+  pickChart(song.cur, true);
+}
+// 채보 고르기
+function pickChart(i, keepFace = false) {
+  song.cur = i;
+  const before = doc?.mode;
+  doc = song.charts[i];
+  if (!keepFace || before !== doc.mode) face = 'bottom';
+  cols = columns();
+  sel = null;
+  gimSel = null;
+  gimPending = null;
 }
 // 편집할 때마다 폰에 자동 저장
 function saveDraft() {
   try {
-    localStorage.setItem(E.draftKey, JSON.stringify({ chart: chartData(), face, grid, musicName }));
+    localStorage.setItem(E.draftKey, JSON.stringify({ song: songData(), face, grid, musicName }));
   } catch (e) { /* 저장 못 하면 이번만 */ }
 }
 function loadDraft() {
   try {
     const d = JSON.parse(localStorage.getItem(E.draftKey) || 'null');
-    if (!d?.chart) return false;
-    useChart(d.chart);
+    if (d?.song) useSong(d.song);
+    else if (d?.chart) useChart(d.chart); // Day 30~32에 저장된 것 (채보 하나)
+    else return false;
     if (['top', 'bottom', 'left', 'right'].includes(d.face)) face = d.face;
     if (E.grids.some((g) => g[0] === d.grid)) grid = d.grid;
     musicName = d.musicName ?? '';
@@ -623,22 +681,6 @@ function loadDraft() {
   } catch (e) {
     return false;
   }
-}
-// 채보 내용(JSON) → 편집 상태
-function useChart(data) {
-  const t = tempoFromChart(data);
-  if (!Array.isArray(data.notes)) throw new Error('notes 목록이 없음');
-  const { notes, bpm, bpms, offset, unit, mode, ...meta } = data;
-  if (unit && unit !== 'beat') throw new Error('박자 단위(unit "beat") 채보만 열 수 있어요');
-  doc = {
-    mode: mode === 6 || notes.some((n) => n.side === 'six') ? 6 : 4,
-    notes: notes.map((n) => ({ ...n, type: n.type ?? 'tap' })),
-    meta,
-  };
-  delete doc.meta.metronome;
-  delete doc.meta.music;
-  delete doc.meta.musicShift;
-  tempo = t;
 }
 
 // 바뀐 것을 화면에 반영하고 자동 저장
@@ -653,65 +695,192 @@ function refreshAll() {
   const last = doc.notes.reduce((m, n) => Math.max(m, n.end ?? n.beat), 0);
   player.fallback = Math.max(60, tempo.beatToSec(last) + 10);
   const here = doc.mode === 6 ? '가로 6키' : `4면 · ${SIDE_KO[face]} 면 편집 중`;
-  $('noteInfo').textContent = `${here} · 노트 ${doc.notes.length}개`;
+  $('noteInfo').textContent = `${doc.name} · ${here} · 노트 ${doc.notes.length}개`;
   $('edgeHelp').style.display = doc.mode === 4 ? '' : 'none';
   layoutPads();
+  refreshAttr();
+  refreshGim();
+  refreshCharts();
 }
 function fileStatus(t) { $('fileInfo').textContent = t || '편집 내용과 마지막에 연 음악은 폰에 자동 저장돼요'; }
 
-$('saveBtn').addEventListener('click', () => {
-  if (!doc.notes.length) return fileStatus('노트가 하나도 없어요');
-  const blob = new Blob([JSON.stringify(chartData(), null, 1)], { type: 'application/json' });
+// 파일 내려받기 (폰의 "파일" > 다운로드)
+function download(data, prefix) {
+  const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
   const d = new Date();
   const p2 = (v) => String(v).padStart(2, '0');
-  a.download = `chart-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.json`;
+  a.download = `${prefix}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.json`;
   a.href = URL.createObjectURL(blob);
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   fileStatus(`저장했어요: ${a.download} (폰의 "파일" > 다운로드)`);
+}
+$('saveBtn').addEventListener('click', () => {
+  if (!doc.notes.length) return fileStatus('노트가 하나도 없어요');
+  download(chartData(), 'chart');
 });
+$('saveSong').addEventListener('click', () => download(songData(), 'song'));
 $('loadIn').addEventListener('change', async (ev) => {
   const f = ev.target.files[0];
   if (!f) return;
   try {
     const data = JSON.parse(await f.text());
     remember();
-    useChart(data);
-    cols = columns();
+    if (Array.isArray(data.charts)) { useSong(data); fileStatus(`곡 묶음을 불러왔어요: ${f.name} (채보 ${song.charts.length}개)`); }
+    else { useChart(data); fileStatus(`채보를 불러왔어요: ${f.name} (지금 채보 자리에)`); }
     changed(false);
-    fileStatus(`불러왔어요: ${f.name}`);
   } catch (e) {
-    fileStatus(`열 수 없는 채보예요: ${e.message}`);
+    history.pop();
+    $('undoBtn').disabled = !history.length;
+    fileStatus(`열 수 없는 파일이에요: ${e.message}`);
   }
   ev.target.value = '';
 });
-// 새 채보: 노트가 있으면 한 번 더 눌러야 지움 (실수 방지)
-let newArm = null;
-function newChart(mode, btn) {
-  if (doc.notes.length && newArm !== btn) {
-    newArm = btn;
-    fileStatus('지금 노트가 모두 지워져요. 한 번 더 누르면 새로 만들어요 (먼저 저장 추천)');
-    setTimeout(() => { if (newArm === btn) { newArm = null; fileStatus(''); } }, 4000);
+
+// ---- 채보 분류 (Day 33): 곡 제목, 채보 목록·추가·복사·지우기, 이름·난이도 ----
+const countMode = (m) => song.charts.filter((d) => d.mode === m).length;
+function refreshCharts() {
+  if (document.activeElement !== $('songTitle')) $('songTitle').value = song.title;
+  if (document.activeElement !== $('chartName')) $('chartName').value = doc.name;
+  if (document.activeElement !== $('lvIn')) $('lvIn').value = String(doc.level);
+  const row = $('chartList');
+  row.innerHTML = '';
+  song.charts.forEach((d, i) => {
+    chip(row, `${d.mode === 6 ? '6키' : '4면'} · ${d.name} · Lv.${d.level}`, i === song.cur, () => {
+      pickChart(i);
+      changed(false);
+    });
+  });
+  $('add4').disabled = countMode(4) >= E.maxCharts;
+  $('add6').disabled = countMode(6) >= E.maxCharts;
+  $('copyChart').disabled = countMode(doc.mode) >= E.maxCharts;
+  $('delChart').disabled = song.charts.length <= 1;
+  $('chartInfo').textContent = `4면 ${countMode(4)}/${E.maxCharts} · 6키 ${countMode(6)}/${E.maxCharts} · BPM·오프셋은 곡 전체가 같이 써요`;
+}
+$('songTitle').addEventListener('change', () => { remember(); song.title = $('songTitle').value.trim(); changed(false); });
+$('chartName').addEventListener('change', () => { remember(); doc.name = $('chartName').value.trim() || '새 채보'; changed(false); });
+function setLevel(v) { remember(); doc.level = clampLevel(v); changed(false); }
+$('lvIn').addEventListener('change', () => setLevel($('lvIn').value));
+$('lvDown').addEventListener('click', () => setLevel(doc.level - step.lv));
+$('lvUp').addEventListener('click', () => setLevel(doc.level + step.lv));
+function addChart(d) {
+  if (countMode(d.mode) >= E.maxCharts) return;
+  remember();
+  song.charts.push(d);
+  pickChart(song.charts.length - 1);
+  changed(false);
+}
+$('add4').addEventListener('click', () => addChart(newDoc(4)));
+$('add6').addEventListener('click', () => addChart(newDoc(6)));
+$('copyChart').addEventListener('click', () => {
+  const d = JSON.parse(JSON.stringify(doc));
+  d.name = `${doc.name} 복사`;
+  addChart(d);
+});
+// 지우기: 한 번 더 눌러야 지움 (실수 방지)
+let delArm = false;
+$('delChart').addEventListener('click', () => {
+  if (song.charts.length <= 1) return;
+  if (!delArm) {
+    delArm = true;
+    $('chartInfo').textContent = `"${doc.name}"을(를) 지울까요? 한 번 더 누르면 지워요 (되돌리기 가능)`;
+    setTimeout(() => { if (delArm) { delArm = false; refreshCharts(); } }, 4000);
     return;
   }
-  newArm = null;
+  delArm = false;
   remember();
-  doc = { mode, notes: [], meta: {} };
-  face = 'bottom';
-  cols = columns();
-  changed();
-  fileStatus(mode === 6 ? '새 가로 6키 채보를 만들었어요' : '새 4면 채보를 만들었어요');
+  song.charts.splice(song.cur, 1);
+  pickChart(Math.max(0, song.cur - 1));
+  changed(false);
+});
+
+// ---- 기믹 분류 (Day 33): 종류 고르기 → 여기서 시작 → 여기서 끝. 구간을 톡 하면 선택해서 강도 바꾸기·지우기 ----
+const GIM = E.gimmicks;
+const SWAP_KO = { all: '전체', bottom: '하단', top: '상단', left: '좌측', right: '우측' };
+let gimType = 'speed';
+let gimSel = null;      // 고른 기믹 (doc.gimmicks 안의 객체)
+let gimPending = null;  // "여기서 시작"을 누른 박자
+function gimDefaults(type) {
+  const g = { type };
+  for (const p of GIM[type].params) g[p.key] = p.def;
+  return g;
 }
-$('new4').addEventListener('click', () => newChart(4, 'new4'));
-$('new6').addEventListener('click', () => newChart(6, 'new6'));
+function gimLabel(g) {
+  const def = GIM[g.type];
+  const parts = def.params.map((p) => (p.key === 'side' ? SWAP_KO[g[p.key]] ?? g[p.key] : `${g[p.key]}${p.unit.split(' ')[0]}`));
+  return [def.ko, ...parts].join(' ');
+}
+// y 위치(화면)의 박자를 포함하는 기믹 (여러 개면 가장 짧은 것)
+function gimAt(y) {
+  const { py } = geom();
+  const b = tempo.secToBeat(player.pos + (py - y) / zoom);
+  let best = null;
+  for (const g of doc.gimmicks) {
+    if (b >= g.beat - 0.05 && b <= g.end + 0.05 && (!best || g.end - g.beat < best.end - best.beat)) best = g;
+  }
+  return best;
+}
+function refreshGim() {
+  if (gimSel && !doc.gimmicks.includes(gimSel)) gimSel = null;
+  const tr = $('gimTypeRow');
+  tr.innerHTML = '';
+  for (const [k, def] of Object.entries(GIM)) {
+    chip(tr, def.ko, (gimSel ? gimSel.type : gimType) === k, () => {
+      if (gimSel) { remember(); Object.assign(gimSel, gimDefaults(k), { beat: gimSel.beat, end: gimSel.end }); for (const key of Object.keys(gimSel)) if (!['type', 'beat', 'end'].includes(key) && !GIM[k].params.some((p) => p.key === key)) delete gimSel[key]; changed(false); }
+      else { gimType = k; refreshGim(); }
+    });
+  }
+  $('gimDel').disabled = !gimSel;
+  $('gimEnd').disabled = gimPending === null;
+  const target = gimSel ?? null;
+  const rows = [$('gimParamRow'), $('gimParamRow2')];
+  rows.forEach((r) => { r.innerHTML = ''; });
+  if (target) {
+    GIM[target.type].params.forEach((p, i) => {
+      for (const v of p.opts) {
+        const label = p.key === 'side' ? SWAP_KO[v] : `${v}${p.unit}`;
+        chip(rows[i], label, target[p.key] === v, () => { remember(); target[p.key] = v; changed(false); }, p.key === 'side' && doc.mode === 6 && v !== 'all');
+      }
+    });
+    $('gimInfo').textContent = `${gimLabel(target)} · ${barText(target.beat)} ~ ${barText(target.end)}`;
+  } else if (gimPending !== null) {
+    $('gimInfo').textContent = `${GIM[gimType].ko} 시작: ${barText(gimPending)} → 재생 위치를 끝으로 옮기고 "여기서 끝"`;
+  } else {
+    $('gimInfo').textContent = `기믹 ${doc.gimmicks.length}개 · 종류를 고르고 "여기서 시작" (구간을 톡 하면 선택)`;
+  }
+}
+$('gimStart').addEventListener('click', () => {
+  gimSel = null;
+  gimPending = Math.max(0, snap(tempo.secToBeat(player.pos)));
+  refreshGim();
+});
+$('gimEnd').addEventListener('click', () => {
+  if (gimPending === null) return;
+  const b = snap(tempo.secToBeat(player.pos));
+  const [b0, b1] = b >= gimPending ? [gimPending, b] : [b, gimPending];
+  if (b1 - b0 < 1e-6) { $('gimInfo').textContent = '시작과 끝이 같아요. 재생 위치를 옮겨 주세요'; return; }
+  remember();
+  const g = { ...gimDefaults(gimType), beat: b0, end: b1 };
+  doc.gimmicks.push(g);
+  gimPending = null;
+  gimSel = g;
+  changed(false);
+});
+$('gimDel').addEventListener('click', () => {
+  if (!gimSel) return;
+  remember();
+  doc.gimmicks.splice(doc.gimmicks.indexOf(gimSel), 1);
+  gimSel = null;
+  changed(false);
+});
 
 // 게임에서 해보기 (Day 30, Day 31 음악): 음악을 열어 두었으면 음악과 함께, 아니면 메트로놈 소리로.
 //  here: 지금 재생 위치부터 (그 앞 노트는 빼고, testLeadSec초 앞부터 음악). 자동 플레이로 보기 = 전부 Perfect인지 확인용
 async function testPlay(auto, here = false) {
   if (!doc.notes.length) return fileStatus('노트를 먼저 놓아 주세요');
-  const data = chartData({ title: doc.meta.title || '에디터 채보' });
+  const data = chartData(doc, { title: song.title || '에디터 채보' });
   let shift = 0;
   if (here) {
     const from = player.pos;
@@ -786,6 +955,7 @@ function frame() {
     playheadAt: E.playheadAt, beatsPerBar: BPB,
     mode: doc.mode, face, cols, edgePx: E.edgePx, div: gridDiv(),
     notes: doc.notes, preview, colIndex, colorOf, sideColor, sel, defaultTick: config.longNote.tickBeats, attrKo: ATTR_KO,
+    gimmicks: doc.gimmicks, gimSel, gimPending, gimDefs: GIM, gimLabel,
   });
   const b = tempo.secToBeat(pos);
   $('posTime').textContent = fmtTime(pos);

@@ -174,6 +174,50 @@ export function drawTimeline(cv, st) {
     }
   }
 
+  // 기믹 구간 (Day 33): 왼쪽 여백에 색 막대 (겹치면 옆으로), 시작점에 이름. 고른 기믹은 칸 전체를 연하게 칠함
+  if (st.gimmicks?.length || st.gimPending != null) {
+    g.save();
+    const slots = [];
+    const sorted = [...(st.gimmicks ?? [])].sort((a, b) => a.beat - b.beat);
+    g.font = '10px sans-serif';
+    g.textBaseline = 'bottom';
+    g.textAlign = 'left';
+    for (const gm of sorted) {
+      let k = slots.findIndex((e) => e <= gm.beat + 1e-6);
+      if (k < 0) { k = slots.length; slots.push(0); }
+      slots[k] = gm.end;
+      const ya = yB(gm.beat), yb = yB(gm.end);
+      if (ya < -20 || yb > h + 20) continue;
+      const color = st.gimDefs[gm.type]?.color ?? '#fff';
+      const on = gm === st.gimSel;
+      if (on) {
+        g.fillStyle = color;
+        g.globalAlpha = 0.12;
+        g.fillRect(A.x0, yb, A.x1 - A.x0, ya - yb);
+        g.globalAlpha = 1;
+      }
+      const bw = 5, x = A.ep + 2 + Math.min(k, 2) * (bw + 1);
+      g.fillStyle = color;
+      g.globalAlpha = on ? 1 : 0.75;
+      g.fillRect(x, yb, bw, Math.max(2, ya - yb));
+      g.globalAlpha = 1;
+      if (on) { g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(x - 0.5, yb - 0.5, bw + 1, Math.max(2, ya - yb) + 1); }
+      g.fillStyle = color;
+      g.fillText(st.gimLabel(gm), A.x0 + 3, ya - 2);
+    }
+    if (st.gimPending != null) {
+      const y = yB(st.gimPending);
+      g.strokeStyle = '#fff';
+      g.lineWidth = 1.5;
+      g.setLineDash([5, 4]);
+      g.beginPath(); g.moveTo(A.ep, y); g.lineTo(A.x1, y); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = '#fff';
+      g.fillText('기믹 시작', A.x0 + 3, y - 2);
+    }
+    g.restore();
+  }
+
   // BPM 바뀌는 점
   g.textAlign = 'right';
   tempo.points.forEach((p) => {

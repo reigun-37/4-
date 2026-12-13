@@ -96,9 +96,21 @@ export const config = {
     draftKey: 'tb.editor.draft', // 편집 중 자동 저장 (폰 안)
     testKey: 'tb.editorChart',   // "게임에서 해보기"로 게임에 넘기는 채보
     // Day 31: 녹음 버튼을 이만큼(ms) 넘게 누르고 있으면 롱노트, 되돌리기 최대 횟수, "지금 위치부터 해보기"는 이만큼(초) 앞부터 음악
-    recHoldMs: 250, undoMax: 200, testLeadSec: 1,
+    recHoldMs: 250, undoMax: 100, testLeadSec: 1,
     // Day 32: 롱노트 틱 간격 고르기 (비트 이름, 1박을 몇 칸으로). 기본(config.longNote.tickBeats = 1/4박 = 16비트)이면 채보에 안 적음
     ticks: [[4, 1], [8, 2], [12, 3], [16, 4], [24, 6], [32, 8]],
+    // Day 33: 곡당 채보 수(4면·6키 따로), 기믹 종류 (채보 "gimmicks": [{ type, beat, end, ...강도 }]. 게임 동작은 Day 36~)
+    //  params: 강도 칸 { key, opts(고를 값), unit(글자), def(기본) }. 역주행은 보류라 없음
+    maxCharts: 10,
+    gimmicks: {
+      speed:       { ko: '변속', color: '#ffa53c', params: [{ key: 'x', opts: [0.25, 0.5, 0.75, 1.5, 2, 3, 4], unit: '배', def: 2 }] },
+      stop:        { ko: '정지', color: '#7fd8ff', params: [] },
+      warp:        { ko: '워프', color: '#c77dff', params: [{ key: 'grid', opts: [4, 8, 12, 16], unit: '비트마다', def: 8 }, { key: 'hold', opts: [50, 70, 90], unit: '% 멈춤', def: 70 }] },
+      vanish:      { ko: '배니시', color: '#ff5c7a', params: [{ key: 'at', opts: [25, 50, 75], unit: '% 지점에서 사라짐', def: 50 }] },
+      appear:      { ko: '어페어', color: '#39ff88', params: [{ key: 'at', opts: [25, 50, 75], unit: '% 지점에서 나타남', def: 50 }] },
+      perspective: { ko: '원근 변화', color: '#ffe600', params: [{ key: 'tilt', opts: [-50, -25, 25, 50], unit: '% 기울기', def: 25 }] },
+      swap:        { ko: '레인 교환', color: '#ff2bd6', params: [{ key: 'side', opts: ['all', 'bottom', 'top', 'left', 'right'], unit: '', def: 'all' }] },
+    },
   },
   calib: { rounds: 4, clicks: 3, intervalMs: 500, restBeats: 3, leadMs: 1500, tapWindowMs: 300, freq: 1000, targetFreq: 2000, durationSec: 0.05, volume: 0.35 },
 };

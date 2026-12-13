@@ -101,3 +101,14 @@ button:disabled { opacity: 0.35; }
 @media (orientation: portrait) {
   .pane { height: 150px; min-height: 0; overflow-y: auto; }
 }
+
+/* Day 33: 채보 분류 (곡 제목·채보 이름 칸) */
+.field { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.field span { width: 64px; flex: none; font-size: 12px; color: var(--dim); }
+.text {
+  flex: 1; min-width: 0; font-size: 16px; background: transparent; color: var(--text);
+  border: none; border-bottom: 1px solid var(--line); padding: 6px 2px; outline: none;
+  -webkit-user-select: text; user-select: text;
+}
+.text:focus { border-bottom-color: var(--accent); }
+.tab { font-size: 12px; }

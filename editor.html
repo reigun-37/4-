@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d14">
   <!-- 버전 표시. 게임(index.html)과 같은 값으로 바꾼다 -->
-  <meta name="build" content="Day 32">
+  <meta name="build" content="Day 33">
   <title>TURNBEAT 채보 에디터</title>
   <link rel="stylesheet" href="css/editor.css">
 </head>
@@ -31,6 +31,8 @@
         <button class="tab" data-tab="t1">박자</button>
         <button class="tab on" data-tab="t2">노트</button>
         <button class="tab" data-tab="t4">속성</button>
+        <button class="tab" data-tab="t6">기믹</button>
+        <button class="tab" data-tab="t5">채보</button>
         <button class="tab" data-tab="t3">파일</button>
       </div>
       <div class="pane hide" id="t1">
@@ -64,11 +66,32 @@
         <div class="gridRow" id="tickRow"></div>
         <div class="note" id="attrHelp"></div>
       </div>
+      <div class="pane hide" id="t6">
+        <div class="gridRow" id="gimTypeRow"></div>
+        <div class="tapRow"><button class="chip" id="gimStart">여기서 시작</button><button class="chip" id="gimEnd">여기서 끝</button><button class="chip" id="gimDel" disabled>지우기</button></div>
+        <div class="note" id="gimInfo"></div>
+        <div class="gridRow" id="gimParamRow"></div>
+        <div class="gridRow" id="gimParamRow2"></div>
+      </div>
+      <div class="pane hide" id="t5">
+        <div class="field"><span>곡 제목</span><input type="text" id="songTitle" class="text" placeholder="곡 제목"></div>
+        <div class="gridRow" id="chartList"></div>
+        <div class="tapRow"><button class="chip" id="add4">+ 4면</button><button class="chip" id="add6">+ 6키</button><button class="chip" id="copyChart">복사</button><button class="chip" id="delChart">지우기</button></div>
+        <div class="field"><span>채보 이름</span><input type="text" id="chartName" class="text"></div>
+        <div class="stepper">
+          <div class="name">난이도</div>
+          <button class="pm" id="lvDown">−</button>
+          <input type="text" inputmode="numeric" id="lvIn" class="num digits">
+          <button class="pm" id="lvUp">+</button>
+          <div class="steps" data-for="lv"><button class="on" data-v="1">1</button><button data-v="10">10</button></div>
+        </div>
+        <div class="note" id="chartInfo"></div>
+      </div>
       <div class="pane hide" id="t3">
         <div class="tapRow"><button class="chip accent" id="testPlay">게임에서 해보기</button><button class="chip accent" id="testHere">지금 위치부터</button></div>
         <div class="tapRow"><button class="chip" id="testAuto">자동 플레이로 보기</button></div>
-        <div class="tapRow"><button class="chip" id="saveBtn">저장 (파일로)</button><label class="chip" id="loadBtn">불러오기<input type="file" id="loadIn" accept=".json,application/json" hidden></label></div>
-        <div class="tapRow"><button class="chip" id="new4">새 4면 채보</button><button class="chip" id="new6">새 6키 채보</button></div>
+        <div class="tapRow"><button class="chip" id="saveSong">곡 묶음 저장</button><button class="chip" id="saveBtn">이 채보만 저장</button></div>
+        <div class="tapRow"><label class="chip" id="loadBtn">불러오기 (곡 묶음·채보)<input type="file" id="loadIn" accept=".json,application/json" hidden></label></div>
         <div class="note" id="fileInfo">편집 내용과 마지막에 연 음악은 폰에 자동 저장돼요</div>
       </div>
       <div id="ver"></div>
