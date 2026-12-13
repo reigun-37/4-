@@ -17,6 +17,7 @@ import { ChartPlay } from './game/play.js';
 import { updateView, statusText, resultText } from './game/view.js';
 import { setupTouch } from './input/touch.js';
 import { loadLatency } from './game/latency.js';
+import { loadTheme } from './game/theme.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
@@ -74,6 +75,18 @@ try {
     : await loadLayout(layoutFiles.main, opts.testLayout ? layoutFiles.test : null);
 } catch (e) {
   state.fatal = `배치 설정 오류: ${e.message}`;
+}
+// 화면 테마 (Day 19): 기본 a(네온 사이버). ?theme=b, ?theme=d 로 미리 보기. 면 색은 테마 색을 씀
+// ?glow=0 이면 빛 번짐 끄기 (폰이 무거울 때 비교용)
+if (!state.fatal) {
+  try {
+    state.theme = await loadTheme(config.themeFile, params.get('theme'));
+    state.glowOn = params.get('glow') !== '0';
+    if (opts.sixMode) state.style.color = state.theme.sides.bottom;
+    else state.style.colors = { ...state.theme.sides };
+  } catch (e) {
+    state.fatal = `테마 설정 오류: ${e.message}`;
+  }
 }
 
 // CSS의 env(safe-area-inset-*) 값을 읽어 온다 (노치·홈 바 영역)

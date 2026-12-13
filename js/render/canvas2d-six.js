@@ -15,11 +15,13 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     // 눕힌 화면 좌표 (x, y) → 세로 화면 (세로 폭 - y, x): 폰을 전원 버튼이 위로 오게 눕혔을 때 바로 보임
     if (layout.rotated) ctx.transform(0, 1, -1, 0, layout.pw, 0);
     const color = style.color;
+    this.glow = state.theme && state.glowOn ? state.theme.glow : 0; // 빛 번짐 (Day 19 테마)
+    if (state.theme) this.drawBackground(state.theme, layout.width, layout.height, layout.center);
     this.drawSixEdge(layout, style);
     this.drawSixField(layout, color);
     this.drawSixKeys(layout, state.pressed);
     this.drawSixJudgeBoxes(layout, style, state);
-    this.drawSpawn(layout, state.pulse);
+    this.drawSpawn(layout, state.pulse, state.theme?.center);
     this.drawSixLongBodies(layout, color, state);
     this.drawSixNotes(layout, color, { ...state, notes: withLongTails(state.notes) });
     this.drawSixFlashes(layout, color, state);
@@ -76,7 +78,10 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
       ctx.fillStyle = hexA(style.color, 0.12);
       ctx.fillRect(x, y, w, h);
       ctx.strokeStyle = style.color;
+      ctx.shadowColor = style.color;
+      ctx.shadowBlur = this.glow;
       ctx.strokeRect(x, y, w, h);
+      ctx.shadowBlur = 0;
     }
   }
 
@@ -92,7 +97,10 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
       const a = proj(layout, { x: key.x, y: layout.judgeY }, s);
       const b = proj(layout, { x: key.x + key.w, y: layout.judgeY }, s);
       ctx.fillStyle = hexA(color, 0.95 * n.fade);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = this.glow * s * n.fade;
       ctx.fillRect(a.x + gap, a.y - th / 2, b.x - a.x - 2 * gap, th);
+      ctx.shadowBlur = 0;
       ctx.strokeStyle = `rgba(255,255,255,${0.85 * n.fade})`;
       ctx.lineWidth = Math.max(1, 2 * s);
       ctx.beginPath();

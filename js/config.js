@@ -27,6 +27,8 @@ export const config = {
   turnChart: 'songs/test/chart-turn.json',
   // 가로 6키 시험 채보 (주소 뒤 ?mode=6, Day 13): 30초, 메트로놈, 탭+롱노트
   sixChart: 'songs/test/chart-six.json',
+  // 화면 테마 파일 (Day 19): 색·빛 번짐·별. 면 색은 layout.json 대신 여기 테마 색을 씀
+  themeFile: 'data/themes.json',
   // 메트로놈 클릭 (채보에 "metronome": true일 때). 마디 첫 박(4박마다)은 높은 소리
   metronome: { freq: 1200, accentFreq: 1800, durationSec: 0.03, volume: 0.15, beatsPerBar: 4 },
   // 점수 만점. 점수 = 만점 × (판정 비율의 합 ÷ 전체 노트 수), 마지막에 반올림 → 전부 Perfect면 정확히 만점

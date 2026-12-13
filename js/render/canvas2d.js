@@ -31,7 +31,10 @@ export class Canvas2DRenderer {
       if (state.fatal) this.drawFatal(state.fatal, state.version, w, h);
       return;
     }
+    this.glow = state.theme && state.glowOn ? state.theme.glow : 0; // 빛 번짐 (Day 19 테마)
 
+    if (state.theme) this.drawBackground(state.theme, w, h, layout.center);
+    if (state.theme?.rings) this.drawRings(layout, state);
     this.drawEdgeBars(style, w, h);
     if (state.laneStripes) this.drawLaneStripes(layout);
     if (state.laneLights) this.drawLaneLights(layout, style, state.notes);
@@ -39,7 +42,7 @@ export class Canvas2DRenderer {
     this.drawKeys(layout, state.pressed);
     this.drawLaneTicks(layout);
     this.drawJudgeLines(layout, style);
-    this.drawSpawn(layout, state.pulse);
+    this.drawSpawn(layout, state.pulse, state.theme?.center);
     this.drawLongBodies(layout, style, state);
     this.drawNotes(layout, style, { ...state, notes: withLongTails(state.notes) });
     this.drawFlashes(layout, style, state);
@@ -159,10 +162,62 @@ export class Canvas2DRenderer {
     for (const side of ['left', 'right', 'top', 'bottom']) {
       const l = layout.lines[side];
       ctx.strokeStyle = style.colors[side];
+      ctx.shadowColor = style.colors[side];
+      ctx.shadowBlur = this.glow;
       ctx.beginPath();
       ctx.moveTo(l.x1, l.y1);
       ctx.lineTo(l.x2, l.y2);
       ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+  }
+
+  // 테마 바탕 (Day 19): 그라데이션 + 별 + 가운데 은은한 빛. 크기나 테마가 바뀔 때만 다시 만들어 두고 매 프레임 붙여 넣음
+  drawBackground(theme, w, h, center) {
+    const key = `${w}x${h}:${theme.id}`;
+    if (this.bgKey !== key) {
+      this.bgKey = key;
+      const dpr = window.devicePixelRatio || 1;
+      const c = this.bgCanvas ?? (this.bgCanvas = document.createElement('canvas'));
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+      const g = c.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const grad = g.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, theme.background[0]);
+      grad.addColorStop(1, theme.background[1] ?? theme.background[0]);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, w, h);
+      let seed = 7;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      for (let i = 0; i < theme.stars; i++) {
+        g.fillStyle = `rgba(255,255,255,${0.15 + rnd() * 0.5})`;
+        g.beginPath();
+        g.arc(rnd() * w, rnd() * h, 0.3 + rnd() * 1.2, 0, Math.PI * 2);
+        g.fill();
+      }
+      if (theme.sun) {
+        const r = Math.min(w, h) * theme.sun.radius;
+        const rg = g.createRadialGradient(center.x, center.y, 0, center.x, center.y, r);
+        rg.addColorStop(0, hexA(theme.sun.color, theme.sun.alpha));
+        rg.addColorStop(1, hexA(theme.sun.color, 0));
+        g.fillStyle = rg;
+        g.fillRect(0, 0, w, h);
+      }
+    }
+    this.ctx.drawImage(this.bgCanvas, 0, 0, w, h);
+  }
+
+  // 원근 네모 줄 (Day 19 테마 rings): 판정선 네모를 가운데 쪽으로 줄인 연한 네모 몇 개 (깊이감)
+  drawRings(layout, state) {
+    const { ctx } = this;
+    const { x: cx, y: cy } = layout.center;
+    const { L, T, R, B } = { L: layout.lines.left.x1, T: layout.lines.top.y1, R: layout.lines.right.x1, B: layout.lines.bottom.y1 };
+    ctx.strokeStyle = hexA(state.theme.center, state.theme.rings);
+    ctx.lineWidth = 1;
+    for (let k = 1; k < 6; k++) {
+      const s = scaleAt(k / 6, state.perspectiveDepth);
+      ctx.strokeRect(cx + (L - cx) * s, cy + (T - cy) * s, (R - L) * s, (B - T) * s);
     }
   }
 
@@ -196,6 +251,8 @@ export class Canvas2DRenderer {
         const out = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[side];
         const h = th / 2;
         ctx.fillStyle = hexA(style.colors[side], 0.95 * n.fade);
+        ctx.shadowColor = style.colors[side];
+        ctx.shadowBlur = this.glow * s * n.fade;
         ctx.beginPath();
         ctx.moveTo(a.x - out[0] * h, a.y - out[1] * h);
         ctx.lineTo(b.x - out[0] * h, b.y - out[1] * h);
@@ -203,6 +260,7 @@ export class Canvas2DRenderer {
         ctx.lineTo(a.x + out[0] * h, a.y + out[1] * h);
         ctx.closePath();
         ctx.fill();
+        ctx.shadowBlur = 0;
         center.push([a, b]);
       }
       // 흰 중심선 (모서리 노트는 꺾인 한 줄로 이어져 하나의 노트로 보이게)
@@ -272,16 +330,19 @@ export class Canvas2DRenderer {
   }
 
   // 중앙 생성 영역 (터치하면 퍼지는 원)
-  drawSpawn(layout, pulse) {
+  drawSpawn(layout, pulse, color = '#ffffff') {
     const { ctx } = this;
     const { x, y, r } = layout.center;
     ctx.fillStyle = 'rgba(255,255,255,0.06)';
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.strokeStyle = hexA(color, 0.45);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = this.glow * 0.6;
     ctx.lineWidth = 1.5;
     ctx.stroke();
+    ctx.shadowBlur = 0;
     if (pulse > 0) {
       ctx.strokeStyle = `rgba(255,255,255,${pulse * 0.6})`;
       ctx.lineWidth = 2;
@@ -307,7 +368,10 @@ export class Canvas2DRenderer {
       const color = JUDGE_COLORS[hud.judge] || '255,255,255';
       ctx.fillStyle = `rgba(${color},${0.55 * hud.alpha})`;
       ctx.font = font(0.075 * (1 + 0.12 * hud.pop), true);
+      ctx.shadowColor = `rgb(${color})`;
+      ctx.shadowBlur = this.glow * 0.8 * hud.alpha;
       ctx.fillText(hud.judge.toUpperCase(), cx, cy - r - size * 0.12);
+      ctx.shadowBlur = 0;
       if (hud.timing) {
         ctx.fillStyle = `rgba(${hud.timing === 'fast' ? '120,180,255' : '255,150,110'},${0.5 * hud.alpha})`;
         ctx.font = font(0.035, true);

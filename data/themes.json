@@ -1,0 +1,36 @@
+{
+  "설명": "화면 테마 (Day 19). 기본은 a(네온 사이버). 주소 뒤 ?theme=b, ?theme=d 로 미리 보기, 설정 화면(Day 23)에서 고르게 할 예정. 이 줄은 게임이 읽지 않는 메모예요.",
+  "default": "a",
+  "themes": {
+    "a": {
+      "name": "네온 사이버",
+      "background": ["#05010d", "#0a0420"],
+      "sides": { "top": "#ff2bd6", "bottom": "#00f0ff", "left": "#ffe600", "right": "#39ff88" },
+      "center": "#00f0ff",
+      "glow": 16,
+      "rings": 0.08,
+      "stars": 0,
+      "sun": null
+    },
+    "b": {
+      "name": "신스웨이브 네온",
+      "background": ["#12002b", "#3b0a45"],
+      "sides": { "top": "#ff6ec7", "bottom": "#ff9a3c", "left": "#b46bff", "right": "#40c4ff" },
+      "center": "#ff6ec7",
+      "glow": 14,
+      "rings": 0.08,
+      "stars": 40,
+      "sun": { "color": "#ff965a", "alpha": 0.18, "radius": 0.4 }
+    },
+    "d": {
+      "name": "몽환 밤하늘",
+      "background": ["#070b1f", "#1c1440"],
+      "sides": { "top": "#c6a8ff", "bottom": "#8fd3ff", "left": "#ffd1f0", "right": "#a8ffe9" },
+      "center": "#cfd6ff",
+      "glow": 10,
+      "rings": 0,
+      "stars": 90,
+      "sun": null
+    }
+  }
+}
