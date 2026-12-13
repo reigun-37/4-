@@ -49,6 +49,7 @@ export class Canvas2DRenderer {
     this.drawSpawn(fl, state.pulse, state.theme?.center);
     this.drawLongBodies(fl, style, state);
     this.drawNotes(fl, style, { ...state, notes: withLongTails(state.notes) });
+    this.drawLasers(fl, style, state);
     this.drawFlashes(fl, style, state);
     this.drawText(layout, state);
     this.drawResult(layout, state);
@@ -272,6 +273,15 @@ export class Canvas2DRenderer {
         ctx.closePath();
         ctx.fill();
         ctx.shadowBlur = 0;
+        // 레이저 노트 (Day 43): 하얀 빛 테두리
+        if (n.laser) {
+          ctx.strokeStyle = `rgba(255,255,255,${0.95 * n.fade})`;
+          ctx.lineWidth = Math.max(1.5, 2.5 * s);
+          ctx.shadowColor = '#ffffff';
+          ctx.shadowBlur = Math.max(4, this.glow) * s * n.fade;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        }
         center.push([a, b]);
       }
       // 흰 중심선 (모서리 노트는 꺾인 한 줄로 이어져 하나의 노트로 보이게)
@@ -329,6 +339,38 @@ export class Canvas2DRenderer {
         ctx.fill();
       }
     }
+  }
+
+  // 레이저 발사 (Day 43): 맞힌 레인의 판정선에서 반대편(상↔하, 좌↔우) 같은 번호 레인의 판정선까지 곧은 빛줄기
+  drawLasers(layout, style, state) {
+    if (!state.lasers?.length) return;
+    const { ctx } = this;
+    const opp = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const l of state.lasers) {
+      const key = layout.keys[l.key];
+      if (!key || key.lanes.length !== 1) continue;
+      const { side, lane } = key.lanes[0];
+      const s1 = laneSegment(layout, side, lane), s2 = laneSegment(layout, opp[side], lane);
+      const col = style.colors[side];
+      ctx.fillStyle = hexA(col, l.a);
+      ctx.shadowColor = col;
+      ctx.shadowBlur = Math.max(8, this.glow * 2) * l.a;
+      ctx.beginPath();
+      ctx.moveTo(s1.a.x, s1.a.y); ctx.lineTo(s1.b.x, s1.b.y); ctx.lineTo(s2.b.x, s2.b.y); ctx.lineTo(s2.a.x, s2.a.y);
+      ctx.closePath();
+      ctx.fill();
+      // 가운데 흰 심
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = `rgba(255,255,255,${l.a})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo((s1.a.x + s1.b.x) / 2, (s1.a.y + s1.b.y) / 2);
+      ctx.lineTo((s2.a.x + s2.b.x) / 2, (s2.a.y + s2.b.y) / 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // 맞힌 노트 번쩍임: 판정선 위에 그 노트 모양을 면 색으로 두껍게 그렸다가 빠르게 사라짐

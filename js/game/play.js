@@ -21,6 +21,7 @@ export class ChartPlay {
     this.notes = [];                  // { key, time, judged(판정 이름, 없으면 아직) } (+ 롱노트 칸)
     this.judge = new Judge(config);   // 판정·콤보·점수 (롱노트 틱·끝 포함)
     this.flashes = [];                // 맞힌 노트 번쩍임 { key, at, soft }
+    this.lasers = [];                 // 레이저 발사 연출 { key, at } (Day 43)
     this.scroll = new ScrollMap();    // 노트 화면 위치 (배속 1). 채보를 시작하면 기믹 타임라인(pos가 같음)으로 바뀜 (Day 36)
     this.timeline = null;             // 기믹 타임라인 (Day 36, js/game/timeline.js)
     this.demo = new DemoSpawner(config.demo);
@@ -65,6 +66,8 @@ export class ChartPlay {
       const note = { key: chartKey(this.layout, n.side, n.lane), time: this.startAt + n.time, type: n.type };
       // 함정 (Day 41): 누르면 감점, 안 누르면 아무 일 없음 (전체 노트 수에 안 셈)
       if (n.attr === 'trap' && n.type === 'tap') note.trap = true;
+      // 레이저 (Day 43): 판정은 탭 그대로, 맞히면 반대편 판정선까지 빛줄기 (모서리 노트는 없음)
+      if (n.attr === 'laser' && n.type === 'tap' && n.side !== 'corner') note.laser = true;
       // 롱→탭 (Day 41): 롱노트처럼 보이지만 판정은 탭 하나 (누른 순간 끝). 몸통 그리기용 끝 시각만 남김
       if (n.attr === 'longToTap' && n.type === 'long') {
         Object.assign(note, { type: 'tap', fakeEnd: this.startAt + n.endTime });
@@ -82,6 +85,7 @@ export class ChartPlay {
     // 기믹 타임라인 (Day 36): 채보의 기믹 구간을 게임 시각으로. 노트 화면 위치는 이 스크롤 맵으로 (판정 시각은 그대로)
     this.timeline = new GimmickTimeline(c.gimmicks, this.startAt, this.config.gimmick);
     this.scroll = this.timeline;
+    this.lasers = [];
     this.judge.reset();
     this.judge.showTickText = this.opts.tickText;
     this.judge.setTotal(Judge.unitCount(this.notes));
@@ -110,6 +114,7 @@ export class ChartPlay {
   press(k, now) {
     const note = this.judge.press(this.notes, k, now);
     if (note) this.flashes.push({ key: note.key, at: now });
+    if (note?.laser) this.lasers.push({ key: note.key, at: now }); // 레이저 (Day 43): Miss만 빼고 맞히면 발사
   }
 
   // 키를 뗌 (롱노트 판정, Day 8)
@@ -173,5 +178,6 @@ export class ChartPlay {
       return !n.judged || ((n.judged === 'Miss' || n.judged === 'pass') && n.time + config.notePassMs > now); // pass = 안 밟고 지나간 함정 (Day 41)
     });
     this.flashes = this.flashes.filter((f) => now - f.at < config.hitFlashMs);
+    this.lasers = this.lasers.filter((l) => now - l.at < config.laser.ms);
   }
 }

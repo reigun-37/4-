@@ -8,6 +8,8 @@ import { swapLayout } from './swap.js';
 
 export function updateView(state, play, now, config, opts) {
   // 롱노트 틱 번쩍임(soft)은 누르고 있는 동안 계속 나오므로 연하게
+  // 레이저 발사 (Day 43): 0.2초 동안 진하게 시작해서 사라짐
+  state.lasers = (play.lasers ?? []).map((l) => ({ key: l.key, a: Math.max(0, 1 - (now - l.at) / config.laser.ms) * config.laser.alpha }));
   state.flashes = play.flashes.map((f) => ({ key: f.key, a: (1 - (now - f.at) / config.hitFlashMs) * (f.soft ? 0.35 : 1) }));
 
   const { travelMs } = opts;
@@ -73,7 +75,8 @@ export function updateView(state, play, now, config, opts) {
     const over = (now - n.time) / config.notePassMs;
     const fade = over > 0 ? Math.max(0, 1 - over) * 0.6 : Math.min(1, t * 8);
     const out = { key: n.key, t, fade: fade * seen(sight, t) };
-    if (n.trap) out.trap = config.trap.color; // 함정 (Day 41): 어두운 빨강 + X (렌더러가 이 색으로)
+    if (n.trap) out.trap = config.trap.color;
+    if (n.laser) out.laser = true; // 레이저 (Day 43): 하얀 빛 테두리 // 함정 (Day 41): 어두운 빨강 + X (렌더러가 이 색으로)
     // 롱→탭 (Day 41): 누르기 전에는 롱노트처럼 몸통·꼬리를 그림 (판정은 탭 하나)
     if (n.fakeEnd != null && !n.judged) {
       Object.assign(out, { long: true, tEnd: Math.max(0, progress(n.fakeEnd)), holding: false });

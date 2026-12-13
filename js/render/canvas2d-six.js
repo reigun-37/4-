@@ -28,6 +28,7 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     this.drawSpawn(layout, state.pulse, state.theme?.center);
     this.drawSixLongBodies(fl, color, state);
     this.drawSixNotes(fl, color, { ...state, notes: withLongTails(state.notes) });
+    this.drawSixLasers(fl, color, state);
     this.drawSixFlashes(fl, color, state);
     this.drawText(layout, state);
     this.drawResult(layout, state);
@@ -114,6 +115,15 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
       ctx.shadowBlur = this.glow * s * n.fade;
       ctx.fillRect(a.x + gap, a.y - th / 2, b.x - a.x - 2 * gap, th);
       ctx.shadowBlur = 0;
+      // 레이저 노트 (Day 43): 하얀 빛 테두리
+      if (n.laser) {
+        ctx.strokeStyle = `rgba(255,255,255,${0.95 * n.fade})`;
+        ctx.lineWidth = Math.max(1.5, 2.5 * s);
+        ctx.shadowColor = '#ffffff';
+        ctx.shadowBlur = Math.max(4, this.glow) * s * n.fade;
+        ctx.strokeRect(a.x + gap, a.y - th / 2, b.x - a.x - 2 * gap, th);
+        ctx.shadowBlur = 0;
+      }
       ctx.strokeStyle = `rgba(255,255,255,${0.85 * n.fade})`;
       ctx.lineWidth = Math.max(1, 2 * s);
       ctx.beginPath();
@@ -143,6 +153,30 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
       ctx.closePath();
       ctx.fill();
     }
+  }
+
+  // 레이저 발사 (Day 43): 맞힌 레인을 판정선에서 위쪽 끝까지 레인 모양 그대로 채움
+  drawSixLasers(layout, color, state) {
+    if (!state.lasers?.length) return;
+    const { ctx } = this;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const l of state.lasers) {
+      const key = layout.keys[l.key];
+      if (!key) continue;
+      const st = scaleAt(0, layout.perspective);
+      const A = { x: key.x, y: layout.judgeY }, B = { x: key.x + key.w, y: layout.judgeY };
+      const t1 = proj(layout, A, st), t2 = proj(layout, B, st);
+      const lc = laneColor(state.style, l.key, color);
+      ctx.fillStyle = hexA(lc, l.a);
+      ctx.shadowColor = lc;
+      ctx.shadowBlur = Math.max(8, this.glow * 2) * l.a;
+      ctx.beginPath();
+      ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(t2.x, t2.y); ctx.lineTo(t1.x, t1.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   // 맞힌 노트 번쩍임: 판정선 위에 두꺼운 노트를 그렸다가 빠르게 사라짐
