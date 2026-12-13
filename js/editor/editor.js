@@ -22,6 +22,7 @@ import { loadLatency } from '../game/latency.js';
 import { makePeaks } from './wave.js';
 import { Player } from './player.js';
 import { makeTestBeat } from './testbeat.js';
+import { analyze, detectOffset, makeAutoChart } from './autochart.js';
 import { drawTimeline, areaOf, fmtBpm } from './draw.js';
 
 const E = config.editor;
@@ -60,14 +61,14 @@ $('ver').textContent = `TURNBEAT 채보 에디터 · ${VERSION}`;
 // ---- 칸 목록: 고른 면을 "아래쪽에 오게 폰을 돌렸을 때" 왼쪽→오른쪽 순서 ----
 //  하단: 좌하 모서리, 1, 2, 우하 모서리 / 상단: 우상, 2, 1, 좌상 / 좌측: 좌상, 1~4, 좌하 / 우측: 우하, 4~1, 우상
 //  모서리 칸은 두 면에 같이 보이고, 어느 면에서 놓아도 같은 모서리 노트 (side "corner", lane 1 좌상·2 우상·3 좌하·4 우하)
-function columns() {
-  if (doc.mode === 6) return Array.from({ length: sixLanes }, (_, i) => ({ side: 'six', lane: i + 1 }));
+function columns(mode = doc.mode, f = face) {
+  if (mode === 6) return Array.from({ length: sixLanes }, (_, i) => ({ side: 'six', lane: i + 1 }));
   const inner = (n) => Array.from({ length: n - 2 }, (_, i) => i + 1);
   const L = (side, list) => list.map((lane) => ({ side, lane }));
   const c = (lane) => ({ side: 'corner', lane });
-  if (face === 'bottom') return [c(3), ...L('bottom', inner(lanes.bottom)), c(4)];
-  if (face === 'top') return [c(2), ...L('top', inner(lanes.top).reverse()), c(1)];
-  if (face === 'left') return [c(1), ...L('left', inner(lanes.left)), c(3)];
+  if (f === 'bottom') return [c(3), ...L('bottom', inner(lanes.bottom)), c(4)];
+  if (f === 'top') return [c(2), ...L('top', inner(lanes.top).reverse()), c(1)];
+  if (f === 'left') return [c(1), ...L('left', inner(lanes.left)), c(3)];
   return [c(4), ...L('right', inner(lanes.right).reverse()), c(2)];
 }
 let cols = columns();
@@ -174,7 +175,7 @@ document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () 
 const attrMode = () => tabNow === 't4';
 const gimMode = () => tabNow === 't6';
 // − + 버튼이 움직이는 크기 (BPM .01·.1·1, 오프셋 1·10ms)
-const step = { bpm: 1, off: 10, lv: 1 };
+const step = { bpm: 1, off: 10, lv: 1, alv: 1 };
 document.querySelectorAll('.steps').forEach((g) => g.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
   g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
   step[g.dataset.for] = Number(b.dataset.v);
@@ -796,6 +797,56 @@ $('delChart').addEventListener('click', () => {
   pickChart(Math.max(0, song.cur - 1));
   changed(false);
 });
+
+// ---- 자동 채보 (Day 47): 연 음악 + 박자 분류의 BPM + 자동 난이도 → 새 채보로 추가 ----
+//  BPM이 하나뿐인 곡이면 오프셋은 음악에서 찾아 맞춤 (곡 중간 BPM이 있으면 지금 박자 그대로). 되돌리기 한 번에 전부 취소
+let autoLv = 30;
+let autoSeed = 0;
+let analysis = null; // { buffer, an } 같은 음악이면 다시 분석하지 않음
+function setAutoLv(v) { autoLv = clampLevel(v); $('autoLv').value = String(autoLv); }
+setAutoLv(autoLv);
+$('autoLv').addEventListener('change', () => setAutoLv($('autoLv').value));
+$('alvDown').addEventListener('click', () => setAutoLv(autoLv - step.alv));
+$('alvUp').addEventListener('click', () => setAutoLv(autoLv + step.alv));
+async function autoMake(mode) {
+  const say = (t) => { $('autoInfo').textContent = t; };
+  if (!player.buffer) return say('먼저 위의 "음악 열기"로 음악을 열어 주세요');
+  if (countMode(mode) >= E.maxCharts) return say(`${mode === 6 ? '6키' : '4면'} 채보가 이미 ${E.maxCharts}개예요. 하나 지우고 해 주세요`);
+  say('음악 분석 중… (곡 길이에 따라 몇 초)');
+  await new Promise((r) => setTimeout(r, 30)); // 글자가 먼저 보이게
+  try {
+    if (analysis?.buffer !== player.buffer) analysis = { buffer: player.buffer, an: analyze(player.buffer) };
+    const an = analysis.an;
+    remember();
+    let offMsg = '';
+    if (tempo.points.length === 1) {
+      const found = detectOffset(an, tempo.points[0].bpm);
+      if (Math.abs(found - tempo.offset) > 0.0005) {
+        tempo.offset = found;
+        offMsg = ` · 오프셋 ${Math.round(found * 1000)}ms로 맞춤`;
+        resetMetro();
+      }
+    }
+    autoSeed++;
+    const r = makeAutoChart(an, tempo, {
+      level: autoLv, mode, seed: autoSeed, cfg: E.auto,
+      faceCols: (f) => columns(4, f), sixCols: columns(6),
+    });
+    if (!r.notes.length) { history.pop(); $('undoBtn').disabled = !history.length; return say('노트를 놓을 곳을 못 찾았어요 (BPM을 확인해 주세요)'); }
+    const d = newDoc(mode, `자동 Lv.${autoLv}`);
+    d.level = autoLv;
+    d.notes = r.notes;
+    song.charts.push(d);
+    pickChart(song.charts.length - 1);
+    changed(false);
+    const longs = r.notes.filter((n) => n.type === 'long').length;
+    say(`만들었어요: ${d.name} · 노트 ${r.notes.length}개(롱노트 ${longs})${mode === 4 ? ` · 면 전환 ${r.switches}번` : ''}${offMsg}. 다시 누르면 다른 모양으로 하나 더`);
+  } catch (e) {
+    say(`만들지 못했어요: ${e.message}`);
+  }
+}
+$('auto4').addEventListener('click', () => autoMake(4));
+$('auto6').addEventListener('click', () => autoMake(6));
 
 // ---- 기믹 분류 (Day 33): 종류 고르기 → 여기서 시작 → 여기서 끝. 구간을 톡 하면 선택해서 강도 바꾸기·지우기 ----
 const GIM = E.gimmicks;

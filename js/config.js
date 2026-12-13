@@ -115,6 +115,27 @@ export const config = {
     maxCharts: 10,
     // 기믹 시험 (Day 34): BPM, 전체 마디 수, 기믹을 켤 마디(from~to, 1부터), 노트 간격(박)
     gimTest: { bpm: 120, bars: 16, from: 5, to: 12, step: 0.5 },
+    // 자동 채보 (Day 47, js/editor/autochart.js): 난이도(level)별 값. 표 사이 난이도는 곧게 이어서 계산
+    //  nps 초당 노트 수(센 곳 기준, 조용한 마디는 줄어듦), gap 노트 사이 최소 간격(초), chord 동시 노트 확률,
+    //  long 롱노트 확률(빈 곳에서), safe 면 전환 앞뒤로 비우는 시간(초)
+    //  faceBars [난이도 이하, 몇 마디마다 면 전환], jackLevel 이 난이도부터 같은 칸 연타 허용, oppositeLevel 이 난이도부터 반대 면(180도) 전환
+    auto: {
+      table: {
+        level: [1, 30, 40, 50, 60, 70, 85, 95, 98, 100],
+        nps:   [1.0, 2.2, 2.9, 3.6, 4.5, 5.5, 7.5, 9.5, 11, 12.5],
+        gap:   [0.5, 0.28, 0.22, 0.18, 0.15, 0.12, 0.09, 0.075, 0.065, 0.06],
+        chord: [0, 0.06, 0.08, 0.1, 0.12, 0.15, 0.2, 0.25, 0.28, 0.3],
+        long:  [0.15, 0.3, 0.3, 0.3, 0.28, 0.25, 0.22, 0.2, 0.18, 0.15],
+        safe:  [1.8, 1.5, 1.4, 1.3, 1.2, 1.1, 1.0, 0.9, 0.8, 0.75],
+      },
+      faceBars: [[30, 16], [70, 8], [97, 4], [100, 2]],
+      jackLevel: 80, oppositeLevel: 40,
+      // 곡 앞 startSec초·끝 endSec초는 비움, 소리 크기가 quietBar보다 작은 마디는 비움, 박 세기 minStrength 미만 자리는 안 씀,
+      //  동시 노트는 세기 chordStrength 이상, jackSec초 안에는 같은 칸 피함, alternateSec초보다 빠르면 손을 번갈아,
+      //  롱노트는 longMinSec초 이상이고 그동안 소리 크기가 longLoud 이상일 때
+      startSec: 1.0, endSec: 0.3, quietBar: 0.12, minStrength: 0.1, chordStrength: 0.55,
+      jackSec: 0.3, alternateSec: 0.25, longMinSec: 0.6, longLoud: 0.35,
+    },
     gimmicks: {
       speed:       { ko: '변속', color: '#ffa53c', params: [{ key: 'x', opts: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3.0, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 4.0], unit: '배', def: 2 }] },
       warp:        { ko: '워프', color: '#c77dff', params: [{ key: 'grid', opts: [4, 8, 12, 16], unit: '비트마다', def: 8 }, { key: 'hold', opts: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], unit: '% 멈춤', def: 70 }] },

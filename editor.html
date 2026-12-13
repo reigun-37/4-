@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d14">
   <!-- 버전 표시. 게임(index.html)과 같은 값으로 바꾼다 -->
-  <meta name="build" content="Day 46 (정지 없앰)">
+  <meta name="build" content="Day 47">
   <title>TURNBEAT 채보 에디터</title>
   <link rel="stylesheet" href="css/editor.css">
 </head>
@@ -88,6 +88,16 @@
           <div class="steps" data-for="lv"><button class="on" data-v="1">1</button><button data-v="10">10</button></div>
         </div>
         <div class="note" id="chartInfo"></div>
+        <div class="note">자동 채보: 연 음악과 박자 분류의 BPM으로 노트 초안을 새 채보로 만들어요</div>
+        <div class="stepper">
+          <div class="name">자동 난이도</div>
+          <button class="pm" id="alvDown">−</button>
+          <input type="text" inputmode="numeric" id="autoLv" class="num digits">
+          <button class="pm" id="alvUp">+</button>
+          <div class="steps" data-for="alv"><button class="on" data-v="1">1</button><button data-v="10">10</button></div>
+        </div>
+        <div class="tapRow"><button class="chip accent" id="auto4">자동 4면 만들기</button><button class="chip accent" id="auto6">자동 6키 만들기</button></div>
+        <div class="note" id="autoInfo"></div>
       </div>
       <div class="pane hide" id="t3">
         <div class="tapRow"><button class="chip accent" id="testPlay">게임에서 해보기</button><button class="chip accent" id="testHere">지금 위치부터</button></div>
@@ -115,6 +125,7 @@
       'js/editor/player.js',
       'js/editor/testbeat.js',
       'js/editor/draw.js',
+      'js/editor/autochart.js',
       'js/audio/audio.js',
       'js/audio/music.js',
     ];

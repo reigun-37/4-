@@ -64,7 +64,7 @@
 
 ## 파일 구조
 
-현재 (Day 46):
+현재 (Day 47):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -128,6 +128,7 @@ js/chart/tempo.js     박자↔초 (offset + BPM 바뀌는 점 목록, 채보 "b
 js/editor/wave.js     파형 미리 계산
 js/editor/player.js   곡 재생 (1배는 오디오 시계 기준, 느리게는 음 높이 유지하는 오디오 요소)
 js/editor/testbeat.js 시험 비트 만들기 (config.editor.testBeat의 정답 BPM·오프셋)
+js/editor/autochart.js 자동 채보 (Day 47): 음악 분석(소리 튀어나오는 세기·크기), 오프셋 찾기, 난이도별 노트 놓기(config.editor.auto). 에디터 채보 분류 "자동 4면/6키 만들기"
 js/editor/draw.js     에디터 타임라인 그리기 (아래→위로 흐름, 칸×박자 격자, 노트·롱노트, 다른 면 노트 표시, 면 띠, 파형, BPM 바뀌는 점)
 fonts/                영문·숫자 글꼴 Orbitron(Day 21, OFL 라이선스 파일 포함). css의 TBDisplay 이름으로 로고·판정 글자·콤보·점수에만. 한글은 기본 글꼴
 manifest.webmanifest  앱처럼 설치 (Day 46 PWA): 이름 TURNBEAT, 전체 화면, 세로 고정, 아이콘
