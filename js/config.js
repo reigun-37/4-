@@ -135,6 +135,24 @@ export const config = {
       //  롱노트는 longMinSec초 이상이고 그동안 소리 크기가 longLoud 이상일 때
       startSec: 1.0, endSec: 0.3, quietBar: 0.12, minStrength: 0.1, chordStrength: 0.55,
       jackSec: 0.3, alternateSec: 0.25, longMinSec: 0.6, longLoud: 0.35,
+      // 기믹·속성 (Day 48). unlock: 이 난이도부터 basic 변속·원근·레이저, sight 배니시·어페어, convert 함정·탭↔롱 변환,
+      //  hard 워프·레인 교환, random 무작위 레인 교환(4면), overlap 기믹 두 개 겹침
+      //  table: rate 4마디마다 기믹을 넣을 확률(소리가 확 세지는 곳은 항상), laser 센 박 노트가 레이저가 될 확률,
+      //  trap 4마디마다 함정 수, fake 롱노트 자리 탭이 롱→탭이 될 확률, t2l 롱노트가 탭→롱이 될 확률
+      //  riseBy 앞 4마디보다 소리 크기가 이만큼 커지면 "세지는 곳", quiet 이보다 작으면 "조용한 곳"
+      //  trapClear 함정 앞뒤로 다른 노트가 없어야 하는 시간(초), trapKeyClear 같은 칸 노트가 없어야 하는 시간(초)
+      gim: {
+        unlock: { basic: 31, sight: 51, convert: 51, hard: 71, random: 85, overlap: 95 },
+        table: {
+          level: [1, 30, 31, 50, 51, 70, 85, 95, 100],
+          rate:  [0, 0, 0.2, 0.35, 0.35, 0.5, 0.6, 0.75, 0.9],
+          laser: [0, 0, 0.03, 0.04, 0.04, 0.05, 0.06, 0.07, 0.08],
+          trap:  [0, 0, 0, 0, 0.5, 1, 1.5, 2.5, 4],
+          fake:  [0, 0, 0, 0, 0.15, 0.2, 0.22, 0.25, 0.3],
+          t2l:   [0, 0, 0, 0, 0.2, 0.3, 0.4, 0.45, 0.5],
+        },
+        riseBy: 0.2, quiet: 0.45, trapClear: 0.12, trapKeyClear: 0.35,
+      },
     },
     gimmicks: {
       speed:       { ko: '변속', color: '#ffa53c', params: [{ key: 'x', opts: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3.0, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 4.0], unit: '배', def: 2 }] },

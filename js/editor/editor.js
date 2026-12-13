@@ -802,6 +802,10 @@ $('delChart').addEventListener('click', () => {
 //  BPM이 하나뿐인 곡이면 오프셋은 음악에서 찾아 맞춤 (곡 중간 BPM이 있으면 지금 박자 그대로). 되돌리기 한 번에 전부 취소
 let autoLv = 30;
 let autoSeed = 0;
+let autoGim = true; // 기믹·속성 넣기 (Day 48). 끄면 노트만
+const showAutoGim = () => { $('autoGim').textContent = autoGim ? '기믹 넣기 켜짐' : '기믹 넣기 꺼짐'; $('autoGim').classList.toggle('on', autoGim); };
+showAutoGim();
+$('autoGim').addEventListener('click', () => { autoGim = !autoGim; showAutoGim(); });
 let analysis = null; // { buffer, an } 같은 음악이면 다시 분석하지 않음
 function setAutoLv(v) { autoLv = clampLevel(v); $('autoLv').value = String(autoLv); }
 setAutoLv(autoLv);
@@ -829,18 +833,22 @@ async function autoMake(mode) {
     }
     autoSeed++;
     const r = makeAutoChart(an, tempo, {
-      level: autoLv, mode, seed: autoSeed, cfg: E.auto,
+      level: autoLv, mode, seed: autoSeed, cfg: E.auto, withGimmicks: autoGim,
       faceCols: (f) => columns(4, f), sixCols: columns(6),
     });
     if (!r.notes.length) { history.pop(); $('undoBtn').disabled = !history.length; return say('노트를 놓을 곳을 못 찾았어요 (BPM을 확인해 주세요)'); }
     const d = newDoc(mode, `자동 Lv.${autoLv}`);
     d.level = autoLv;
     d.notes = r.notes;
+    d.gimmicks = r.gimmicks;
     song.charts.push(d);
     pickChart(song.charts.length - 1);
     changed(false);
     const longs = r.notes.filter((n) => n.type === 'long').length;
-    say(`만들었어요: ${d.name} · 노트 ${r.notes.length}개(롱노트 ${longs})${mode === 4 ? ` · 면 전환 ${r.switches}번` : ''}${offMsg}. 다시 누르면 다른 모양으로 하나 더`);
+    const traps = r.notes.filter((n) => n.attr === 'trap').length;
+    const attrs = r.notes.filter((n) => n.attr && n.attr !== 'trap').length;
+    const gimTxt = autoGim ? ` · 기믹 ${r.gimmicks.length}개 · 함정 ${traps} · 속성 노트 ${attrs}` : '';
+    say(`만들었어요: ${d.name} · 노트 ${r.notes.length - traps}개(롱노트 ${longs})${mode === 4 ? ` · 면 전환 ${r.switches}번` : ''}${gimTxt}${offMsg}. 다시 누르면 다른 모양으로 하나 더`);
   } catch (e) {
     say(`만들지 못했어요: ${e.message}`);
   }

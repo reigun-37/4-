@@ -176,6 +176,12 @@ export function levelParams(cfg, L) {
   return p;
 }
 
+function gimParams(g, L) {
+  const p = {};
+  for (const [k, vals] of Object.entries(g.table)) if (k !== 'level') p[k] = lerpTable(g.table.level, vals, L);
+  return p;
+}
+
 function rng(seed) {
   let a = seed >>> 0;
   return () => {
@@ -191,9 +197,11 @@ function rng(seed) {
 //  an: analyze 결과, tempo: 박자↔초 (Tempo), level 1~100, mode 4 | 6
 //  faceCols(face): 그 면을 아래로 돌렸을 때 왼쪽→오른쪽 칸 목록 [{ side, lane }] (4면), sixCols: 6키 칸 목록
 //  cfg: config.editor.auto
-export function makeAutoChart(an, tempo, { level, mode, faceCols, sixCols, seed = 1, cfg }) {
+export function makeAutoChart(an, tempo, { level, mode, faceCols, sixCols, seed = 1, cfg, withGimmicks = true }) {
   const L = Math.min(100, Math.max(1, Math.round(level)));
   const P = levelParams(cfg, L);
+  const G = gimParams(cfg.gim, L);
+  const strength = new Map(); // 노트 → 박 세기 (레이저 고를 때)
   const rand = rng(seed * 7919 + L * 104729 + Math.round(an.duration * 10));
   const bpmAt = (b) => tempo.points[tempo.indexAtBeat(b)].bpm;
   const firstBeat = Math.max(0, Math.ceil(tempo.secToBeat(Math.max(cfg.startSec, firstSound(an)))));
@@ -302,12 +310,112 @@ export function makeAutoChart(an, tempo, { level, mode, faceCols, sixCols, seed 
     const sw = nextSwitch(p.t);
     if (sw) endBeat = Math.min(endBeat, Math.floor(tempo.secToBeat(sw.t - P.safe / 2) - 0.5));
     const lenSec = (endBeat - p.beat) * 60 / bpmHere;
-    if (endBeat - p.beat >= 1 && lenSec >= cfg.longMinSec && rand() < P.long
-      && loudness(an, p.t, tempo.beatToSec(endBeat)) >= cfg.longLoud) {
-      Object.assign(note, { type: 'long', end: rnd(endBeat) });
+    if (endBeat - p.beat >= 1 && lenSec >= cfg.longMinSec) {
+      if (rand() < P.long && loudness(an, p.t, tempo.beatToSec(endBeat)) >= cfg.longLoud) {
+        Object.assign(note, { type: 'long', end: rnd(endBeat) });
+        // 탭→롱 (Day 48): 탭처럼 보이다가 누르면 롱노트
+        if (withGimmicks && L >= cfg.gim.unlock.convert && rand() < G.t2l) note.attr = 'tapToLong';
+      } else if (withGimmicks && L >= cfg.gim.unlock.convert && rand() < G.fake) {
+        // 롱→탭 (Day 48): 롱노트처럼 보이지만 누르는 순간 끝
+        Object.assign(note, { type: 'long', end: rnd(endBeat), attr: 'longToTap' });
+      }
     }
+    strength.set(note, p.s);
   }
-  return { notes, switches: switches.length, faces, offsetUsed: tempo.offset, params: P };
+  const gimmicks = withGimmicks ? decorate() : [];
+  notes.sort((a, b) => a.beat - b.beat);
+  return { notes, gimmicks, switches: switches.length, faces, offsetUsed: tempo.offset, params: P };
+
+  // ---- 기믹·속성 (Day 48) ----
+  //  4마디(16박)씩 끊어 보며: 앞 구간보다 소리가 확 세지면(후렴 시작) 빠른 변속 + 첫 노트 레이저,
+  //  조용하면 느린 변속이나 원근 변화, 나머지는 난이도에 따라 고른 확률로 아무 기믹. 95부터 두 개 겹침
+  //  함정은 노트 사이 빈 박, 지금 면의 칸에. 레이저는 센 박 노트에 조금씩
+  function decorate() {
+    const out = [];
+    if (L < cfg.gim.unlock.basic || !notes.length) return out;
+    const U = cfg.gim.unlock;
+    const k = (L - U.basic) / (100 - U.basic);           // 0~1: 기믹 세기
+    const k2 = Math.max(0, (L - U.sight) / (100 - U.sight));
+    const pool = ['speed', 'perspective'];
+    if (L >= U.sight) pool.push('vanish', 'appear');
+    if (L >= U.hard) pool.push('warp', 'swap');
+    const r10 = (v) => Math.round(v * 10) / 10;
+    const snap = (v, step, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v / step) * step));
+    const pickOne = (arr) => arr[Math.floor(rand() * arr.length)];
+    const longs = notes.filter((n) => n.type === 'long');
+    const crossesLong = (b0, b1) => longs.some((n) => (n.beat < b0 + 0.5 && n.end > b0 - 0.5) || (n.beat < b1 + 0.5 && n.end > b1 - 0.5));
+    const make = (type, b0, b1, mood) => {
+      const g = { type, beat: b0, end: b1 };
+      if (type === 'speed') {
+        if (mood === 'slow') g.x = r10(Math.max(0.5, 0.8 - k * 0.3));
+        else g.x = r10(Math.min(4, 1.2 + k * 2.3 + (rand() - 0.5) * 0.4));
+        if (g.x === 1) g.x = 1.1;
+      } else if (type === 'perspective') g.tilt = (rand() < 0.5 ? -1 : 1) * snap(20 + k * 60, 10, 10, 100);
+      else if (type === 'vanish') g.at = snap(90 - k2 * 50, 10, 10, 90);
+      else if (type === 'appear') g.at = snap(20 + k2 * 45, 5, 5, 95);
+      else if (type === 'warp') { g.grid = L >= 90 ? pickOne([8, 4, 12]) : pickOne([16, 8]); g.hold = snap(30 + Math.max(0, (L - U.hard) / (100 - U.hard)) * 60, 10, 10, 100); }
+      else if (type === 'swap') {
+        if (crossesLong(b0, b1)) return null; // 롱노트를 누르는 동안 칸이 움직이면 손가락이 빠지므로
+        g.side = 'all';
+        g.how = mode === 4 && L >= U.random && rand() < 0.5 ? 'random' : 'flip';
+      }
+      return g;
+    };
+    const first = Math.floor(notes[0].beat / 16) * 16;
+    const last = notes[notes.length - 1].beat;
+    let prevQ = null;
+    for (let b = first; b < last; b += 16) {
+      const q = loudness(an, tempo.beatToSec(b), tempo.beatToSec(b + 16));
+      const inside = notes.filter((n) => n.beat >= b && n.beat < b + 16);
+      const rise = prevQ != null && q - prevQ > cfg.gim.riseBy && q > 0.5;
+      const quiet = q < cfg.gim.quiet;
+      prevQ = q;
+      if (!inside.length) continue;
+      if (!rise && rand() >= G.rate) continue;
+      const half = rand() < 0.5;
+      const b0 = half && !rise ? b + 8 : b, b1 = b + 16;
+      let type = rise ? 'speed' : quiet ? pickOne(['speed', 'perspective']) : pickOne(pool);
+      let g = make(type, b0, b1, quiet && !rise ? 'slow' : 'fast');
+      if (!g) g = make('perspective', b0, b1);
+      out.push(g);
+      // 첫 노트 레이저 (센 곳 시작)
+      if (rise) for (const n of inside.filter((n) => n.beat === inside[0].beat)) if (n.type === 'tap' && n.side !== 'corner' && !n.attr) n.attr = 'laser';
+      // 겹치기 (95부터): 배니시+어페어처럼 노트가 안 보이게 되는 짝은 피함
+      if (L >= U.overlap && rand() < 0.5) {
+        const bad = { vanish: 'appear', appear: 'vanish' };
+        const t2 = pickOne(pool.filter((t) => t !== g.type && t !== bad[g.type]));
+        const g2 = make(t2, b0, b1, 'fast');
+        if (g2) out.push(g2);
+      }
+    }
+    // 레이저: 센 박 노트에 조금씩
+    for (const n of notes) {
+      if (n.type !== 'tap' || n.side === 'corner' || n.attr) continue;
+      if ((strength.get(n) ?? 0) >= cfg.chordStrength && rand() < G.laser) n.attr = 'laser';
+    }
+    // 함정: 4마디마다 trap개 정도, 빈 박에
+    if (L >= U.convert && G.trap > 0) {
+      const unit = minGap >= 0.2 ? 0.5 : 0.25;
+      const real = notes.slice();
+      for (let b = first; b < last; b += 16) {
+        let n = Math.floor(G.trap + rand());
+        for (let tries = 0; n > 0 && tries < 20; tries++) {
+          const beat = b + Math.floor(rand() * (16 / unit)) * unit;
+          const t = tempo.beatToSec(beat);
+          if (beat > last || real.some((x) => Math.abs(tempo.beatToSec(x.beat) - t) < cfg.gim.trapClear)) continue;
+          if (switches.some((s) => t >= s.t - P.safe / 2 - 0.2 && t < s.t + P.safe / 2 + 0.2)) continue;
+          const cols = mode === 6 ? sixCols : faceCols(faceAt(t));
+          const col = cols[Math.floor(rand() * cols.length)];
+          const busy = notes.some((x) => x.side === col.side && x.lane === col.lane
+            && (Math.abs(tempo.beatToSec(x.beat) - t) < cfg.gim.trapKeyClear || (x.type === 'long' && x.beat <= beat && x.end >= beat)));
+          if (busy) continue;
+          notes.push({ beat: rnd(beat), side: col.side, lane: col.lane, type: 'tap', attr: 'trap' });
+          n--;
+        }
+      }
+    }
+    return out.sort((a, b) => a.beat - b.beat);
+  }
 }
 
 const OPP = { bottom: 'top', top: 'bottom', left: 'right', right: 'left' };
