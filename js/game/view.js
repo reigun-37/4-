@@ -49,7 +49,8 @@ export function updateView(state, play, now, config, opts) {
 }
 
 // 화면 아래 안내 글자
-export function statusText(play, opts) {
+// soundReady: 소리가 켜져 있는지 (꺼져 있으면 화면을 눌러야 시작, Day 22)
+export function statusText(play, opts, soundReady = true) {
   // 시험 배치(?layout=test)일 때는 앞에 표시
   const test = (opts.sixMode ? '가로 6키 · ' : '') + (opts.testLayout ? '시험 배치 · ' : '');
   if (opts.demoMode) {
@@ -61,8 +62,8 @@ export function statusText(play, opts) {
   switch (play.status) {
     case 'loading': return '채보 불러오는 중…';
     case 'error': return `채보 오류: ${play.chartError}`;
-    case 'ready': return `${auto}${name} · 가운데 누르면 시작`;
-    case 'playing': return `${auto}${name} · 가운데 누르면 멈춤`;
+    case 'ready': return soundReady ? `${auto}${name}` : `${auto}${name} · 화면을 누르면 시작`;
+    case 'playing': return `${auto}${name} · ${opts.sixMode ? '오른쪽 위 버튼' : '가운데'} 길게 누르면 일시정지`;
     case 'done': {
       const j = play.judge;
       return `${auto}끝! 최대 콤보 ${j.maxCombo} · 가운데 누르면 다시`;

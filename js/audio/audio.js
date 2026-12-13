@@ -3,7 +3,8 @@
 
 export class AudioEngine {
   constructor() {
-    this.ctx = null;
+    // 메뉴에서 곡을 누를 때 이미 소리를 켜 두었으면 그것을 이어서 씀 (Day 22: 게임 화면이 열리자마자 소리)
+    this.ctx = window.__tbAudioCtx ?? null;
   }
 
   // 터치(touchend/click 등 사용자 동작) 안에서 불러야 한다.
@@ -15,6 +16,7 @@ export class AudioEngine {
       } catch (e) { /* 지원 안 하면 무시 */ }
       const Ctx = window.AudioContext || window.webkitAudioContext;
       this.ctx = new Ctx();
+      window.__tbAudioCtx = this.ctx;
     }
     if (this.ctx.state !== 'running') {
       // iOS 예전 버전: 아주 짧은 무음을 한 번 재생해야 소리가 풀린다

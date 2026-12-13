@@ -16,6 +16,7 @@ import { GameClock } from './game/clock.js';
 import { ChartPlay } from './game/play.js';
 import { updateView, statusText, resultText } from './game/view.js';
 import { setupTouch } from './input/touch.js';
+import { PauseControl } from './game/pause.js';
 import { loadLatency } from './game/latency.js';
 import { loadTheme } from './game/theme.js';
 import { loadSettings } from './settings.js';
@@ -124,7 +125,24 @@ if (state.fatal) {
   // 채보 파일 읽기 (Day 4). 데모 모드에서는 읽지 않음
   if (!opts.demoMode) play.load(chartUrl);
 
-  const touch = setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode: opts.autoMode });
+  // 일시정지와 재개 (Day 22)
+  const pause = new PauseControl(config.pause);
+  function doPause() {
+    if (play.status !== 'playing' || pause.active) return;
+    clock.pause();           // 게임 시각이 마지막 프레임에서 멈춤
+    touch.releaseAll();      // 누르고 있던 키는 뗀 것으로 (롱노트는 끝나기 전에 다시 잡으면 이어서 인정)
+    pause.open();
+  }
+  function onPauseButton(id) {
+    if (id === 'resume') pause.startCount();
+    else if (id === 'restart') { pause.close(); clock.resume(); play.start(clock.now()); }
+    else if (id === 'exit') location.href = './';
+  }
+  // 다른 앱으로 가거나 화면이 꺼지면 자동 일시정지
+  document.addEventListener('visibilitychange', () => { if (document.hidden) doPause(); });
+  window.addEventListener('pagehide', doPause);
+
+  const touch = setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode: opts.autoMode, pause, onPauseButton });
 
   // 자동 플레이가 누른 키를 밝게
   const lightKey = (k) => { const key = state.layout.keys[k]; if (key) state.pressed[key.id] = 1; };
@@ -133,6 +151,11 @@ if (state.fatal) {
   function frame(now) {
     const dt = (now - last) / 1000;
     last = now;
+    // 화면이 한동안 멈췄다 돌아오면(백그라운드 등) 자동 일시정지. 시계는 멈추기 직전 프레임 시각에서 멈춘다 (Day 22)
+    if (dt * 1000 > config.pause.gapMs) doPause();
+    // 길게 누르기가 다 차면 일시정지, 3·2·1이 끝나면 이어하기
+    if (pause.hold && pause.holdProgress() >= 1) doPause();
+    if (pause.mode === 'count' && pause.countLeft() === 0) { pause.close(); clock.resume(); }
     state.pulse = Math.max(0, state.pulse - dt * 2);
     for (const k of Object.keys(state.pressed)) {
       state.pressed[k] = Math.max(0, state.pressed[k] - dt * 4);
@@ -142,11 +165,16 @@ if (state.fatal) {
     // 자동 플레이가 롱노트를 누르고 있는 동안에도 키를 밝게
     if (opts.autoMode) for (const n of play.notes) if (n.hold === 'holding') lightKey(n.key);
     const t = clock.now();
-    play.update(t, lightKey);
+    // 자동 시작 (Day 22): 채보를 읽고 소리가 켜져 있으면 바로 시작 → chartLeadMs(2초) 뒤부터 노트.
+    // 주소로 바로 연 경우처럼 소리가 아직 잠겨 있으면 화면을 한 번 누르면(소리 켜짐) 시작
+    if (play.status === 'ready' && audio.ready && !opts.demoMode) play.start(t);
+    if (!pause.active) play.update(t, lightKey);
     updateView(state, play, t, config, opts);
     state.audioState = audio.state;
     state.fps = Math.round((state.fps ?? 60) * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05); // 버벅임 확인용 (Day 20)
-    state.message = statusText(play, opts);
+    state.message = statusText(play, opts, audio.ready);
+    state.pause = { mode: pause.mode, count: pause.mode === 'count' ? pause.countLeft() : 0, buttons: pause.mode === 'menu' ? pause.buttons(state.layout) : null };
+    state.pauseTarget = play.status === 'playing' && !pause.active ? { ...pause.target(state.layout), p: pause.holdProgress() } : null;
     state.result = play.status === 'done' ? resultText(play, config) : null; // 끝나면 결과 (Day 11부터 손으로 친 플레이도)
     renderer.draw(state);
     requestAnimationFrame(frame);

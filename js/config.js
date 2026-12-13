@@ -46,8 +46,8 @@ export const config = {
   notePassMs: 300,
   // 테스트 채보 (Day 4). 채보 시간은 박자 단위로 적는다 (Day 4에 초 단위와 비교 후 결정)
   testChart: 'songs/test/chart-beat.json',
-  // 가운데를 눌러 채보를 시작한 뒤 채보 0초가 될 때까지 기다리는 시간 (ms)
-  chartLeadMs: 1000,
+  // 채보를 시작한 뒤 채보 0초가 될 때까지 기다리는 시간 (ms). Day 22: 게임 화면이 열리면 자동 시작, 2초 뒤부터 노트
+  chartLeadMs: 2000,
   // 데모 모드 (주소 뒤 ?demo=1): 박자에 맞춰 노트를 계속 만든다 (Day 3: 0.5초 간격, 10번째마다 동시 노트 2개)
   demo: { bpm: 120, stepBeats: 1, chordEvery: 10, hitSound: false },
   // 원근 깊이: 클수록 중앙에서 더 작게 생겨 가까워질수록 급하게 커짐 (설계 원칙 3)
@@ -65,6 +65,9 @@ export const config = {
   latency: { rangeMs: 300, stepMs: 5 },
   // 보정 화면 (?calib=1, Day 17 보완): rounds번 반복. 한 번에 intervalMs 간격으로 삑 clicks번 들려주고,
   // 그다음 박자(다른 소리 targetFreq, 똑똑똑띡)에 탭. 사이에 restBeats박 쉼. tapWindowMs 안의 탭만 인정. 평균을 보정값으로
+  // 일시정지 (Day 22): holdMs 동안 길게 눌러야 멈춤, 이어하기 전 countdownSec초 세기,
+  // gapMs 넘게 화면이 멈췄다 돌아오면 자동 일시정지
+  pause: { holdMs: 500, countdownSec: 3, gapMs: 500 },
   calib: { rounds: 4, clicks: 3, intervalMs: 500, restBeats: 3, leadMs: 1500, tapWindowMs: 300, freq: 1000, targetFreq: 2000, durationSec: 0.05, volume: 0.35 },
 };
 

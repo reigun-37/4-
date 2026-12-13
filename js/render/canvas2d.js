@@ -47,6 +47,7 @@ export class Canvas2DRenderer {
     this.drawNotes(layout, style, { ...state, notes: withLongTails(state.notes) });
     this.drawFlashes(layout, style, state);
     this.drawText(layout, state);
+    this.drawPause(layout, state);
   }
 
   // 설정 파일 오류 (Day 9): 게임을 그릴 수 없을 때 가운데에 오류 글자만
@@ -423,6 +424,78 @@ export class Canvas2DRenderer {
     const s = state.safe;
     ctx.fillText(state.version, cx, cy + r + size * 0.27);
     ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState} · 보정 ${state.latencyMs}ms · ${state.fps ?? '-'}fps`, cx, cy + r + size * 0.31);
+  }
+
+  // 일시정지 (Day 22): 길게 누르는 표시(원이 차오름), 6키 모서리 버튼, 일시정지 화면, 3·2·1
+  drawPause(layout, state) {
+    const { ctx } = this;
+    const size = Math.min(layout.width, layout.height);
+    const accent = state.theme?.sides?.bottom ?? '#00f0ff';
+    const tg = state.pauseTarget;
+    if (tg) {
+      if (tg.button) {
+        // 6키: 모서리의 작은 원 버튼 (두 줄 ‖ 표시)
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(tg.x, tg.y, tg.r * 0.8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        const bw = tg.r * 0.16, bh = tg.r * 0.6;
+        ctx.fillRect(tg.x - bw * 2, tg.y - bh / 2, bw, bh);
+        ctx.fillRect(tg.x + bw, tg.y - bh / 2, bw, bh);
+      }
+      if (tg.p > 0) {
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = Math.max(3, size * 0.008);
+        ctx.shadowColor = accent;
+        ctx.shadowBlur = this.glow;
+        ctx.beginPath();
+        ctx.arc(tg.x, tg.y, tg.button ? tg.r * 0.8 : tg.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * tg.p);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+    }
+    const pz = state.pause;
+    if (!pz || !pz.mode) return;
+    const w = layout.width, h = layout.height;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (pz.mode === 'count') {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.font = `bold ${Math.round(size * 0.22)}px 'TBDisplay', system-ui, sans-serif`;
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = this.glow * 1.5;
+      ctx.fillText(String(pz.count), w / 2, h / 2);
+      ctx.shadowBlur = 0;
+      return;
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(0, 0, w, h);
+    const bs = pz.buttons;
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${Math.round(Math.max(22, size * 0.065))}px system-ui, sans-serif`;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = this.glow;
+    ctx.fillText('일시정지', w / 2, bs[0].y - bs[0].h * 0.9);
+    ctx.shadowBlur = 0;
+    for (const [i, b] of bs.entries()) {
+      const main = i === 0;
+      ctx.beginPath();
+      ctx.roundRect(b.x, b.y, b.w, b.h, b.h * 0.3);
+      ctx.fillStyle = main ? hexA(accent, 0.18) : 'rgba(255,255,255,0.06)';
+      ctx.fill();
+      ctx.strokeStyle = main ? accent : 'rgba(255,255,255,0.3)';
+      ctx.lineWidth = 2;
+      if (main) { ctx.shadowColor = accent; ctx.shadowBlur = this.glow; }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fff';
+      ctx.font = `bold ${Math.round(b.h * 0.38)}px system-ui, sans-serif`;
+      ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2);
+    }
   }
 }
 

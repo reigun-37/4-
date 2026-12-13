@@ -7,9 +7,10 @@
 
 import { hitKey } from '../game/layout.js';
 
-// deps: { canvas, state(layout·pressed·pulse), play, clock, hitSound, audio, autoMode }
-// 돌려주는 값: { heldKeys() } 지금 누르고 있는 키 id 목록 (키 불빛 유지용)
-export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode }) {
+// deps: { canvas, state(layout·pressed·pulse), play, clock, hitSound, audio, autoMode, pause, onPauseButton }
+//  pause: 일시정지 상태 (js/game/pause.js), onPauseButton(id): 일시정지 화면 버튼을 눌렀을 때 (Day 22)
+// 돌려주는 값: { heldKeys() 지금 누르고 있는 키 id 목록 (키 불빛 유지용), releaseAll() 모두 뗀 것으로 }
+export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode, pause, onPauseButton }) {
   const held = new Map();
 
   // 터치 위치를 배치 좌표로. 가로 6키 모드(Day 12)는 그림을 눕혀 그리므로 좌표도 돌린다
@@ -28,12 +29,18 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
     const k = state.layout.keys.findIndex((key) => key.id === id);
     if (k >= 0) play.release(k, clock.now());
   }
-  const release = (e) => releasePointer(e.pointerId);
+  const release = (e) => { pause.endHold(e.pointerId); releasePointer(e.pointerId); };
   const releaseAll = () => { for (const p of [...held.keys()]) releasePointer(p); };
   window.addEventListener('pointerup', release);
   // 롱노트를 누른 채 손가락이 그 키 밖으로 미끄러지면 뗀 것으로 본다 (Day 8).
   // 롱노트를 누르고 있지 않을 때는 예전처럼 미끄러짐을 무시한다 (Day 6).
   window.addEventListener('pointermove', (e) => {
+    // 일시정지 버튼을 누른 채 밖으로 미끄러지면 취소 (Day 22)
+    if (pause.hold?.pointerId === e.pointerId) {
+      const p = localPoint(e);
+      if (!pause.isOnTarget(state.layout, p.x, p.y)) pause.endHold(e.pointerId);
+      return;
+    }
     const id = held.get(e.pointerId);
     if (id === undefined || autoMode) return;
     const k = state.layout.keys.findIndex((key) => key.id === id);
@@ -56,6 +63,20 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const p = localPoint(e);
+    // 일시정지 중 (Day 22): 일시정지 화면 버튼만 받음. 3·2·1 세는 동안은 아무것도 안 받음
+    if (pause.active) {
+      if (pause.mode === 'menu') {
+        const b = pause.hitButton(state.layout, p.x, p.y);
+        if (b) { audio.unlock().catch(() => {}); onPauseButton(b.id); }
+      }
+      return;
+    }
+    // 플레이 중 일시정지 자리(4면 가운데 원, 6키 모서리 버튼)를 누르면 길게 누르기 시작 (Day 22)
+    if (play.status === 'playing' && pause.isOnTarget(state.layout, p.x, p.y)) {
+      pause.startHold(e.pointerId);
+      state.pulse = 1;
+      return;
+    }
     const hit = hitKey(state.layout, p.x, p.y);
     if (hit) {
       state.pressed[hit.id] = 1;
@@ -63,7 +84,7 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
       if (autoMode) { hitSound.tap(); return; } // 자동 플레이 중에는 손으로 누른 키는 판정하지 않음
       play.press(state.layout.keys.indexOf(hit), clock.now());
     } else {
-      // 가운데 원(손가락 크기만큼 여유)을 누를 때만 데모 멈춤/다시 시작, 채보 시작/멈춤
+      // 가운데 원(손가락 크기만큼 여유)을 누를 때만 데모 멈춤/다시 시작, 채보가 끝난 뒤 다시 시작
       const c = state.layout.center;
       const { x, y } = p;
       if (Math.hypot(x - c.x, y - c.y) > Math.max(c.r * 1.5, 36)) { hitSound.tap(); return; }
@@ -79,5 +100,5 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
     if (!audio.ready) hitSound.tap();
   }, { passive: false });
 
-  return { heldKeys: () => held.values() };
+  return { heldKeys: () => held.values(), releaseAll };
 }

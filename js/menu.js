@@ -6,6 +6,7 @@
 import { VERSION, config } from './config.js';
 import { loadSettings, saveSettings, DEFAULTS } from './settings.js';
 import { loadLatency, saveLatency } from './game/latency.js';
+import { AudioEngine } from './audio/audio.js';
 
 // 곡 목록 (Day 25에 songs/songs.json으로 옮김). 지금은 시험 채보만
 const CHARTS = {
@@ -18,6 +19,21 @@ const CHARTS = {
     { id: 'six', title: '6키 시험', sub: '탭 + 롱노트 · 메트로놈', level: 5, bpm: 120, sec: 30 },
   ],
 };
+
+// 게임 시작 (Day 22): 페이지를 새로 열지 않고 이 화면에서 바로 게임으로 바꾼다.
+// 곡을 누른 순간 소리를 켜 두어야(폰 브라우저 규칙) 게임 화면이 열리자마자 소리가 나고 자동으로 시작할 수 있다.
+function startGame(q) {
+  new AudioEngine().unlock().catch(() => {}); // 켠 소리는 window.__tbAudioCtx로 게임에 넘어감
+  history.pushState(null, '', './?' + q.toString());
+  root.remove();
+  style.remove();
+  document.body.style.background = '';
+  document.body.style.touchAction = '';
+  document.getElementById('game').style.display = '';
+  import('./main.js');
+}
+// 게임 중 브라우저 뒤로 가기 → 메뉴를 새로 연다
+window.addEventListener('popstate', () => location.reload());
 
 const settings = loadSettings();
 let themes = {};
@@ -105,7 +121,7 @@ const screens = {
       <div class="note">아직 곡이 없어서 시험 채보만 있어요. 곡이 들어오면 여기에 곡과 채보(최대 10개)가 나와요.</div>
       ${list}
       <div class="row"><span>자동 플레이로 보기</span><div class="ctl"><button class="sm ${auto ? 'on' : ''}" data-auto>${auto ? '켜짐' : '꺼짐'}</button></div></div>
-      <div class="note">게임 중에는 가운데 원을 눌러 시작·멈춤, 끝나면 브라우저 뒤로 가기로 메뉴에 돌아와요. (일시정지는 Day 22)</div>
+      <div class="note">곡을 누르면 2초 뒤 시작해요. 게임 중 일시정지는 4면은 가운데 원, 6키는 오른쪽 위 버튼을 길게 눌러요.</div>
       ${ver}`);
     on('[data-go]', (e) => go(e.currentTarget.dataset.go));
     on('[data-auto]', () => { auto = !auto; go('songs'); });
@@ -114,7 +130,7 @@ const screens = {
       const q = new URLSearchParams({ play: '1' });
       if (mode === 6) q.set('mode', '6'); else if (id !== 'beat') q.set('chart', id);
       if (auto) q.set('auto', '1');
-      location.href = './?' + q.toString();
+      startGame(q);
     });
   },
 

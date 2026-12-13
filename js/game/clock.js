@@ -6,6 +6,9 @@
 //  - 게임 시각(now)은 그만큼 늦게 흐른다 → 노트가 판정선에 닿는 모습·판정 기준이 "들리는 소리"에 맞춰짐
 //  - 소리는 게임 시각 그대로 예약(toAudioTime)하면 latencyMs 뒤에 들리므로, 들리는 순간 = 화면의 그 순간
 //  - 소리를 예약할 때 "아직 늦지 않았는지"는 soundNow()(= now + latencyMs)로 따진다
+//
+// 일시정지 (Day 22): pause()하면 게임 시각이 마지막 프레임 시각에서 멈추고, resume()하면 멈춘 자리부터 다시 흐른다.
+// 멈춰 있던 시간(pausedTotal)만큼 빼서 계산하므로 노트·판정·소리 예약이 모두 함께 멈췄다 이어진다.
 
 export class GameClock {
   constructor(audio) {
@@ -14,6 +17,9 @@ export class GameClock {
     this.offset = 0;
     this.last = 0;
     this.latencyMs = 0;
+    this.paused = false;
+    this.pauseCont = 0;   // 멈춘 순간의 이어 붙인 시각
+    this.pausedTotal = 0; // 지금까지 멈춰 있던 시간 합 (ms)
   }
 
   now() {
@@ -24,7 +30,21 @@ export class GameClock {
       this.useAudio = useAudio;
     }
     this.last = raw + this.offset;
-    return this.last - this.latencyMs;
+    return (this.paused ? this.pauseCont : this.last) - this.pausedTotal - this.latencyMs;
+  }
+
+  // 일시정지: 마지막으로 잰 시각(마지막 프레임)에서 멈춤. 화면이 멈췄다 돌아온 경우에도 그동안의 노트를 놓치지 않게
+  pause() {
+    if (this.paused) return;
+    this.paused = true;
+    this.pauseCont = this.last;
+  }
+
+  resume() {
+    if (!this.paused) return;
+    this.now();
+    this.paused = false;
+    this.pausedTotal += this.last - this.pauseCont;
   }
 
   // 소리 예약 기준 시각: 지금 예약하면 들리는 순간의 게임 시각 (Day 17)
@@ -34,6 +54,6 @@ export class GameClock {
 
   // 게임 시각(ms) → 오디오 시각(초). 소리를 정확한 순간에 예약할 때 쓴다.
   toAudioTime(ms) {
-    return this.useAudio ? (ms - this.offset) / 1000 : null;
+    return this.useAudio ? (ms + this.pausedTotal - this.offset) / 1000 : null;
   }
 }

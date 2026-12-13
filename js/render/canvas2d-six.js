@@ -26,6 +26,7 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     this.drawSixNotes(layout, color, { ...state, notes: withLongTails(state.notes) });
     this.drawSixFlashes(layout, color, state);
     this.drawText(layout, state);
+    this.drawPause(layout, state);
     ctx.restore();
   }
 
