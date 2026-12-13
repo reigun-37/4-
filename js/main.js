@@ -75,6 +75,7 @@ const state = {
   laneLights: settings.laneLights,
   noteThickness: config.noteThickness,
   longBodyAlpha: config.longNote.bodyAlpha,
+  gaugeBar: config.gaugeBar, // 게이지 막대 색·크기 (Day 24 보완)
 };
 
 // 배치 설정 파일 읽기 (Day 9). 문제가 있으면 화면에 오류만 보여 주고 멈춘다.

@@ -1,5 +1,5 @@
 // 메뉴 화면 (Day 20, 임시 시안 겸 실제로 눌러 볼 수 있는 화면). 주소 뒤에 아무것도 없을 때 열린다.
-// 화면: 시작(모드 고르기) → 곡 선택 / 설정 / 지연 보정 / 크레딧 / 결과 화면 시안
+// 화면: 시작(모드 고르기) → 곡 선택 / 설정 / 지연 보정 / 크레딧 (결과 화면 시안은 Day 24에 실제 결과 화면이 생겨서 지움)
 // Day 22~25에 일시정지·설정·결과·곡 목록(songs.json)과 제대로 연결하면서 더 깔끔하게 다시 만든다.
 // 게임은 ./?play=1&chart=…(&mode=6)(&auto=1) 로 연다 (js/main.js).
 
@@ -109,7 +109,6 @@ const screens = {
       <button class="btn sub" data-go="settings">설정</button>
       <button class="btn sub" data-calib>소리 지연 보정</button>
       <button class="btn sub" data-go="credits">크레딧</button>
-      <button class="btn sub" data-go="result" style="opacity:.6">결과 화면 시안 보기</button>
       ${ver}`);
     on('[data-mode]', (e) => { mode = Number(e.currentTarget.dataset.mode); localStorage.setItem(MODE_KEY, String(mode)); go('start'); });
     on('[data-go]', (e) => go(e.currentTarget.dataset.go));
@@ -180,28 +179,6 @@ const screens = {
     on('[data-lat]', (e) => { saveLatency(loadLatency() + Number(e.currentTarget.dataset.lat)); go('settings'); });
     on('[data-calib]', () => { location.href = './?calib=1'; });
     on('[data-reset]', () => { Object.assign(settings, DEFAULTS); save(); });
-  },
-
-  // 결과 화면 시안 (예시 숫자). 실제 결과와 연결은 Day 24
-  result() {
-    html(`
-      ${backBtn}
-      <div class="note">결과 화면 시안이에요 (숫자는 예시). Day 24에 실제 결과와 연결해요.</div>
-      <div class="h">면 전환 시험 · Lv.5</div>
-      <div class="rank">S</div>
-      <div class="big">0,962,350</div>
-      <div style="font-size:15px;opacity:.8">정확도 96.2% · 최대 콤보 61/68</div>
-      <div class="grid">
-        <span>Perfect <b style="color:#8cf0ff">58</b></span><span>빠름 <b style="color:#78b4ff">4</b></span>
-        <span>Great <b style="color:#82ff96">7</b></span><span>느림 <b style="color:#ff966e">5</b></span>
-        <span>Good <b style="color:#ffdc6e">2</b></span><span></span>
-        <span>Bad <b style="color:#ffa05a">0</b></span><span></span>
-        <span>Miss <b style="color:#ff5a6e">1</b></span><span></span>
-      </div>
-      <button class="btn">다시 하기</button>
-      <button class="btn sub" data-go="songs">곡 선택</button>
-      ${ver}`);
-    on('[data-go]', (e) => go(e.currentTarget.dataset.go));
   },
 
   credits() {

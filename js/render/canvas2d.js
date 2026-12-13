@@ -411,17 +411,18 @@ export class Canvas2DRenderer {
     ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState} · 보정 ${state.latencyMs}ms · ${state.fps ?? '-'}fps`, cx, cy + r + size * 0.31);
   }
 
-  // 게이지 (Day 24): COMBO와 점수 사이에 얇고 연한 가로 막대. 실패하면 빈 막대 그대로
+  // 게이지 (Day 24): COMBO와 점수 사이에 가로 막대. 찬 곳은 파란색, 닳은 곳은 빨간색 (Day 24 보완, 색·크기는 config.gaugeBar)
   drawGauge(cx, y, size, hud, state) {
     const { ctx } = this;
-    const accent = state.theme?.sides?.bottom ?? '#00f0ff';
-    const w = size * 0.32, h = Math.max(3, size * 0.008);
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    ctx.fillRect(cx - w / 2, y - h / 2, w, h);
-    ctx.fillStyle = hexA(accent, 0.5);
-    ctx.shadowColor = accent;
-    ctx.shadowBlur = this.glow * 0.5;
-    ctx.fillRect(cx - w / 2, y - h / 2, (w * hud.gauge) / 100, h);
+    const g = state.gaugeBar;
+    const w = size * g.width, h = Math.max(4, size * g.thick);
+    const fw = (w * hud.gauge) / 100;
+    ctx.fillStyle = hexA(g.empty, g.emptyAlpha);
+    ctx.fillRect(cx - w / 2 + fw, y - h / 2, w - fw, h);
+    ctx.fillStyle = hexA(g.fill, g.fillAlpha);
+    ctx.shadowColor = g.fill;
+    ctx.shadowBlur = this.glow * 0.6;
+    ctx.fillRect(cx - w / 2, y - h / 2, fw, h);
     ctx.shadowBlur = 0;
   }
 
