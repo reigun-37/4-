@@ -903,11 +903,12 @@ function gimTestChart() {
     const g = { ...gimDefaults(type) };
     for (const p of GIM[type].params) g[p.key] = params[p.key];
     data.gimmicks = [{ ...g, beat: (T.from - 1) * 4, end: T.to * 4 }];
-    // 정지 (Day 37): 긴 정지 하나는 노트가 판정선에 쌓여 보기 어려워서, 마디마다 첫 박에서 stopBeats박 멈춤. 멈춘 동안의 노트는 뺌
+    // 정지 (Day 37): 마디마다 첫 박에서 stopBeats박 멈춤. 정지 시작~끝 박에 걸린 노트는 멈춘 동안 판정선에 붙어 있게 되므로 빼서,
+    //  화면의 노트가 날아오던 자리에서 그대로 얼어붙는 모습만 보이게 (Day 37 보완)
     if (type === 'stop') {
       data.gimmicks = [];
       for (let bar = T.from; bar <= T.to; bar++) data.gimmicks.push({ type: 'stop', beat: (bar - 1) * 4, end: (bar - 1) * 4 + T.stopBeats });
-      data.notes = notes.filter((nt) => !data.gimmicks.some((g) => nt.beat > g.beat + 1e-6 && nt.beat < g.end - 1e-6));
+      data.notes = notes.filter((nt) => !data.gimmicks.some((g) => nt.beat > g.beat - 1e-6 && nt.beat < g.end + 1e-6));
     }
   }
   return data;
