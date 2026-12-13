@@ -137,7 +137,7 @@ export function drawTimeline(cv, st) {
       g.stroke();
     }
     const tags = [];
-    if (n.attr && n.attr !== 'trap') tags.push(st.attrKo[n.attr]);
+    if (n.attr && n.attr !== 'trap') tags.push(st.attrKo[n.attr] + (n.attr === 'stop' ? ` ${n.at ?? 50}%` : ''));
     if (n.type === 'long' && n.tick && Math.abs(n.tick - st.defaultTick) > 1e-9) tags.push(`틱 ${Math.round(4 / n.tick)}`);
     if (tags.length) {
       g.font = '10px sans-serif';

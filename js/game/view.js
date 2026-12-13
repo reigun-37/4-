@@ -72,6 +72,16 @@ export function updateView(state, play, now, config, opts) {
       state.notes.push(out);
       continue;
     }
+    // 정지 노트 (Day 46 보완): 오는 길 waitAt 지점에서 기다리다가, 바로 앞 노트를 친 순간(못 치면 그 노트 시각)에 출발해
+    //  남은 길을 곧게 달려 원래 시각에 판정선에 닿음. 앞 노트가 없으면 평소대로
+    if (n.waitAt != null && n.waitFor && now < n.time) {
+      const go = Math.min(n.waitFor.hitAt ?? Infinity, n.waitFor.time);
+      if (now < go) t = Math.min(t, n.waitAt);
+      else {
+        const t0 = Math.min(1 + (play.scroll.pos(go) - play.scroll.pos(n.time)) / travelMs, n.waitAt); // 출발할 때 자리
+        t = t0 + (1 - t0) * Math.min(1, (now - go) / Math.max(1, n.time - go));
+      }
+    }
     const over = (now - n.time) / config.notePassMs;
     const fade = over > 0 ? Math.max(0, 1 - over) * 0.6 : Math.min(1, t * 8);
     const out = { key: n.key, t, fade: fade * seen(sight, t) };

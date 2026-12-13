@@ -19,6 +19,8 @@ export const config = {
   trap: { ms: 200, gauge: -8, name: 'Trap', color: '#b0142e' },
   // 레이저 노트 (Day 43): 맞히면(Miss 빼고) ms 동안 반대편 판정선까지 빛줄기(가로 6키는 레인 위쪽 끝까지), 진하기 alpha. 노트는 하얀 빛 테두리
   laser: { ms: 200, alpha: 0.75 },
+  // 정지 노트 (Day 46 보완, 노트 속성 "stop"): 오는 길 몇 % 지점에서 기다릴지 기본값 (채보 노트의 "at", 10~90)
+  stopNote: { defaultAt: 50 },
   // 게이지 (Day 24): 시작 50%, 판정마다 위 gauge 값만큼 변함(0~100%). 0%가 되면 실패(곡은 끝까지 하고, 게이지는 다시 안 참)
   //  Day 24 보완: 회복은 조금 줄이고(Perfect +2→1.5, Great +1→0.75) Bad·Miss는 더 깎이게(Bad -3→-5, Miss -6→-9)
 //  화면 가운데 아래 얇은 막대로 표시: 찬 곳은 파란색, 닳은 곳은 빨간색 (gaugeBar)
@@ -114,11 +116,9 @@ export const config = {
     //  params: 강도 칸 { key, opts(고를 값), unit(글자), def(기본) }. 역주행은 보류라 없음
     maxCharts: 10,
     // 기믹 시험 (Day 34): BPM, 전체 마디 수, 기믹을 켤 마디(from~to, 1부터), 노트 간격(박)
-    //  정지는 마디마다 첫 박에서 stopBeats박 멈춤 (Day 37)
-    gimTest: { bpm: 120, bars: 16, from: 5, to: 12, step: 0.5, stopBeats: 1 },
+    gimTest: { bpm: 120, bars: 16, from: 5, to: 12, step: 0.5 },
     gimmicks: {
       speed:       { ko: '변속', color: '#ffa53c', params: [{ key: 'x', opts: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3.0, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 4.0], unit: '배', def: 2 }] },
-      stop:        { ko: '정지', color: '#7fd8ff', params: [] },
       warp:        { ko: '워프', color: '#c77dff', params: [{ key: 'grid', opts: [4, 8, 12, 16], unit: '비트마다', def: 8 }, { key: 'hold', opts: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], unit: '% 멈춤', def: 70 }] },
       vanish:      { ko: '배니시', color: '#ff5c7a', params: [{ key: 'at', opts: [10, 20, 30, 40, 50, 60, 70, 80, 90], unit: '% 지점에서 사라짐', def: 50 }] },
       appear:      { ko: '어페어', color: '#39ff88', params: [{ key: 'at', opts: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95], unit: '% 지점에서 나타남', def: 50 }] },

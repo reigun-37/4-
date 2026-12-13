@@ -68,6 +68,8 @@ export class ChartPlay {
       if (n.attr === 'trap' && n.type === 'tap') note.trap = true;
       // 레이저 (Day 43): 판정은 탭 그대로, 맞히면 반대편 판정선까지 빛줄기 (모서리 노트는 없음)
       if (n.attr === 'laser' && n.type === 'tap' && n.side !== 'corner') note.laser = true;
+      // 정지 (Day 46 보완, 노트 속성): 오는 길 at% 지점에서 기다렸다가 바로 앞 노트를 치면 출발 (판정 시각은 그대로)
+      if (n.attr === 'stop' && n.type === 'tap') note.waitAt = Math.min(0.95, Math.max(0.05, (n.at ?? this.config.stopNote.defaultAt) / 100));
       // 롱→탭 (Day 41): 롱노트처럼 보이지만 판정은 탭 하나 (누른 순간 끝). 몸통 그리기용 끝 시각만 남김
       if (n.attr === 'longToTap' && n.type === 'long') {
         Object.assign(note, { type: 'tap', fakeEnd: this.startAt + n.endTime });
@@ -86,6 +88,12 @@ export class ChartPlay {
     this.timeline = new GimmickTimeline(c.gimmicks, this.startAt, this.config.gimmick);
     this.scroll = this.timeline;
     this.lasers = [];
+    // 정지 노트: 기다릴 "바로 앞 노트" (레인 상관없이 시각이 바로 앞인 노트, 함정 제외)
+    for (const n of this.notes) {
+      if (n.waitAt == null) continue;
+      n.waitFor = null;
+      for (const m of this.notes) if (!m.trap && m.time < n.time - 1 && (!n.waitFor || m.time > n.waitFor.time)) n.waitFor = m;
+    }
     this.judge.reset();
     this.judge.showTickText = this.opts.tickText;
     this.judge.setTotal(Judge.unitCount(this.notes));
@@ -114,6 +122,7 @@ export class ChartPlay {
   press(k, now) {
     const note = this.judge.press(this.notes, k, now);
     if (note) this.flashes.push({ key: note.key, at: now });
+    if (note && note.hitAt == null) note.hitAt = now; // 친 순간 (정지 노트가 출발하는 때)
     if (note?.laser) this.lasers.push({ key: note.key, at: now }); // 레이저 (Day 43): Miss만 빼고 맞히면 발사
   }
 
