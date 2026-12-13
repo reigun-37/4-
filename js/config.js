@@ -97,6 +97,8 @@ export const config = {
     testKey: 'tb.editorChart',   // "게임에서 해보기"로 게임에 넘기는 채보
     // Day 31: 녹음 버튼을 이만큼(ms) 넘게 누르고 있으면 롱노트, 되돌리기 최대 횟수, "지금 위치부터 해보기"는 이만큼(초) 앞부터 음악
     recHoldMs: 250, undoMax: 200, testLeadSec: 1,
+    // Day 32: 롱노트 틱 간격 고르기 (비트 이름, 1박을 몇 칸으로). 기본(config.longNote.tickBeats = 1/4박 = 16비트)이면 채보에 안 적음
+    ticks: [[4, 1], [8, 2], [12, 3], [16, 4], [24, 6], [32, 8]],
   },
   calib: { rounds: 4, clicks: 3, intervalMs: 500, restBeats: 3, leadMs: 1500, tapWindowMs: 300, freq: 1000, targetFreq: 2000, durationSec: 0.05, volume: 0.35 },
 };

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d14">
   <!-- 버전 표시. 게임(index.html)과 같은 값으로 바꾼다 -->
-  <meta name="build" content="Day 31">
+  <meta name="build" content="Day 32">
   <title>TURNBEAT 채보 에디터</title>
   <link rel="stylesheet" href="css/editor.css">
 </head>
@@ -30,6 +30,7 @@
       <div id="tabs">
         <button class="tab" data-tab="t1">박자</button>
         <button class="tab on" data-tab="t2">노트</button>
+        <button class="tab" data-tab="t4">속성</button>
         <button class="tab" data-tab="t3">파일</button>
       </div>
       <div class="pane hide" id="t1">
@@ -56,6 +57,12 @@
         <div class="tapRow"><button class="chip" id="recBtn">● 녹음</button><button class="chip" id="undoBtn" disabled>↶ 되돌리기</button></div>
         <div class="note" id="noteInfo"></div>
         <div class="note">톡: 놓기·지우기(재생 중에도) · 꾹 누른 채 끌기: 롱노트 · 그냥 끌기: 이동<span id="edgeHelp"> · 가장자리 띠: 면 바꾸기</span></div>
+      </div>
+      <div class="pane hide" id="t4">
+        <div class="note" id="selInfo">노트를 톡 해서 고르세요</div>
+        <div class="gridRow" id="attrRow"></div>
+        <div class="gridRow" id="tickRow"></div>
+        <div class="note" id="attrHelp"></div>
       </div>
       <div class="pane hide" id="t3">
         <div class="tapRow"><button class="chip accent" id="testPlay">게임에서 해보기</button><button class="chip accent" id="testHere">지금 위치부터</button></div>

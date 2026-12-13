@@ -6,7 +6,9 @@
 //   폰에 자동 저장, 파일로 저장·불러오기, "게임에서 해보기"(음악 없이 메트로놈, 자동 플레이로 보기).
 // Day 31: 실시간 녹음(재생 중 아래 버튼 줄을 두드리면 그 칸에 노트, 길게 = 롱노트, 지연 보정 반영), 되돌리기,
 //   음악과 함께 게임에서 해보기(음악은 폰 안 저장소에 잠깐 보관), 지금 위치부터 해보기.
-// 아래 분류 버튼(박자·노트·파일)을 누르면 그 분류의 버튼만 보인다. 나중에 노트 속성·기믹·채보 정보 분류를 더한다.
+// Day 32: "속성" 분류. 노트를 톡 하면 선택, 탭 노트는 함정·레이저(모서리는 레이저 불가), 롱노트는 탭→롱·롱→탭과 틱 간격.
+//   채보 노트의 "attr"("trap" | "laser" | "tapToLong" | "longToTap")와 "tick"(박)으로 저장. 틱은 게임에 바로 반영
+// 아래 분류 버튼(박자·노트·속성·파일)을 누르면 그 분류의 버튼만 보인다. 나중에 노트 속성·기믹·채보 정보 분류를 더한다.
 
 import { config, layoutFiles, VERSION } from '../config.js';
 import { AudioEngine } from '../audio/audio.js';
@@ -152,10 +154,15 @@ function info(t) { $('info').textContent = t; }
 const HINT = $('hint').textContent;
 
 // ---- 아래 분류 버튼 (박자 / 노트 / 파일) ----
+let tabNow = 't2';
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('hide', p.id !== t.dataset.tab));
+  tabNow = t.dataset.tab;
+  if (tabNow !== 't4') { sel = null; }
+  refreshAttr();
 }));
+const attrMode = () => tabNow === 't4';
 // − + 버튼이 움직이는 크기 (BPM .01·.1·1, 오프셋 1·10ms)
 const step = { bpm: 1, off: 10 };
 document.querySelectorAll('.steps').forEach((g) => g.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
@@ -264,7 +271,7 @@ cv.addEventListener('pointerdown', (e) => {
   const x = e.clientX - r.left, y = e.clientY - r.top;
   const st = { id: e.pointerId, x, y, pos: player.pos, kind: 'wait', edge: edgeAt(x, y), cell: cellAt(x, y) };
   // 꾹 누르기: 칸 위에서 holdMs 동안 안 움직이면 롱노트 시작
-  if (st.cell && st.cell.beat >= 0) {
+  if (st.cell && st.cell.beat >= 0 && !attrMode()) {
     st.timer = setTimeout(() => {
       if (touchSt !== st || st.kind !== 'wait') return;
       st.kind = 'long';
@@ -310,6 +317,7 @@ function endTouch(e) {
   if (e.type === 'pointercancel') { preview = null; return; }
   if (st.kind === 'wait') {
     if (st.edge) setFace(st.edge);
+    else if (st.cell && attrMode()) { sel = noteNear(st.cell.ci, st.y); refreshAttr(); }
     else if (st.cell) toggleTap(st.cell, st.y);
   } else if (st.kind === 'long') {
     if (preview && preview.end > preview.beat) addLong(st.cell.ci, preview.beat, preview.end);
@@ -368,6 +376,59 @@ function setFace(f) {
   changed(false);
 }
 
+// ---- 노트 속성 (Day 32) ----
+let sel = null; // 고른 노트 (doc.notes 안의 객체)
+const ATTR_KO = { trap: '함정', laser: '레이저', tapToLong: '탭→롱', longToTap: '롱→탭' };
+const ATTR_HELP = {
+  trap: '함정: 누르면 콤보가 끊기고 감점. 안 누르면 아무 일 없음',
+  laser: '레이저: 판정은 탭과 같고, 누르면 반대편까지 빛줄기 연출 (6키는 그 레인 끝까지)',
+  tapToLong: '탭→롱: 탭처럼 보이다가 누르면 롱노트로 바뀜. 끝까지 눌러야 함',
+  longToTap: '롱→탭: 롱노트처럼 보이지만 누르는 순간 끝남',
+};
+function chip(row, label, on, fn, disabled = false) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.classList.toggle('on', on);
+  b.disabled = disabled;
+  b.addEventListener('click', fn);
+  row.appendChild(b);
+}
+function refreshAttr() {
+  if (sel && !doc.notes.includes(sel)) sel = null;
+  const ar = $('attrRow'), tr = $('tickRow');
+  ar.innerHTML = ''; tr.innerHTML = '';
+  if (!sel) {
+    $('selInfo').textContent = '노트를 톡 해서 고르세요';
+    $('attrHelp').textContent = '';
+    return;
+  }
+  const where = sel.side === 'corner' ? '모서리' : sel.side === 'six' ? '6키' : SIDE_KO[sel.side];
+  $('selInfo').textContent = `${where} ${sel.lane}번 · ${barText(sel.beat)} · ${sel.type === 'long' ? '롱노트' : '탭 노트'}`;
+  const set = (a) => () => {
+    remember();
+    if (!a || sel.attr === a) delete sel.attr; else sel.attr = a;
+    changed();
+  };
+  chip(ar, '속성 없음', !sel.attr, set(null));
+  if (sel.type === 'long') {
+    chip(ar, '탭→롱', sel.attr === 'tapToLong', set('tapToLong'));
+    chip(ar, '롱→탭', sel.attr === 'longToTap', set('longToTap'));
+    const cur = sel.tick ?? config.longNote.tickBeats;
+    for (const [name, div] of E.ticks) {
+      const v = 1 / div;
+      chip(tr, `틱 ${name}비트`, Math.abs(cur - v) < 1e-6, () => {
+        remember();
+        if (Math.abs(v - config.longNote.tickBeats) < 1e-9) delete sel.tick; else sel.tick = Math.round(v * 1e6) / 1e6;
+        changed();
+      });
+    }
+  } else {
+    chip(ar, '함정', sel.attr === 'trap', set('trap'));
+    chip(ar, '레이저', sel.attr === 'laser', set('laser'), sel.side === 'corner');
+  }
+  $('attrHelp').textContent = sel.attr ? ATTR_HELP[sel.attr] : (sel.side === 'corner' && sel.type !== 'long' ? '모서리 노트는 레이저를 쓸 수 없어요' : '');
+}
+
 // ---- 되돌리기 (Day 31): 바꾸기 직전 모습을 쌓아 두고 하나씩 꺼냄 ----
 const history = [];
 function remember() {
@@ -398,6 +459,7 @@ $('recBtn').addEventListener('click', () => {
   $('recBtn').textContent = recording ? '■ 녹음 끄기' : '● 녹음';
   $('pads').classList.toggle('hide', !recording);
   layoutPads();
+  refreshAttr();
 });
 function recTime() {
   return player.pos - (latencyMs / 1000) * player.rate;
@@ -723,7 +785,7 @@ function frame() {
     pos, zoom, tempo, wave: showWave ? wave : null, loaded: !!wave, duration: dur,
     playheadAt: E.playheadAt, beatsPerBar: BPB,
     mode: doc.mode, face, cols, edgePx: E.edgePx, div: gridDiv(),
-    notes: doc.notes, preview, colIndex, colorOf, sideColor,
+    notes: doc.notes, preview, colIndex, colorOf, sideColor, sel, defaultTick: config.longNote.tickBeats, attrKo: ATTR_KO,
   });
   const b = tempo.secToBeat(pos);
   $('posTime').textContent = fmtTime(pos);

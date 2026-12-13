@@ -112,11 +112,47 @@ export function drawTimeline(cv, st) {
       const ye = yB(n.end);
       if (ys < -20 && ye < -20) { g.globalAlpha = 1; return; }
       g.globalAlpha = alpha * 0.35;
-      g.fillRect(x + cw * 0.15, ye, cw * 0.7, ys - ye);
+      if (n.attr === 'tapToLong') {
+        // 탭→롱: 몸통을 점선 테두리로 (처음엔 탭처럼 보인다는 뜻)
+        g.globalAlpha = alpha * 0.8;
+        g.strokeStyle = g.fillStyle;
+        g.lineWidth = 1.5;
+        g.setLineDash([4, 4]);
+        g.strokeRect(x + cw * 0.15, ye, cw * 0.7, ys - ye);
+        g.setLineDash([]);
+      } else g.fillRect(x + cw * 0.15, ye, cw * 0.7, ys - ye);
       g.globalAlpha = alpha;
       g.fillRect(x, ye - nh / 2, cw, nh / 2);
     } else if (ys < -20 || ys > h + 20) { g.globalAlpha = 1; return; }
     roundRect(g, x, ys - nh / 2, cw, nh, 3);
+    // 속성 표시 (Day 32): 함정 = 빨강 X, 탭→롱 = 몸통 점선, 나머지는 노트 위 작은 글자. 틱이 기본과 다르면 "틱 N"
+    if (n.attr === 'trap') {
+      g.fillStyle = '#ff3355';
+      roundRect(g, x, ys - nh / 2, cw, nh, 3);
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(x + cw / 2 - 5, ys - 4); g.lineTo(x + cw / 2 + 5, ys + 4);
+      g.moveTo(x + cw / 2 + 5, ys - 4); g.lineTo(x + cw / 2 - 5, ys + 4);
+      g.stroke();
+    }
+    const tags = [];
+    if (n.attr && n.attr !== 'trap') tags.push(st.attrKo[n.attr]);
+    if (n.type === 'long' && n.tick && Math.abs(n.tick - st.defaultTick) > 1e-9) tags.push(`틱 ${Math.round(4 / n.tick)}`);
+    if (tags.length) {
+      g.font = '10px sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'bottom';
+      g.fillStyle = '#ffe600';
+      g.fillText(tags.join(' · '), x + cw / 2, ys - nh / 2 - 1);
+      g.textAlign = 'left';
+    }
+    if (n === st.sel) {
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2;
+      const ye = n.type === 'long' ? yB(n.end) : ys;
+      g.strokeRect(x - 2, ye - nh / 2 - 2, cw + 4, ys - ye + nh + 4);
+    }
     g.globalAlpha = 1;
   };
   for (const n of st.notes) {

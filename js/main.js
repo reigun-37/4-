@@ -121,6 +121,14 @@ else if (opts.editorTest) {
   let data = null;
   try { data = JSON.parse(localStorage.getItem(config.editor.testKey) || 'null'); } catch (e) { /* 아래에서 오류로 보여 줌 */ }
   chartUrl = { data };
+} else if (!state.fatal && !opts.demoMode) {
+  try {
+    const found = findChart(await loadSongs(config.songsFile), songId, chartId);
+    if (!found) throw new Error(`곡 ${songId}에 채보 ${chartId}가 없음`);
+    chartUrl = found.url;
+  } catch (e) {
+    state.fatal = `곡 목록 오류: ${e.message}`;
+  }
 }
 // 음악 (Day 31): 에디터에서 음악을 연 채로 "게임에서 해보기"를 누르면, 폰 안에 보관한 그 음악을 채보에 맞춰 틂
 //  "musicShift": 곡의 몇 초 지점이 채보 0초인지 ("지금 위치부터 해보기"). 음악을 다 풀 때까지 시작을 기다림
@@ -130,14 +138,6 @@ if (opts.editorTest && chartUrl?.data?.music) {
   music.shiftSec = Number(chartUrl.data.musicShift) || 0;
   loadEditorMusic().then((b) => (b ? decodeMusic(b) : null)).then((buf) => { music.buffer = buf; })
     .catch(() => { /* 음악 없이 진행 */ }).finally(() => { music.ready = true; });
-} else if (!state.fatal && !opts.demoMode) {
-  try {
-    const found = findChart(await loadSongs(config.songsFile), songId, chartId);
-    if (!found) throw new Error(`곡 ${songId}에 채보 ${chartId}가 없음`);
-    chartUrl = found.url;
-  } catch (e) {
-    state.fatal = `곡 목록 오류: ${e.message}`;
-  }
 }
 
 // CSS의 env(safe-area-inset-*) 값을 읽어 온다 (노치·홈 바 영역)
