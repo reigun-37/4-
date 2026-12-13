@@ -19,11 +19,15 @@
 // 튜토리얼 안내 (Day 26, 없어도 됨):
 //  - "guides": [{ "beat": 4, "text": "안내 글자" }] → 그 박자의 노트가 반쯤 왔을 때 게임을 잠깐 멈추고 안내. "\n"은 줄바꿈
 //  - "endText": 마지막에 보여 줄 안내 글자
+// 기믹 구간 (Day 33 에디터, Day 36부터 게임 동작, 없어도 됨):
+//  - "gimmicks": [{ "type": "speed", "beat": 16, "end": 32, "x": 2 }] → 16박부터 32박까지 2배속 (초 단위 채보는 "time"·"endTime")
+//      종류와 강도 칸은 docs/chart-format.md "기믹 구간". 실제 효과는 js/game/timeline.js
 
 import { tempoFromChart } from './tempo.js';
 
 const SIDES = ['top', 'bottom', 'left', 'right'];
 const CORNERS = { 1: 'TL', 2: 'TR', 3: 'BL', 4: 'BR' };
+const GIMMICKS = ['speed', 'stop', 'warp', 'vanish', 'appear', 'perspective', 'swap'];
 const SIDE_KO = { top: '상단', bottom: '하단', left: '좌측', right: '우측', corner: '모서리', six: '6키' };
 
 // 채보 파일을 내려받아 확인한다. 문제가 있으면 쉬운 한국어 오류를 던진다.
@@ -89,7 +93,20 @@ function checkChart(data, defaultTickBeats) {
     if (typeof t !== 'number' || typeof g.text !== 'string') throw new Error(`${i + 1}번째 안내: 박자 숫자나 text가 없음`);
     return { time: (unit === 'beat' ? beatSec(t) : t) * 1000, text: g.text };
   }).sort((a, b) => a.time - b.time);
+  const gimmicks = (Array.isArray(data.gimmicks) ? data.gimmicks : []).map((g, i) => {
+    const where = `${i + 1}번째 기믹`;
+    if (!GIMMICKS.includes(g.type)) throw new Error(`${where}: type 이름 오류 (${g.type})`);
+    const a = unit === 'beat' ? g.beat : g.time;
+    const b = unit === 'beat' ? g.end : g.endTime;
+    if (typeof a !== 'number' || typeof b !== 'number') throw new Error(`${where}: 시작·끝 숫자가 없음`);
+    if (b <= a) throw new Error(`${where}: 끝이 시작보다 뒤여야 함`);
+    if (g.type === 'speed' && !(typeof g.x === 'number' && g.x > 0)) throw new Error(`${where}: 변속 x는 0보다 큰 숫자`);
+    const { beat, end, time, endTime, ...rest } = g;
+    const toMs = (v) => (unit === 'beat' ? beatSec(v) : v) * 1000;
+    return { ...rest, time: toMs(a), endTime: toMs(b) };
+  }).sort((a, b) => a.time - b.time);
   return {
+    gimmicks,                              // 기믹 구간 (Day 36) [{ type, time, endTime(ms), ...강도 }]
     guides,                                // 튜토리얼 안내 (Day 26)
     endText: typeof data.endText === 'string' ? data.endText : '',
     title: data.title ?? '',

@@ -73,6 +73,9 @@ export const config = {
   latency: { rangeMs: 300, stepMs: 5 },
   // 보정 화면 (?calib=1, Day 17 보완): rounds번 반복. 한 번에 intervalMs 간격으로 삑 clicks번 들려주고,
   // 그다음 박자(다른 소리 targetFreq, 똑똑똑띡)에 탭. 사이에 restBeats박 쉼. tapWindowMs 안의 탭만 인정. 평균을 보정값으로
+  // 기믹 (Day 36, js/game/timeline.js): 변속이 시작·끝날 때 이 시간(ms) 동안 자연스럽게 바뀜(0이면 뚝),
+  //  바뀌는 동안 스크롤 맵에 점을 찍는 간격(ms)
+  gimmick: { rampMs: 500, sampleMs: 50 },
   // 일시정지 (Day 22): holdMs 동안 길게 눌러야 멈춤(0이면 누르는 순간 바로, Day 22 보완), 이어하기 전 countdownSec초 세기,
   // gapMs 넘게 화면이 멈췄다 돌아오면 자동 일시정지
   pause: { holdMs: 0, countdownSec: 3, gapMs: 500 },

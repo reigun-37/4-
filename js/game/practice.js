@@ -28,8 +28,12 @@ export function cutSection(chart, from, to, beatsPerBar) {
     if (n.type === 'long') Object.assign(out, { endTime: n.endTime - t0, ticks: n.ticks.map((t) => t - t0) });
     return out;
   });
+  // 기믹 (Day 36): 구간과 겹치는 것만 남기고 같이 당김 (구간 앞에서 시작한 기믹은 구간 시작부터 걸려 있음)
+  const gimmicks = (chart.gimmicks ?? []).filter((g) => g.endTime > t0 && g.time < t1)
+    .map((g) => ({ ...g, time: g.time - t0, endTime: g.endTime - t0 }));
   return {
     ...chart,
+    gimmicks,
     offset: chart.offset - t0 / 1000,
     beatMs: (b) => chart.beatMs(b) - t0,
     notes,

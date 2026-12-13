@@ -4,6 +4,7 @@
 
 import { Judge } from './judge.js';
 import { ScrollMap } from './scrollmap.js';
+import { GimmickTimeline } from './timeline.js';
 import { DemoSpawner } from './demo.js';
 import { AutoPlayer } from './autoplay.js';
 import { loadChart, parseChart, chartKey } from '../chart/chart.js';
@@ -20,7 +21,8 @@ export class ChartPlay {
     this.notes = [];                  // { key, time, judged(판정 이름, 없으면 아직) } (+ 롱노트 칸)
     this.judge = new Judge(config);   // 판정·콤보·점수 (롱노트 틱·끝 포함)
     this.flashes = [];                // 맞힌 노트 번쩍임 { key, at, soft }
-    this.scroll = new ScrollMap();    // 지금은 배속 1 하나. Day 37에 변속·정지 구간이 들어온다
+    this.scroll = new ScrollMap();    // 노트 화면 위치 (배속 1). 채보를 시작하면 기믹 타임라인의 것으로 바뀜 (Day 36)
+    this.timeline = null;             // 기믹 타임라인 (Day 36, js/game/timeline.js)
     this.demo = new DemoSpawner(config.demo);
     this.demoOn = opts.demoMode;
     this.bot = new AutoPlayer(config.autoplay);
@@ -68,6 +70,9 @@ export class ChartPlay {
       }
       return note;
     });
+    // 기믹 타임라인 (Day 36): 채보의 기믹 구간을 게임 시각으로. 노트 화면 위치는 이 스크롤 맵으로 (판정 시각은 그대로)
+    this.timeline = new GimmickTimeline(c.gimmicks, this.startAt, this.config.gimmick);
+    this.scroll = this.timeline.scroll;
     this.judge.reset();
     this.judge.showTickText = this.opts.tickText;
     this.judge.setTotal(Judge.unitCount(this.notes));

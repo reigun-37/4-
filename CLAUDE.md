@@ -64,7 +64,7 @@
 
 ## 파일 구조
 
-현재 (Day 34):
+현재 (Day 36):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -98,7 +98,8 @@ data/themes.json      화면 테마(Day 19): a 네온 사이버(기본)·b 신�
 js/game/theme.js      테마 읽기·확인 (면 색은 layout.json 대신 테마 색, 6키는 테마의 six 두 색을 레인마다 번갈아)
 js/menu.js            메뉴 화면(주소 뒤에 아무것도 없을 때, Day 20 임시): 시작(4면/6키)·곡 선택(songs.json, 최고 기록 한 줄, 연습 모드 켜기와 구간 고르기)·설정·크레딧. 게임은 ?play=1&song=…&chart=…(&mode=6)(&auto=1)
 js/settings.js        설정 저장·읽기(localStorage, Day 20 임시, Day 23 추가): 테마·빛 번짐·노트 속도(숫자식)·음악/효과음 크기·레인 구분 보조. 주소 뒤 시험 옵션이 있으면 그쪽이 먼저
-js/game/scrollmap.js  스크롤 맵: 시간 → 노트 화면 위치 (변속·정지 구간을 넣을 수 있는 구조)
+js/game/scrollmap.js  스크롤 맵: 시간 → 노트 화면 위치 (배속 점 목록, 점 사이는 배속이 곧게 바뀜)
+js/game/timeline.js   기믹 타임라인 (Day 36): 채보 gimmicks → 스크롤 맵(변속, 시작·끝 0.5초 자연스럽게, 겹치면 곱함), 지금 걸린 기믹 목록. Day 37~40 기믹을 여기에 붙임
 js/game/clock.js      게임 시계 (오디오 재생 시각 기준, 소리 켜기 전엔 화면 시계)
 js/game/demo.js       데모 모드(?demo=1): 박자에 맞춰 노트를 계속 만듦 (0.5초 간격, 10번째마다 동시 노트)
 js/game/judge.js      판정·콤보·점수·게이지 계산 (그리기와 분리)
@@ -134,7 +135,6 @@ fonts/                영문·숫자 글꼴 Orbitron(Day 21, OFL 라이선스 �
 앞으로 추가될 구조 (계획서 기준, 해당 Day에 만든다):
 
 ```
-js/game/timeline.js   기믹 타임라인 (Day 36~)
 songs/<곡>/           음원 + chart*.json (곡 1개 = 폴더 1개)
 manifest.webmanifest, sw.js, icons/   PWA (Day 46)
 ```

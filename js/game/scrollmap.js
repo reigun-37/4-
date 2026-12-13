@@ -2,30 +2,41 @@
 // 노트 화면 위치는 "노트 시각의 스크롤 위치 - 지금 스크롤 위치"로만 계산한다 (설계 원칙 4).
 // 판정 시각은 채보의 시간값 그대로 쓰고, 이 맵은 화면 위치(연출)에만 쓴다.
 //
-// 구간 목록 [{ time, speed }]: time(ms)부터 speed 배속으로 흐른다.
-//  - speed 1 = 보통, 2 = 두 배 빠름, 0 = 정지, 음수 = 역주행 (Day 37 기믹에서 사용)
-//  - 지금(Day 2)은 구간이 하나(배속 1)뿐이라 스크롤 위치 = 시간.
+// 점 목록 [{ time, speed }]: 그 시각의 배속. 두 점 사이는 배속이 곧게(직선으로) 바뀐다 (Day 36: 변속이 0.5초 동안 자연스럽게)
+//  - speed 1 = 보통, 2 = 두 배 빠름, 0 = 정지, 음수 = 역주행
+//  - 첫 점보다 앞, 마지막 점보다 뒤는 그 점의 배속 그대로
+//  - 배속을 뚝 바꾸고 싶으면 같은 시각에 점 두 개를 넣는다
+//  - 점이 하나(배속 1)뿐이면 스크롤 위치 = 시간
 
 export class ScrollMap {
-  constructor(segments = [{ time: 0, speed: 1 }]) {
-    this.setSegments(segments);
+  constructor(points = [{ time: 0, speed: 1 }]) {
+    this.setPoints(points);
   }
 
-  setSegments(segments) {
-    const segs = [...segments].sort((a, b) => a.time - b.time);
-    // 각 구간 시작점의 스크롤 위치를 미리 쌓아 둔다 (첫 구간 시작점 = 0)
-    let pos = 0;
-    this.segs = segs.map((s, i) => {
-      if (i > 0) pos += (s.time - segs[i - 1].time) * segs[i - 1].speed;
-      return { time: s.time, speed: s.speed, pos };
+  setPoints(points) {
+    const pts = [...points].sort((a, b) => a.time - b.time);
+    // 각 점의 스크롤 위치를 미리 쌓아 둔다 (첫 점 = 첫 점의 시각). 두 점 사이 거리 = 시간 × 평균 배속
+    let pos = pts[0].time;
+    this.pts = pts.map((p, i) => {
+      if (i > 0) pos += ((p.time - pts[i - 1].time) * (p.speed + pts[i - 1].speed)) / 2;
+      return { time: p.time, speed: p.speed, pos };
     });
   }
 
-  // 시간 t(ms)의 스크롤 위치. 첫 구간보다 앞은 첫 구간 배속으로 거꾸로 잰다
+  // 시간 t(ms)의 스크롤 위치
   pos(t) {
-    const segs = this.segs;
-    let i = segs.length - 1;
-    while (i > 0 && segs[i].time > t) i--;
-    return segs[i].pos + (t - segs[i].time) * segs[i].speed;
+    const p = this.pts;
+    if (t <= p[0].time) return p[0].pos + (t - p[0].time) * p[0].speed;
+    // t보다 앞에 있는 마지막 점 찾기 (반씩 나눠 찾기, 점이 많아도 빠르게)
+    let lo = 0, hi = p.length - 1;
+    if (t >= p[hi].time) return p[hi].pos + (t - p[hi].time) * p[hi].speed;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (p[mid].time <= t) lo = mid; else hi = mid;
+    }
+    const a = p[lo], b = p[hi];
+    const dt = t - a.time;
+    const v = b.time > a.time ? a.speed + ((b.speed - a.speed) * dt) / (b.time - a.time) : a.speed;
+    return a.pos + (dt * (a.speed + v)) / 2;
   }
 }
