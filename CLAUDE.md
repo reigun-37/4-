@@ -36,7 +36,7 @@
 - 하루에 목표 하나. 계획서 5장의 Day 순서를 따른다
 - 작업이 끝나면 커밋하고 커밋 메시지에 일차를 적는다 (예: `Day 5 자동 플레이 봇`)
 - 화면 아래쪽 버전 표시(`index.html`의 `<meta name="build">`, `js/config.js`의 `VERSION`이 이 값을 읽음)를 그날 Day로 바꿔서, 폰에서 새 버전이 반영됐는지 바로 알 수 있게 한다. 이 값이 바뀌어야 폰이 새 버전을 자동으로 불러온다
-- 새 JS·CSS 파일을 만들면 `index.html`의 `FILES` 목록에 추가한다 (새 버전 자동 불러오기 대상)
+- 새 JS·CSS 파일을 만들면 `index.html`의 `FILES` 목록에 추가한다 (새 버전 자동 불러오기 대상). 게임에 쓰는 새 파일(JS·JSON 등)은 `sw.js`의 `CORE` 목록에도 추가한다 (인터넷 없이 실행, Day 46)
 - 7일 단위 점검일(Day 7, 14, 21 …)은 밀리지 않게 유지
 
 ## 핵심 설계 원칙 (처음부터 지킬 것)
@@ -64,7 +64,7 @@
 
 ## 파일 구조
 
-현재 (Day 43):
+현재 (Day 46):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -130,6 +130,9 @@ js/editor/player.js   곡 재생 (1배는 오디오 시계 기준, 느리게는 
 js/editor/testbeat.js 시험 비트 만들기 (config.editor.testBeat의 정답 BPM·오프셋)
 js/editor/draw.js     에디터 타임라인 그리기 (아래→위로 흐름, 칸×박자 격자, 노트·롱노트, 다른 면 노트 표시, 면 띠, 파형, BPM 바뀌는 점)
 fonts/                영문·숫자 글꼴 Orbitron(Day 21, OFL 라이선스 파일 포함). css의 TBDisplay 이름으로 로고·판정 글자·콤보·점수에만. 한글은 기본 글꼴
+manifest.webmanifest  앱처럼 설치 (Day 46 PWA): 이름 TURNBEAT, 전체 화면, 세로 고정, 아이콘
+sw.js                 서비스 워커 (Day 46): 인터넷이 되면 최신 파일 먼저(보관본도 바꿈), 안 되면 보관본. 처음 설치 때 CORE 목록을 받아 둠
+icons/                앱 아이콘 (Day 46): 192·512·maskable 512·apple-touch-icon 180. 노트가 소실점에서 내려오는 모습
 .nojekyll             GitHub Pages가 파일을 그대로 배포하도록
 ```
 
@@ -137,5 +140,4 @@ fonts/                영문·숫자 글꼴 Orbitron(Day 21, OFL 라이선스 �
 
 ```
 songs/<곡>/           음원 + chart*.json (곡 1개 = 폴더 1개)
-manifest.webmanifest, sw.js, icons/   PWA (Day 46)
 ```
