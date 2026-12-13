@@ -64,7 +64,7 @@
 
 ## 파일 구조
 
-현재 (Day 26):
+현재 (Day 27):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -76,6 +76,7 @@ js/game/result.js     결과 화면 (Day 24): 랭크 계산(SSS·S~D, 실패 F),
 js/game/songs.js      곡 목록 읽기·확인 (Day 25): songs/songs.json, 곡당 채보 최대 10개, 난이도 1~100. 주소 ?song=…&chart=… 로 채보 파일 찾기
 js/game/records.js    최고 기록 (Day 25): 채보마다 최고 점수·랭크·풀콤보를 폰에 저장. 자동 플레이·실패한 판은 안 넣음
 js/game/tutorial.js   튜토리얼 (Day 26): 안내 박자의 노트가 반쯤 오면 멈추고 안내(계속·건너뛰기), 끝 안내(다시 하기·메뉴로). 실패 없음, 기록 안 남김. 메뉴 아래 버튼(?tutorial=1, 6키는 &mode=6)
+js/game/practice.js   연습 모드 (Day 27): 마디(4박) 단위 구간 계산, 고른 구간만 남겨 앞당기기. ?practice=1&from=…&to=…. 실패 없음, 기록 안 남김, 끝 화면 메인 메뉴·다시 하기·구간 다시 고르기
 songs/tutorial/       튜토리얼 채보 tutorial-4.json(4면: 탭·롱노트·폰 돌려 잡기)·tutorial-6.json(6키: 탭·롱노트). "guides"·"endText" 칸 (Day 26)
 songs/songs.json      곡 목록 (Day 25): 지금은 "시험 곡"(songs/test) 하나에 시험 채보 4개. "suno": true인 곡은 크레딧에 제목과 "Suno 사용"
 js/game/play.js       채보 진행: 채보 읽기·시작·멈춤, 판정 연결, 자동 플레이, 데모 노트 (Day 9 분리)
@@ -94,7 +95,7 @@ js/calib.js           소리 지연 보정 화면(?calib=1): 똑똑똑 듣고 4�
 js/game/latency.js    지연 보정값 저장·읽기(localStorage, ±300ms·5ms 단위). 게임 시계 latencyMs로 판정·노트 위치를 함께 옮김 (Day 17)
 data/themes.json      화면 테마(Day 19): a 네온 사이버(기본)·b 신스웨이브·d 몽환 밤하늘. 바탕 그라데이션·면 색·빛 번짐·별·가운데 빛. ?theme=b|d, ?glow=0
 js/game/theme.js      테마 읽기·확인 (면 색은 layout.json 대신 테마 색, 6키는 테마의 six 두 색을 레인마다 번갈아)
-js/menu.js            메뉴 화면(주소 뒤에 아무것도 없을 때, Day 20 임시): 시작(4면/6키)·곡 선택(songs.json, 최고 기록 한 줄)·설정·크레딧. 게임은 ?play=1&song=…&chart=…(&mode=6)(&auto=1)
+js/menu.js            메뉴 화면(주소 뒤에 아무것도 없을 때, Day 20 임시): 시작(4면/6키)·곡 선택(songs.json, 최고 기록 한 줄, 연습 모드 켜기와 구간 고르기)·설정·크레딧. 게임은 ?play=1&song=…&chart=…(&mode=6)(&auto=1)
 js/settings.js        설정 저장·읽기(localStorage, Day 20 임시, Day 23 추가): 테마·빛 번짐·노트 속도(숫자식)·음악/효과음 크기·레인 구분 보조. 주소 뒤 시험 옵션이 있으면 그쪽이 먼저
 js/game/scrollmap.js  스크롤 맵: 시간 → 노트 화면 위치 (변속·정지 구간을 넣을 수 있는 구조)
 js/game/clock.js      게임 시계 (오디오 재생 시각 기준, 소리 켜기 전엔 화면 시계)

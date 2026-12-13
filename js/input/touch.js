@@ -82,7 +82,7 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
     }
     // 결과 화면 (Day 24): 버튼만 받음
     if (play.status === 'done' && !play.opts.demoMode) {
-      const b = hitResultButton(state.layout, p.x, p.y);
+      const b = hitResultButton(state.resultButtons, p.x, p.y);
       if (b) { audio.unlock().catch(() => {}); hitSound.tap(); onResultButton(b.id); }
       return;
     }

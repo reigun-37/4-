@@ -61,7 +61,7 @@ export function statusText(play, opts, soundReady = true) {
     return test + (play.demoOn ? '데모 중 · 가운데 누르면 멈춤' : '데모 멈춤 · 가운데 누르면 시작') + ` · ${opts.travelMs / 1000}초`;
   }
   const c = play.chart;
-  const name = c ? `${c.name} · 난이도 ${c.difficulty}` : '';
+  const name = c ? `${c.name} · ${opts.practice ? `연습 ${opts.practice.from}~${opts.practice.to}마디` : `난이도 ${c.difficulty}`}` : '';
   const auto = test + (opts.autoMode ? '자동 플레이 · ' : '');
   switch (play.status) {
     case 'loading': return '채보 불러오는 중…';
@@ -87,7 +87,8 @@ export function resultText(play, config, opts) {
   const acc = accuracy(j);
   const c = play.chart;
   return {
-    title: c ? `${c.name} · Lv.${c.difficulty}` : '',
+    title: c ? (opts.practice ? `${c.name} · 연습 ${opts.practice.from}~${opts.practice.to}마디` : `${c.name} · Lv.${c.difficulty}`) : '',
+    practice: !!opts.practice,           // 연습 모드 (Day 27): 랭크·점수 대신 "연습 끝"
     auto: opts.autoMode,                 // 자동 플레이로 끝낸 결과면 "자동 플레이" 표시
     failed: j.failed,
     rank: rankOf(j, Number(acc), config.rank),

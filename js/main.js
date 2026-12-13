@@ -17,7 +17,7 @@ import { ChartPlay } from './game/play.js';
 import { updateView, statusText, resultText } from './game/view.js';
 import { setupTouch } from './input/touch.js';
 import { PauseControl } from './game/pause.js';
-import { resultButtons } from './game/result.js';
+import { resultButtons, RESULT_ITEMS, PRACTICE_ITEMS } from './game/result.js';
 import { loadLatency } from './game/latency.js';
 import { loadTheme } from './game/theme.js';
 import { loadSettings, speedToTravelMs } from './settings.js';
@@ -58,6 +58,11 @@ opts.sixMode = params.get('mode') === '6';
 opts.autoMode = !opts.demoMode && params.get('auto') === '1';
 // 튜토리얼 (Day 26): ?tutorial=1 (6키는 &mode=6). 안내 때 잠깐 멈춤, 실패 없음, 기록 안 남김
 opts.tutorial = !opts.demoMode && params.get('tutorial') === '1';
+// 연습 모드 (Day 27): ?practice=1&from=시작마디&to=끝마디. 고른 구간만, 실패 없음, 기록 안 남김
+if (!opts.demoMode && !opts.tutorial && params.get('practice') === '1') {
+  const from = Math.max(1, Math.floor(Number(params.get('from')) || 1));
+  opts.practice = { from, to: Math.max(from, Math.floor(Number(params.get('to')) || from)) };
+}
 const renderer = opts.sixMode ? new Canvas2DSixRenderer(canvas) : new Canvas2DRenderer(canvas);
 // 어떤 채보를 열지 (Day 25): 곡 목록(songs/songs.json)에서 ?song=곡&chart=채보 로 찾음.
 // 없으면 시험 곡(test)의 기본 채보 (4면 beat, 6키 six). 예전 주소 ?chart=long, ?chart=turn 도 그대로 열림
@@ -136,7 +141,7 @@ if (state.fatal) {
   window.addEventListener('resize', drawError);
 } else {
   const play = new ChartPlay(config, opts, clock, audio, hitSound);
-  play.judge.noFail = opts.tutorial; // 튜토리얼은 실패 없음 (Day 26)
+  play.judge.noFail = opts.tutorial || !!opts.practice; // 튜토리얼(Day 26)·연습 모드(Day 27)는 실패 없음
   const tutorial = opts.tutorial ? new Tutorial(config.tutorial) : null;
 
   function relayout() {
@@ -169,6 +174,13 @@ if (state.fatal) {
   function onResultButton(id) {
     if (id === 'retry') play.start(clock.now());
     else if (id === 'songs') { sessionStorage.setItem('tb.menu', 'songs'); location.href = './'; }
+    // 연습 모드 (Day 27): 메인 메뉴, 구간 다시 고르기(같은 채보의 구간 고르기 화면으로)
+    else if (id === 'menu') location.href = './';
+    else if (id === 'reselect') {
+      sessionStorage.setItem('tb.menu', 'practice');
+      sessionStorage.setItem('tb.practice', JSON.stringify({ song: songId, chart: chartId, ...opts.practice }));
+      location.href = './';
+    }
   }
   // 튜토리얼 안내 버튼 (Day 26): 계속 = 3·2·1 뒤 이어서, 건너뛰기·메뉴로 = 메뉴, 다시 하기 = 처음부터
   function onGuideButton(id) {
@@ -190,7 +202,7 @@ if (state.fatal) {
   function recordResult(res) {
     if (recorded) return;
     recorded = true;
-    if (opts.autoMode || opts.tutorial || res.failed) return;
+    if (opts.autoMode || opts.tutorial || opts.practice || res.failed) return;
     const j = play.judge;
     saveRecord(recordId(songId, chartId), { score: j.score, rank: res.rank, fullCombo: j.total > 0 && j.maxCombo === j.total });
   }
@@ -234,7 +246,7 @@ if (state.fatal) {
     state.pauseTarget = play.status === 'playing' && !pause.active ? { ...pause.target(state.layout), p: pause.holdProgress() } : null;
     // 끝나면 결과 화면 (Day 24): 랭크·점수·판정별 개수·버튼
     state.result = play.status === 'done' && !tutorial ? resultText(play, config, opts) : null;
-    state.resultButtons = state.result ? resultButtons(state.layout) : null;
+    state.resultButtons = state.result ? resultButtons(state.layout, opts.practice ? PRACTICE_ITEMS : RESULT_ITEMS) : null;
     if (state.result) recordResult(state.result); else if (play.status === 'playing') recorded = false;
     renderer.draw(state);
     requestAnimationFrame(frame);

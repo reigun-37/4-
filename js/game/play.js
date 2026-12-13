@@ -7,6 +7,7 @@ import { ScrollMap } from './scrollmap.js';
 import { DemoSpawner } from './demo.js';
 import { AutoPlayer } from './autoplay.js';
 import { loadChart, chartKey } from '../chart/chart.js';
+import { cutSection } from './practice.js';
 
 export class ChartPlay {
   // opts: { demoMode, autoMode, tickText, travelMs }
@@ -41,7 +42,9 @@ export class ChartPlay {
         if (n.time <= (busyUntil.get(k) ?? -Infinity)) throw new Error(`${i + 1}번째 노트(시간순): 같은 레인의 롱노트와 겹침`);
         if (n.type === 'long') busyUntil.set(k, n.endTime);
       }
-      this.chart = chart;
+      // 연습 모드 (Day 27): 고른 마디 구간만 남김
+      const p = this.opts.practice;
+      this.chart = p ? cutSection(chart, p.from, p.to, this.config.practice.beatsPerBar) : chart;
       this.status = 'ready';
     }).catch((e) => {
       this.chartError = e.message;

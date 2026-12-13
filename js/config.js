@@ -31,6 +31,8 @@ export const config = {
   //  (예전 longChart·turnChart·sixChart·testChart 칸은 이 파일로 옮김)
   songsFile: 'songs/songs.json',
   // 튜토리얼 (Day 26): 메뉴 아래 "튜토리얼" 버튼 (?tutorial=1). 안내 박자의 노트가 freezeAt(0.5 = 반쯤) 왔을 때 잠깐 멈춤
+  // 연습 모드 (Day 27): 구간은 마디 단위 (1마디 = beatsPerBar박). 구간 고르기 « » 버튼은 bigStep마디씩
+  practice: { beatsPerBar: 4, bigStep: 4 },
   tutorial: { freezeAt: 0.5, four: 'songs/tutorial/tutorial-4.json', six: 'songs/tutorial/tutorial-6.json' },
   // 화면 테마 파일 (Day 19): 색·빛 번짐·별. 면 색은 layout.json 대신 여기 테마 색을 씀
   themeFile: 'data/themes.json',

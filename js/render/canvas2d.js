@@ -467,18 +467,28 @@ export class Canvas2DRenderer {
       ctx.fillText('FAIL', lx, h * Y.fail);
       ctx.shadowBlur = 0;
     }
-    ctx.fillStyle = res.failed ? FAIL : '#fff';
-    ctx.font = font(rankPx, true, true);
-    ctx.shadowColor = res.failed ? FAIL : accent;
-    ctx.shadowBlur = this.glow * 1.5;
-    ctx.fillText(res.rank, lx, h * Y.rank);
-    ctx.shadowColor = res.failed ? FAIL : accent2;
-    ctx.shadowBlur = this.glow * 0.8;
-    ctx.fillText(res.rank, lx, h * Y.rank);
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#fff';
-    ctx.font = font(size * (wide ? 0.085 : 0.075), true, true);
-    ctx.fillText(res.score, lx, h * Y.score);
+    if (res.practice) {
+      // 연습 모드 (Day 27): 랭크·점수 대신 "연습 끝"만. 정확도·판정별 개수는 아래 그대로
+      ctx.fillStyle = '#fff';
+      ctx.font = font(size * (wide ? 0.1 : 0.09), true);
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = this.glow;
+      ctx.fillText('연습 끝', lx, h * (Y.rank + Y.score) / 2);
+      ctx.shadowBlur = 0;
+    } else {
+      ctx.fillStyle = res.failed ? FAIL : '#fff';
+      ctx.font = font(rankPx, true, true);
+      ctx.shadowColor = res.failed ? FAIL : accent;
+      ctx.shadowBlur = this.glow * 1.5;
+      ctx.fillText(res.rank, lx, h * Y.rank);
+      ctx.shadowColor = res.failed ? FAIL : accent2;
+      ctx.shadowBlur = this.glow * 0.8;
+      ctx.fillText(res.rank, lx, h * Y.rank);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fff';
+      ctx.font = font(size * (wide ? 0.085 : 0.075), true, true);
+      ctx.fillText(res.score, lx, h * Y.score);
+    }
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.font = font(size * (wide ? 0.045 : 0.038));
     ctx.fillText(`정확도 ${res.accuracy}% · 최대 콤보 ${res.combo}`, lx, h * Y.line);
@@ -506,9 +516,9 @@ export class Canvas2DRenderer {
     cell('느림', res.slow, '255,150,110', 1, 1);
     ctx.textAlign = 'center';
 
-    // 버튼: 다시 하기(강조), 곡 선택
-    for (const [i, b] of state.resultButtons.entries()) {
-      const main = i === 0;
+    // 버튼: 다시 하기(강조), 곡 선택 (연습 모드는 메인 메뉴·다시 하기·구간 다시 고르기)
+    for (const b of state.resultButtons) {
+      const main = !!b.main;
       ctx.beginPath();
       ctx.roundRect(b.x, b.y, b.w, b.h, b.h * 0.3);
       ctx.fillStyle = main ? hexA(accent, 0.18) : 'rgba(255,255,255,0.06)';
@@ -520,6 +530,8 @@ export class Canvas2DRenderer {
       ctx.shadowBlur = 0;
       ctx.fillStyle = '#fff';
       ctx.font = font(b.h * 0.38, true);
+      const tw = ctx.measureText(b.label).width; // 글자가 버튼보다 길면 줄여서 (Day 27 연습 모드 버튼)
+      if (tw > b.w * 0.9) ctx.font = font((b.h * 0.38 * b.w * 0.9) / tw, true);
       ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2);
     }
     ctx.fillStyle = 'rgba(255,255,255,0.25)';

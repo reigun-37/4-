@@ -10,6 +10,7 @@ import { AudioEngine } from './audio/audio.js';
 
 import { loadSongs } from './game/songs.js';
 import { loadRecords, recordId } from './game/records.js';
+import { barInfo } from './game/practice.js';
 
 // 곡 목록 (Day 25): songs/songs.json에서 읽음. 지금은 "시험 곡" 하나에 시험 채보 4개
 let songs = [];
@@ -45,6 +46,7 @@ const theme = () => themes[settings.theme] ?? themes.a ?? { background: ['#05010
 const MODE_KEY = 'rhythm4.mode';
 let mode = localStorage.getItem(MODE_KEY) === '6' ? 6 : 4;
 let auto = false;
+let practice = false; // 연습 모드 (Day 27): 켜고 채보를 누르면 구간 고르기 화면
 
 document.getElementById('game').style.display = 'none';
 document.body.style.touchAction = 'pan-y'; // 메뉴는 위아래로 밀어 볼 수 있게 (게임 화면은 막아 둠)
@@ -141,17 +143,69 @@ const screens = {
       <div class="note">${songsError ? `곡 목록 오류: ${songsError}` : '아직 곡이 없어서 시험 곡만 있어요. 곡이 들어오면 여기에 곡과 채보(최대 10개)가 나와요.'}</div>
       ${list}
       <div class="row"><span>자동 플레이로 보기</span><div class="ctl"><button class="sm ${auto ? 'on' : ''}" data-auto>${auto ? '켜짐' : '꺼짐'}</button></div></div>
+      <div class="row"><span>연습 모드 <span style="display:block;opacity:.5;font-size:12px">구간을 골라 연습 (실패 없음, 기록 안 남음)</span></span><div class="ctl"><button class="sm ${practice ? 'on' : ''}" data-practice>${practice ? '켜짐' : '꺼짐'}</button></div></div>
       <div class="note">곡을 누르면 2초 뒤 시작해요. 게임 중 일시정지는 4면은 가운데 원, 6키는 오른쪽 위 버튼을 눌러요. 최고 기록은 직접 쳐서 성공한 판만 남아요.</div>
       ${ver}`);
     on('[data-go]', (e) => go(e.currentTarget.dataset.go));
     on('[data-auto]', () => { auto = !auto; go('songs'); });
+    on('[data-practice]', () => { practice = !practice; go('songs'); });
     on('[data-chart]', (e) => {
       const { song, chart } = e.currentTarget.dataset;
+      if (practice) { screens.practice({ song, chart }); return; }
       const q = new URLSearchParams({ play: '1', song, chart });
       if (mode === 6) q.set('mode', '6');
       if (auto) q.set('auto', '1');
       startGame(q);
     });
+  },
+
+  // 연습 모드 구간 고르기 (Day 27): 시작·끝 마디를 « ‹ › »로 (‹ › 1마디, « » config.practice.bigStep마디)
+  async practice(sel) {
+    const song = songs.find((s) => s.id === sel.song);
+    const c = song?.charts.find((x) => x.id === sel.chart);
+    if (!c) { go('songs'); return; }
+    let raw;
+    try { raw = await (await fetch(`${song.folder}/${c.file}`, { cache: 'no-cache' })).json(); } catch (e) { raw = null; }
+    const { beatsPerBar, bigStep } = config.practice;
+    if (!raw || !(raw.bpm > 0)) {
+      html(`<button class="back" data-go="songs">‹ 뒤로</button><div class="h">연습 모드</div><div class="note">이 채보는 연습 모드를 쓸 수 없어요 (박자 단위 채보만).</div>${ver}`);
+      on('[data-go]', (e) => go(e.currentTarget.dataset.go));
+      return;
+    }
+    const bars = barInfo(raw, 1, 1, beatsPerBar).bars;
+    let from = Math.min(bars, Math.max(1, sel.from ?? 1));
+    let to = Math.min(bars, Math.max(from, sel.to ?? bars));
+    const t = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+    const draw = () => {
+      const info = barInfo(raw, from, to, beatsPerBar);
+      html(`
+        <button class="back" data-go="songs">‹ 뒤로</button>
+        <div class="h">연습 모드 · ${mode === 6 ? '가로 6키' : '4면'}</div>
+        <div class="note">${song.title} · ${c.name} (전체 ${bars}마디)</div>
+        <div class="row"><span>시작 마디</span><div class="ctl">${step('from', bigStep, 1)}<b style="min-width:42px">${from}</b>${step('from', bigStep, 1, true)}</div></div>
+        <div class="row"><span>끝 마디</span><div class="ctl">${step('to', bigStep, 1)}<b style="min-width:42px">${to}</b>${step('to', bigStep, 1, true)}</div></div>
+        <div class="note">${from}~${to}마디 · ${t(info.startSec)}~${t(info.endSec)} · 노트 ${info.count}개${info.count ? '' : '<br>이 구간에는 노트가 없어요'}</div>
+        <button class="btn" data-start ${info.count ? '' : 'disabled style="opacity:.4"'}>연습 시작</button>
+        <div class="row"><span>자동 플레이로 보기</span><div class="ctl"><button class="sm ${auto ? 'on' : ''}" data-auto>${auto ? '켜짐' : '꺼짐'}</button></div></div>
+        <div class="note">1마디 = ${beatsPerBar}박. ‹ › 1마디씩, « » ${bigStep}마디씩. 실패 없음, 기록 안 남음.</div>
+        ${ver}`);
+      on('[data-go]', (e) => go(e.currentTarget.dataset.go));
+      on('[data-auto]', () => { auto = !auto; draw(); });
+      on('[data-step]', (e) => {
+        const { step: key, d } = e.currentTarget.dataset;
+        if (key === 'from') { from = Math.min(bars, Math.max(1, from + Number(d))); to = Math.max(to, from); }
+        else { to = Math.min(bars, Math.max(1, to + Number(d))); from = Math.min(from, to); }
+        draw();
+      });
+      on('[data-start]', () => {
+        if (!info.count) return;
+        const q = new URLSearchParams({ play: '1', song: song.id, chart: c.id, practice: '1', from: String(from), to: String(to) });
+        if (mode === 6) q.set('mode', '6');
+        if (auto) q.set('auto', '1');
+        startGame(q);
+      });
+    };
+    draw();
   },
 
   settings() {
@@ -211,6 +265,12 @@ const screens = {
 
 applyTheme();
 // 결과 화면에서 "곡 선택"을 누르고 왔으면 곡 선택 화면부터 (Day 24)
-const first = sessionStorage.getItem('tb.menu') === 'songs' ? 'songs' : 'start';
+// 연습 모드 끝 화면에서 "구간 다시 고르기"를 누르고 왔으면 그 채보의 구간 고르기 화면부터 (Day 27)
+const first = sessionStorage.getItem('tb.menu');
 sessionStorage.removeItem('tb.menu');
-go(first);
+if (first === 'practice') {
+  let sel = null;
+  try { sel = JSON.parse(sessionStorage.getItem('tb.practice')); } catch (e) { /* 없으면 곡 선택 */ }
+  practice = true;
+  if (sel) screens.practice(sel); else go('songs');
+} else go(first === 'songs' ? 'songs' : 'start');
