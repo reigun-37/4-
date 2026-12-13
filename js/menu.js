@@ -43,7 +43,7 @@ function applyTheme() {
   const glow = settings.glow ? 1 : 0;
   style.textContent = `
     .m{position:fixed;inset:0;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;align-items:center;gap:14px;padding:calc(28px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;color:#e6f0ff;font-family:system-ui,sans-serif;text-align:center}
-    .logo{font-size:46px;font-weight:900;letter-spacing:4px;color:#fff;text-shadow:0 0 ${10 * glow}px ${c1},0 0 ${26 * glow}px ${c2};margin-top:8vh}
+    .logo{font-family:'TBDisplay',system-ui;font-size:38px;font-weight:900;letter-spacing:3px;color:#fff;text-shadow:0 0 ${10 * glow}px ${c1},0 0 ${26 * glow}px ${c2};margin-top:8vh}
     .tag{font-size:13px;opacity:.6;letter-spacing:2px}
     .h{font-size:22px;font-weight:800;color:#fff;text-shadow:0 0 ${8 * glow}px ${c1}}
     .back{align-self:flex-start;font-size:16px;color:${c1};background:none;border:none;padding:4px 0}
@@ -54,15 +54,15 @@ function applyTheme() {
     .seg button.on{background:${c2};color:#0b0d14}
     .card{width:100%;max-width:340px;display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);text-align:left;color:#fff}
     .card .t{font-size:17px;font-weight:700}.card .s{font-size:12px;opacity:.6;margin-top:3px}
-    .chip{min-width:54px;padding:6px 8px;border-radius:10px;font-weight:800;font-size:15px;text-align:center;color:#0b0d14;background:${c1};box-shadow:0 0 ${8 * glow}px ${c1}}
+    .chip{font-family:'TBDisplay',system-ui;min-width:54px;padding:6px 8px;border-radius:10px;font-weight:800;font-size:15px;text-align:center;color:#0b0d14;background:${c1};box-shadow:0 0 ${8 * glow}px ${c1}}
     .row{width:100%;max-width:340px;display:flex;align-items:center;justify-content:space-between;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,.1);font-size:16px}
     .row .ctl{display:flex;align-items:center;gap:8px}
     .sm{min-width:44px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);color:#fff;font-size:16px;padding:0 10px}
     .sm.on{border-color:${c1};background:${c1};color:#0b0d14;font-weight:700}
     .note{font-size:12px;opacity:.5;line-height:1.6;max-width:340px}
     .ver{font-size:11px;opacity:.3;margin-top:auto}
-    .rank{font-size:72px;font-weight:900;color:#fff;text-shadow:0 0 ${14 * glow}px ${c1},0 0 ${30 * glow}px ${c2}}
-    .big{font-size:34px;font-weight:800;letter-spacing:2px}
+    .rank{font-family:'TBDisplay',system-ui;font-size:72px;font-weight:900;color:#fff;text-shadow:0 0 ${14 * glow}px ${c1},0 0 ${30 * glow}px ${c2}}
+    .big{font-family:'TBDisplay',system-ui;font-size:30px;font-weight:800;letter-spacing:2px}
     .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:15px;max-width:300px;width:100%;text-align:left}
     .grid b{float:right}
     a{color:${c1}}`;

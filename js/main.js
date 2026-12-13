@@ -30,6 +30,7 @@ const hitSound = new HitSound(audio, clock, config.hitSound);
 // 주소 뒤에 붙이는 시험 옵션
 const params = new URLSearchParams(location.search);
 // 노트 도달 시간: ?travel=500 처럼 붙이면 그 값(500~1500)으로 시험
+document.fonts?.load("bold 16px 'TBDisplay'").catch(() => {}); // 영문·숫자 글꼴 미리 불러오기 (Day 21)
 const settings = loadSettings(); // 메뉴 설정 (Day 20). 주소 뒤 시험 옵션이 있으면 그쪽이 먼저
 const travelParam = Number(params.get('travel') ?? settings.travelMs);
 const opts = {

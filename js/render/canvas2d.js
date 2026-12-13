@@ -360,21 +360,22 @@ export class Canvas2DRenderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    const font = (k, bold = false) => `${bold ? 'bold ' : ''}${Math.round(size * k)}px system-ui, sans-serif`;
+    // disp: 영문·숫자 글꼴 TBDisplay (Day 21, css/style.css). 한글이 들어간 글자는 기본 글꼴
+    const font = (k, bold = false, disp = false) => `${bold ? 'bold ' : ''}${Math.round(size * k)}px ${disp ? "'TBDisplay', " : ''}system-ui, sans-serif`;
     const hud = state.hud;
 
     // 원 위쪽: 판정 글자, 그 아래 빠름·느림
     if (hud && hud.judge) {
       const color = JUDGE_COLORS[hud.judge] || '255,255,255';
       ctx.fillStyle = `rgba(${color},${0.55 * hud.alpha})`;
-      ctx.font = font(0.075 * (1 + 0.12 * hud.pop), true);
+      ctx.font = font(0.07 * (1 + 0.12 * hud.pop), true, true);
       ctx.shadowColor = `rgb(${color})`;
       ctx.shadowBlur = this.glow * 0.8 * hud.alpha;
       ctx.fillText(hud.judge.toUpperCase(), cx, cy - r - size * 0.12);
       ctx.shadowBlur = 0;
       if (hud.timing) {
         ctx.fillStyle = `rgba(${hud.timing === 'fast' ? '120,180,255' : '255,150,110'},${0.5 * hud.alpha})`;
-        ctx.font = font(0.035, true);
+        ctx.font = font(0.032, true, true);
         ctx.fillText(hud.timing === 'fast' ? 'FAST' : 'SLOW', cx, cy - r - size * 0.06);
       }
     }
@@ -383,14 +384,14 @@ export class Canvas2DRenderer {
     if (state.result) {
       const res = state.result;
       ctx.fillStyle = res.good ? 'rgba(140,240,255,0.6)' : 'rgba(255,255,255,0.5)';
-      ctx.font = font(0.06, true);
+      ctx.font = font(0.055, true, true);
       ctx.fillText(res.title, cx, cy - r - size * 0.17);
       // 정확도 (Day 11): 제목 위에
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
       ctx.font = font(0.04, true);
       ctx.fillText(res.accuracy, cx, cy - r - size * 0.23);
       ctx.fillStyle = 'rgba(255,255,255,0.4)';
-      ctx.font = font(0.026, true);
+      ctx.font = font(0.022, true, true);
       ctx.fillText(res.line, cx, cy - r - size * 0.11);
       ctx.fillStyle = 'rgba(255,255,255,0.3)';
       ctx.font = font(0.024);
@@ -402,14 +403,14 @@ export class Canvas2DRenderer {
       if (hud.combo >= 2) {
         // 콤보 (Day 19 보완): 가운데 원 자리에 조금 더 크게, COMBO 글자는 원 바로 아래
         ctx.fillStyle = 'rgba(255,255,255,0.38)';
-        ctx.font = font(0.095, true);
+        ctx.font = font(0.09, true, true);
         ctx.fillText(String(hud.combo), cx, cy);
         ctx.fillStyle = 'rgba(255,255,255,0.22)';
-        ctx.font = font(0.025, true);
+        ctx.font = font(0.022, true, true);
         ctx.fillText('COMBO', cx, cy + r + size * 0.04);
       }
       ctx.fillStyle = 'rgba(255,255,255,0.3)';
-      ctx.font = font(0.04, true);
+      ctx.font = font(0.038, true, true);
       ctx.fillText(String(hud.score).padStart(7, '0'), cx, cy + r + size * 0.17);
     }
 

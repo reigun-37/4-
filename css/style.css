@@ -33,3 +33,12 @@ html, body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
   padding-left: env(safe-area-inset-left, 0px);
 }
+
+/* 영문·숫자 글꼴 (Day 21): 로고·판정 글자·콤보·점수에만 씀. 한글은 기본 글꼴.
+   글꼴을 바꾸려면 fonts/ 안의 파일만 바꾸면 됨 (이름 TBDisplay는 그대로). 라이선스: fonts/OFL-Orbitron.txt */
+@font-face {
+  font-family: 'TBDisplay';
+  src: url('../fonts/Orbitron.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}

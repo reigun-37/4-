@@ -63,7 +63,7 @@
 
 ## 파일 구조
 
-현재 (Day 20):
+현재 (Day 21):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -104,6 +104,7 @@ docs/layout-guide.md  배치 설정 쉬운 가이드 (사용자용, 코드 파�
 docs/plan.md          전체 개발 계획서
 docs/versions.md      Day별 버전 목록 (Day 끝날 때 한 줄 추가)
 docs/issues.md        불편한 점 목록 (점검일·플레이 테스트에서 나온 것, 나중에 고칠 것) (Day 14)
+fonts/                영문·숫자 글꼴 Orbitron(Day 21, OFL 라이선스 파일 포함). css의 TBDisplay 이름으로 로고·판정 글자·콤보·점수에만. 한글은 기본 글꼴
 .nojekyll             GitHub Pages가 파일을 그대로 배포하도록
 ```
 
