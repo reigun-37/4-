@@ -293,7 +293,7 @@ function frame() {
     const b = tempo.secToBeat(pos);
     const fb = Math.floor(b + 1e-6);
     $('posTime').textContent = fmtTime(pos);
-    $('posBar').textContent = `${fb >= 0 ? barText(fb) : '첫 박 전'} · / ${fmtTime(dur)}`;
+    $('posBar').textContent = `${fb >= 0 ? barText(fb) : '첫 박 전'}  ·  전체 ${fmtTime(dur)}`;
     if (!seeking) $('seek').value = String(dur ? Math.round((pos / dur) * 1000) : 0);
     if (curIndex() !== shownIndex) syncInputs();
   }
