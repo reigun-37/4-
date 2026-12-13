@@ -71,13 +71,14 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
   }
 
   // 판정 칸 (Day 13 보완): 선 하나 대신 레인마다 노트 크기에 맞춘 긴 네모 칸. 노트가 이 칸에 딱 겹칠 때 누르면 됨
-  //  칸 높이 = 노트 두께 × judgeBoxScale (data/layout6.json)
+  //  칸 높이 = 노트 두께 × judgeBoxScale (data/layout6.json). Day 31 보완: 아래쪽으로만 노트 두께 × judgeBoxDown 만큼 더 길게
   drawSixJudgeBoxes(layout, style, state) {
     const { ctx } = this;
-    const h = state.noteThickness * style.judgeBoxScale;
+    const h0 = state.noteThickness * style.judgeBoxScale;
+    const h = h0 + state.noteThickness * (style.judgeBoxDown ?? 0);
     ctx.lineWidth = style.lineWidth * 0.7;
     layout.keys.forEach((k, i) => {
-      const x = k.x + 3, w = k.w - 6, y = layout.judgeY - h / 2;
+      const x = k.x + 3, w = k.w - 6, y = layout.judgeY - h0 / 2;
       const lc = laneColor(style, i, style.color);
       ctx.fillStyle = hexA(lc, 0.12);
       ctx.fillRect(x, y, w, h);
