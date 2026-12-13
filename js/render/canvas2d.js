@@ -356,7 +356,7 @@ export class Canvas2DRenderer {
     ctx.font = font(0.025);
     const s = state.safe;
     ctx.fillText(state.version, cx, cy + r + size * 0.27);
-    ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState}`, cx, cy + r + size * 0.31);
+    ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState} · 보정 ${state.latencyMs}ms`, cx, cy + r + size * 0.31);
   }
 }
 

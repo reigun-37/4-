@@ -14,11 +14,12 @@ export class AutoPlayer {
   // notes: 게임 노트 목록, now: 지금 게임 시각(ms)
   // onSound(note): 소리를 예약할 노트 / onPress(note): 지금 누를 노트 (판정은 호출한 쪽에서 note.time으로)
   // onRelease(note): 롱노트 끝점이 되어 뗄 노트 (Day 8: 끝까지 누르고 끝점에 정확히 뗌)
-  update(notes, now, onSound, onPress, onRelease = () => {}) {
+  // soundNow: 소리 예약 기준 시각 (소리 지연 보정 Day 17, 없으면 now)
+  update(notes, now, onSound, onPress, onRelease = () => {}, soundNow = now) {
     for (const n of notes) {
       if (n.type === 'long' && n.hold === 'holding' && n.endTime <= now) onRelease(n);
       if (n.judged) continue;
-      if (!n.autoSound && n.time - now <= this.soundLeadMs) {
+      if (!n.autoSound && n.time - soundNow <= this.soundLeadMs) {
         n.autoSound = true;
         onSound(n);
       }

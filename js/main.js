@@ -16,11 +16,13 @@ import { GameClock } from './game/clock.js';
 import { ChartPlay } from './game/play.js';
 import { updateView, statusText, resultText } from './game/view.js';
 import { setupTouch } from './input/touch.js';
+import { loadLatency } from './game/latency.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
 const audio = new AudioEngine();
 const clock = new GameClock(audio);
+clock.latencyMs = loadLatency(); // 소리 지연 보정 (Day 17, ?calib=1에서 잰 값)
 const hitSound = new HitSound(audio, clock, config.hitSound);
 
 // 주소 뒤에 붙이는 시험 옵션
@@ -48,6 +50,7 @@ const chartUrl = opts.sixMode ? config.sixChart : ({ long: config.longChart, tur
 // 화면에 그릴 정보: 그리기 코드와 분리해서 보관
 const state = {
   version: VERSION,
+  latencyMs: clock.latencyMs, // 화면 아래 작은 글자로 표시 (Day 17)
   message: '',
   pulse: 0,
   pressed: {},          // 키 id → 눌림 밝기(0~1)

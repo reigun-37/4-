@@ -61,7 +61,7 @@
 
 ## 파일 구조
 
-현재 (Day 14):
+현재 (Day 17):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -80,6 +80,8 @@ data/layout-test.json 시험 배치(?layout=test): layout.json 위에 덮어쓸 
 data/layout6.json     가로 6키 모드(?mode=6) 배치: 레인 수, 색, 사다리꼴 위쪽 폭 비율(topRatio) 등 (Day 12)
 js/game/layout6.js    가로 6키 배치 계산 (눕혀 든 화면 좌표, 터치 좌표 돌리기) (Day 12)
 js/render/canvas2d-six.js 가로 6키 렌더러 (4면 렌더러를 이어받아 사다리꼴 레인·노트만 따로) (Day 12)
+js/calib.js           소리 지연 보정 화면(?calib=1): 삑 16번에 맞춰 탭, 평균을 폰에 저장, −5/+5 (Day 17)
+js/game/latency.js    지연 보정값 저장·읽기(localStorage, ±300ms·5ms 단위). 게임 시계 latencyMs로 판정·노트 위치를 함께 옮김 (Day 17)
 js/game/scrollmap.js  스크롤 맵: 시간 → 노트 화면 위치 (변속·정지 구간을 넣을 수 있는 구조)
 js/game/clock.js      게임 시계 (오디오 재생 시각 기준, 소리 켜기 전엔 화면 시계)
 js/game/demo.js       데모 모드(?demo=1): 박자에 맞춰 노트를 계속 만듦 (0.5초 간격, 10번째마다 동시 노트)

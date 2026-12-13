@@ -57,8 +57,12 @@ export const config = {
   laneLights: false,  // 노트 레인 빛: 노트가 날아가는 레인을 그 면 색으로 은은하게 밝힘
   // 자동 플레이 (주소 뒤 ?auto=1, Day 5). soundLeadMs: 타격음을 이만큼 먼저 오디오에 예약 (프레임 지연으로 소리가 늦지 않게)
   autoplay: { soundLeadMs: 100 },
-  // 소리 지연 보정 (ms). Day 17에서 사용.
+  // 소리 지연 보정 기본값 (ms). 보정 화면(?calib=1, Day 17)에서 잰 값이 폰에 저장되어 있으면 그 값을 쓴다
   audioOffsetMs: 0,
+  // 소리 지연 보정 (Day 17): 범위 ±rangeMs, stepMs 단위
+  latency: { rangeMs: 300, stepMs: 5 },
+  // 보정 화면 (?calib=1, Day 17): intervalMs 간격으로 삑 beeps번, 처음 warmup번은 연습(평균에서 뺌)
+  calib: { beeps: 16, warmup: 4, intervalMs: 500, leadMs: 1500, freq: 1000, accentFreq: 1500, durationSec: 0.05, volume: 0.35 },
 };
 
 // 화면 배치 (면별 레인 수, 판정선 위치, 면 색 등)는 Day 9부터 data/layout.json에 있다.

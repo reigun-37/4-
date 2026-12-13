@@ -106,14 +106,15 @@ export class ChartPlay {
 
   // 메트로놈 (Day 11): 0박부터 마지막 노트까지 박자마다 클릭. 0.2초 앞까지 오디오에 미리 예약해 프레임 지연에 흔들리지 않게
   scheduleClicks(now) {
+    const soundNow = now + this.clock.latencyMs; // 소리 지연 보정 (Day 17): 소리는 이만큼 먼저 예약해야 제때 들림
     const m = this.config.metronome;
     const c = this.chart;
     const beatMs = 60000 / c.bpm;
     for (;;) {
       const t = this.startAt + c.offset * 1000 + this.nextClick * beatMs;
-      if (t > this.startAt + c.end || t > now + 200) break;
+      if (t > this.startAt + c.end || t > soundNow + 200) break;
       const at = this.clock.toAudioTime(t + this.config.audioOffsetMs);
-      if (at !== null && t >= now - 20) {
+      if (at !== null && t >= soundNow - 20) {
         const accent = this.nextClick % m.beatsPerBar === 0;
         this.audio.beep(accent ? m.accentFreq : m.freq, m.durationSec, at, m.volume);
       }
@@ -141,7 +142,7 @@ export class ChartPlay {
       }, (n) => {
         // 롱노트 끝점에 정확히 뗌
         this.release(n.key, n.endTime);
-      });
+      }, now + this.clock.latencyMs); // 타격음 예약은 소리 지연 보정만큼 먼저 (Day 17)
     }
     if (this.status === 'playing' && this.chart.metronome) this.scheduleClicks(now);
     // 판정 범위를 지난 노트는 Miss, 롱노트 틱·끝 판정 (틱 성공 때마다 판정선 번쩍임)
