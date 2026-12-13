@@ -12,6 +12,13 @@ import { hitKey } from '../game/layout.js';
 export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode }) {
   const held = new Map();
 
+  // 터치 위치를 배치 좌표로. 가로 6키 모드(Day 12)는 그림을 눕혀 그리므로 좌표도 돌린다
+  function localPoint(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    return state.layout.toLocal ? state.layout.toLocal(x, y) : { x, y };
+  }
+
   // 손을 떼면 롱노트 판정 (Day 8). 같은 키를 다른 손가락이 아직 누르고 있으면 뗀 것으로 보지 않음
   function releasePointer(pointerId) {
     const id = held.get(pointerId);
@@ -31,8 +38,8 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
     if (id === undefined || autoMode) return;
     const k = state.layout.keys.findIndex((key) => key.id === id);
     if (!play.isHolding(k)) return;
-    const rect = canvas.getBoundingClientRect();
-    const hit = hitKey(state.layout, e.clientX - rect.left, e.clientY - rect.top);
+    const p = localPoint(e);
+    const hit = hitKey(state.layout, p.x, p.y);
     if (!hit || hit.id !== id) releasePointer(e.pointerId);
   });
   window.addEventListener('pointercancel', release);
@@ -48,8 +55,8 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
   // 화면 반응은 누르는 순간(pointerdown)에 바로
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    const rect = canvas.getBoundingClientRect();
-    const hit = hitKey(state.layout, e.clientX - rect.left, e.clientY - rect.top);
+    const p = localPoint(e);
+    const hit = hitKey(state.layout, p.x, p.y);
     if (hit) {
       state.pressed[hit.id] = 1;
       held.set(e.pointerId, hit.id);
@@ -58,7 +65,7 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
     } else {
       // 가운데 원(손가락 크기만큼 여유)을 누를 때만 데모 멈춤/다시 시작, 채보 시작/멈춤
       const c = state.layout.center;
-      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      const { x, y } = p;
       if (Math.hypot(x - c.x, y - c.y) > Math.max(c.r * 1.5, 36)) { hitSound.tap(); return; }
       state.pulse = 1;
       play.centerPressed(clock.now());

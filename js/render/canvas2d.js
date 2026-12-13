@@ -362,12 +362,12 @@ export class Canvas2DRenderer {
 
 // 진행도 t에서 크기 비율 (원근). 판정선을 지난 노트(t > 1)는 원근식을 그대로 쓰면
 // 분모가 0을 지나 반대편에 뒤집혀 나타나므로, 판정선 뒤로는 천천히 조금만 더 밀려나게 한다.
-function scaleAt(t, D) {
+export function scaleAt(t, D) {
   return t <= 1 ? 1 / (1 + D * (1 - t)) : 1 + (t - 1) * 0.5;
 }
 
 // 롱노트 꼬리(끝점) 표시: 머리보다 얇은 막대를 그릴 노트 목록에 끼워 넣는다 (먼 것부터 그리도록 정렬)
-function withLongTails(notes) {
+export function withLongTails(notes) {
   const out = [];
   for (const n of notes) {
     out.push(n);
@@ -421,7 +421,7 @@ function cornerPoint(layout, id) {
 }
 
 // '#rrggbb' 색에 투명도 붙이기
-function hexA(hex, a) {
+export function hexA(hex, a) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }

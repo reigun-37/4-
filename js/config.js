@@ -64,4 +64,5 @@ export const config = {
 export const layoutFiles = {
   main: 'data/layout.json',       // 평소 배치
   test: 'data/layout-test.json',  // 시험 배치 (주소 뒤 ?layout=test). main 위에 이 파일에 적은 값만 덮어씀
+  six: 'data/layout6.json',       // 가로 6키 모드 (주소 뒤 ?mode=6, Day 12)
 };

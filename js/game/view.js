@@ -51,7 +51,7 @@ export function updateView(state, play, now, config, opts) {
 // 화면 아래 안내 글자
 export function statusText(play, opts) {
   // 시험 배치(?layout=test)일 때는 앞에 표시
-  const test = opts.testLayout ? '시험 배치 · ' : '';
+  const test = (opts.sixMode ? '가로 6키 · ' : '') + (opts.testLayout ? '시험 배치 · ' : '');
   if (opts.demoMode) {
     return test + (play.demoOn ? '데모 중 · 가운데 누르면 멈춤' : '데모 멈춤 · 가운데 누르면 시작') + ` · ${opts.travelMs / 1000}초`;
   }

@@ -9,6 +9,8 @@ import { VERSION, config, layoutFiles } from './config.js';
 import { AudioEngine } from './audio/audio.js';
 import { HitSound } from './audio/hitsound.js';
 import { Canvas2DRenderer } from './render/canvas2d.js';
+import { Canvas2DSixRenderer } from './render/canvas2d-six.js';
+import { computeLayout6, loadLayout6 } from './game/layout6.js';
 import { computeLayout, loadLayout } from './game/layout.js';
 import { GameClock } from './game/clock.js';
 import { ChartPlay } from './game/play.js';
@@ -17,7 +19,6 @@ import { setupTouch } from './input/touch.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
-const renderer = new Canvas2DRenderer(canvas);
 const audio = new AudioEngine();
 const clock = new GameClock(audio);
 const hitSound = new HitSound(audio, clock, config.hitSound);
@@ -37,7 +38,11 @@ const opts = {
   // 시험 배치 (Day 9): ?layout=test 면 data/layout-test.json 값으로 (지금은 좌우 8칸)
   testLayout: params.get('layout') === 'test',
 };
+// 가로 6키 모드 (Day 12): ?mode=6. 지금은 데모 노트만 (6키 채보는 Day 13)
+opts.sixMode = params.get('mode') === '6';
+if (opts.sixMode) opts.demoMode = true;
 opts.autoMode = !opts.demoMode && params.get('auto') === '1';
+const renderer = opts.sixMode ? new Canvas2DSixRenderer(canvas) : new Canvas2DRenderer(canvas);
 // ?chart=long 이면 롱노트 시험용 채보 (Day 8), ?chart=turn 이면 면 전환 시험 채보 (Day 11)
 const chartUrl = { long: config.longChart, turn: config.turnChart }[params.get('chart')] ?? config.testChart;
 
@@ -62,7 +67,9 @@ const state = {
 
 // 배치 설정 파일 읽기 (Day 9). 문제가 있으면 화면에 오류만 보여 주고 멈춘다.
 try {
-  state.style = await loadLayout(layoutFiles.main, opts.testLayout ? layoutFiles.test : null);
+  state.style = opts.sixMode
+    ? await loadLayout6(layoutFiles.six)
+    : await loadLayout(layoutFiles.main, opts.testLayout ? layoutFiles.test : null);
 } catch (e) {
   state.fatal = `배치 설정 오류: ${e.message}`;
 }
@@ -89,7 +96,7 @@ if (state.fatal) {
   function relayout() {
     renderer.resize();
     state.safe = readSafeArea();
-    state.layout = computeLayout(renderer.width, renderer.height, state.safe, state.style);
+    state.layout = (opts.sixMode ? computeLayout6 : computeLayout)(renderer.width, renderer.height, state.safe, state.style);
     play.layout = state.layout;
   }
   relayout();

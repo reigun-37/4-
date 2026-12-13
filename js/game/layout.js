@@ -98,7 +98,7 @@ export async function loadLayout(url, overrideUrl = null) {
   return cfg;
 }
 
-async function readJson(url) {
+export async function readJson(url) {
   let text;
   try {
     const res = await fetch(url, { cache: 'no-cache' }); // 고친 설정이 바로 반영되도록
