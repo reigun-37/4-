@@ -21,6 +21,8 @@ import { resultButtons } from './game/result.js';
 import { loadLatency } from './game/latency.js';
 import { loadTheme } from './game/theme.js';
 import { loadSettings, speedToTravelMs } from './settings.js';
+import { loadSongs, findChart } from './game/songs.js';
+import { recordId, saveRecord } from './game/records.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
@@ -54,8 +56,11 @@ const opts = {
 opts.sixMode = params.get('mode') === '6';
 opts.autoMode = !opts.demoMode && params.get('auto') === '1';
 const renderer = opts.sixMode ? new Canvas2DSixRenderer(canvas) : new Canvas2DRenderer(canvas);
-// ?chart=long 이면 롱노트 시험용 채보 (Day 8), ?chart=turn 이면 면 전환 시험 채보 (Day 11)
-const chartUrl = opts.sixMode ? config.sixChart : ({ long: config.longChart, turn: config.turnChart }[params.get('chart')] ?? config.testChart);
+// 어떤 채보를 열지 (Day 25): 곡 목록(songs/songs.json)에서 ?song=곡&chart=채보 로 찾음.
+// 없으면 시험 곡(test)의 기본 채보 (4면 beat, 6키 six). 예전 주소 ?chart=long, ?chart=turn 도 그대로 열림
+const songId = params.get('song') ?? 'test';
+const chartId = params.get('chart') ?? (opts.sixMode ? 'six' : 'beat');
+let chartUrl = null;
 
 // 화면에 그릴 정보: 그리기 코드와 분리해서 보관
 const state = {
@@ -96,6 +101,16 @@ if (!state.fatal) {
     else state.style.colors = { ...state.theme.sides };
   } catch (e) {
     state.fatal = `테마 설정 오류: ${e.message}`;
+  }
+}
+
+if (!state.fatal && !opts.demoMode) {
+  try {
+    const found = findChart(await loadSongs(config.songsFile), songId, chartId);
+    if (!found) throw new Error(`곡 ${songId}에 채보 ${chartId}가 없음`);
+    chartUrl = found.url;
+  } catch (e) {
+    state.fatal = `곡 목록 오류: ${e.message}`;
   }
 }
 
@@ -158,6 +173,16 @@ if (state.fatal) {
   // 자동 플레이가 누른 키를 밝게
   const lightKey = (k) => { const key = state.layout.keys[k]; if (key) state.pressed[key.id] = 1; };
 
+  // 최고 기록 (Day 25): 한 판이 끝나면 한 번만 저장. 자동 플레이·실패한 판은 넣지 않음
+  let recorded = false;
+  function recordResult(res) {
+    if (recorded) return;
+    recorded = true;
+    if (opts.autoMode || res.failed) return;
+    const j = play.judge;
+    saveRecord(recordId(songId, chartId), { score: j.score, rank: res.rank, fullCombo: j.total > 0 && j.maxCombo === j.total });
+  }
+
   let last = performance.now();
   function frame(now) {
     const dt = (now - last) / 1000;
@@ -189,6 +214,7 @@ if (state.fatal) {
     // 끝나면 결과 화면 (Day 24): 랭크·점수·판정별 개수·버튼
     state.result = play.status === 'done' ? resultText(play, config, opts) : null;
     state.resultButtons = state.result ? resultButtons(state.layout) : null;
+    if (state.result) recordResult(state.result); else if (play.status === 'playing') recorded = false;
     renderer.draw(state);
     requestAnimationFrame(frame);
   }

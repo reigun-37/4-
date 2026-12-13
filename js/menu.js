@@ -1,24 +1,20 @@
 // 메뉴 화면 (Day 20, 임시 시안 겸 실제로 눌러 볼 수 있는 화면). 주소 뒤에 아무것도 없을 때 열린다.
 // 화면: 시작(모드 고르기) → 곡 선택 / 설정 / 지연 보정 / 크레딧 (결과 화면 시안은 Day 24에 실제 결과 화면이 생겨서 지움)
-// Day 22~25에 일시정지·설정·결과·곡 목록(songs.json)과 제대로 연결하면서 더 깔끔하게 다시 만든다.
-// 게임은 ./?play=1&chart=…(&mode=6)(&auto=1) 로 연다 (js/main.js).
+// Day 25: 곡 선택은 곡 목록(songs/songs.json)을 읽고, 채보마다 최고 기록을 간략하게 보여 줌.
+// 게임은 ./?play=1&song=…&chart=…(&mode=6)(&auto=1) 로 연다 (js/main.js).
 
 import { VERSION, config } from './config.js';
 import { loadSettings, saveSettings, DEFAULTS, speedToTravelMs } from './settings.js';
 import { loadLatency, saveLatency } from './game/latency.js';
 import { AudioEngine } from './audio/audio.js';
 
-// 곡 목록 (Day 25에 songs/songs.json으로 옮김). 지금은 시험 채보만
-const CHARTS = {
-  4: [
-    { id: 'beat', title: '기본 테스트', sub: '4면 · 탭', level: 3, bpm: 120, sec: 30 },
-    { id: 'long', title: '롱노트 시험', sub: '4면 · 롱노트', level: 4, bpm: 120, sec: 30 },
-    { id: 'turn', title: '면 전환 시험', sub: '하단↔좌측 · 메트로놈', level: 5, bpm: 120, sec: 30 },
-  ],
-  6: [
-    { id: 'six', title: '6키 시험', sub: '탭 + 롱노트 · 메트로놈', level: 5, bpm: 120, sec: 30 },
-  ],
-};
+import { loadSongs } from './game/songs.js';
+import { loadRecords, recordId } from './game/records.js';
+
+// 곡 목록 (Day 25): songs/songs.json에서 읽음. 지금은 "시험 곡" 하나에 시험 채보 4개
+let songs = [];
+let songsError = '';
+try { songs = await loadSongs(config.songsFile); } catch (e) { songsError = e.message; }
 
 // 게임 시작 (Day 22): 페이지를 새로 열지 않고 이 화면에서 바로 게임으로 바꾼다.
 // 곡을 누른 순간 소리를 켜 두어야(폰 브라우저 규칙) 게임 화면이 열리자마자 소리가 나고 자동으로 시작할 수 있다.
@@ -97,6 +93,9 @@ const ver = `<div class="ver">${VERSION}</div>`;
 const backBtn = '<button class="back" data-go="start">‹ 뒤로</button>';
 const go = (name) => screens[name]();
 
+// 크레딧의 곡 목록 (Day 25): songs.json에서 "suno": true인 곡마다 제목과 "Suno 사용"이 자동으로 나옴
+const songCredits = () => songs.filter((s) => s.suno).map((s) => `<div class="row"><span>${s.title}</span><b>Suno 사용</b></div>`).join('');
+
 const screens = {
   start() {
     html(`
@@ -116,25 +115,33 @@ const screens = {
   },
 
   songs() {
-    const list = CHARTS[mode].map((c) => `
-      <button class="card" data-chart="${c.id}">
+    const recs = loadRecords();
+    const fmt = (n) => String(n).padStart(7, '0').replace(/\B(?=(\d{3})+$)/g, ',');
+    // 최고 기록 한 줄 (Day 25, 간략하게): 점수 · 랭크 · 풀콤보
+    const best = (r) => r ? `최고 ${fmt(r.score)} · ${r.rank}${r.fc ? ' · 풀콤보' : ''}` : '기록 없음';
+    const list = songs.map((song) => {
+      const charts = song.charts.filter((c) => c.mode === mode);
+      if (!charts.length) return '';
+      return `<div class="h" style="font-size:17px;align-self:center">${song.title}</div>` + charts.map((c) => `
+      <button class="card" data-song="${song.id}" data-chart="${c.id}">
         <div class="chip">Lv.${c.level}</div>
-        <div><div class="t">${c.title}</div><div class="s">${c.sub} · BPM ${c.bpm} · ${c.sec}초</div></div>
+        <div><div class="t">${c.name}</div><div class="s">${c.sub} · BPM ${c.bpm} · ${c.sec}초</div><div class="s">${best(recs[recordId(song.id, c.id)])}</div></div>
       </button>`).join('');
+    }).join('');
     html(`
       ${backBtn}
       <div class="h">곡 선택 · ${mode === 6 ? '가로 6키' : '4면'}</div>
-      <div class="note">아직 곡이 없어서 시험 채보만 있어요. 곡이 들어오면 여기에 곡과 채보(최대 10개)가 나와요.</div>
+      <div class="note">${songsError ? `곡 목록 오류: ${songsError}` : '아직 곡이 없어서 시험 곡만 있어요. 곡이 들어오면 여기에 곡과 채보(최대 10개)가 나와요.'}</div>
       ${list}
       <div class="row"><span>자동 플레이로 보기</span><div class="ctl"><button class="sm ${auto ? 'on' : ''}" data-auto>${auto ? '켜짐' : '꺼짐'}</button></div></div>
-      <div class="note">곡을 누르면 2초 뒤 시작해요. 게임 중 일시정지는 4면은 가운데 원, 6키는 오른쪽 위 버튼을 눌러요.</div>
+      <div class="note">곡을 누르면 2초 뒤 시작해요. 게임 중 일시정지는 4면은 가운데 원, 6키는 오른쪽 위 버튼을 눌러요. 최고 기록은 직접 쳐서 성공한 판만 남아요.</div>
       ${ver}`);
     on('[data-go]', (e) => go(e.currentTarget.dataset.go));
     on('[data-auto]', () => { auto = !auto; go('songs'); });
     on('[data-chart]', (e) => {
-      const id = e.currentTarget.dataset.chart;
-      const q = new URLSearchParams({ play: '1' });
-      if (mode === 6) q.set('mode', '6'); else if (id !== 'beat') q.set('chart', id);
+      const { song, chart } = e.currentTarget.dataset;
+      const q = new URLSearchParams({ play: '1', song, chart });
+      if (mode === 6) q.set('mode', '6');
       if (auto) q.set('auto', '1');
       startGame(q);
     });
@@ -188,6 +195,7 @@ const screens = {
       <div class="row"><span>기획·플레이 테스트</span><b>제작자</b></div>
       <div class="row"><span>음악</span><b>Suno로 만든 오리지널 곡</b></div>
       <div class="row"><span>코드</span><b>Claude와 함께</b></div>
+      ${songCredits()}
       <div class="note">곡이 들어오면 곡마다 제목과 "Suno 사용"을 적어요. 제작자 이름은 원하실 때 넣을게요.</div>
       ${ver}`);
     on('[data-go]', (e) => go(e.currentTarget.dataset.go));

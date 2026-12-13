@@ -27,12 +27,9 @@ export const config = {
   //  tickMissGauge: 틱 Miss 게이지 변화 (Day 24)
   //  bodyAlpha: 롱노트 띠 진하기 (0~1)
   longNote: { tickBeats: 0.25, regrabMs: 150, endMs: 150, tickMissGauge: -2, bodyAlpha: 0.32 },
-  // 롱노트 시험용 채보 (주소 뒤 ?chart=long)
-  longChart: 'songs/test/chart-long.json',
-  // 면 전환 시험용 채보 (주소 뒤 ?chart=turn, Day 11): 하단↔좌측 30초, 메트로놈
-  turnChart: 'songs/test/chart-turn.json',
-  // 가로 6키 시험 채보 (주소 뒤 ?mode=6, Day 13): 30초, 메트로놈, 탭+롱노트
-  sixChart: 'songs/test/chart-six.json',
+  // 곡 목록 파일 (Day 25): 곡과 채보 파일은 여기에 적는다. 시험 채보 4개는 "시험 곡"(songs/test)
+  //  (예전 longChart·turnChart·sixChart·testChart 칸은 이 파일로 옮김)
+  songsFile: 'songs/songs.json',
   // 화면 테마 파일 (Day 19): 색·빛 번짐·별. 면 색은 layout.json 대신 여기 테마 색을 씀
   themeFile: 'data/themes.json',
   // 메트로놈 클릭 (채보에 "metronome": true일 때). 마디 첫 박(4박마다)은 높은 소리
@@ -53,8 +50,6 @@ export const config = {
   speed: { default: 5.0, min: 0.1, max: 15.0, travelPerSpeed: 3500 },
   // 놓친 노트가 판정선을 지나 더 날아가며 흐려지는 시간 (ms). Bad 범위(200)보다 길어야 끝까지 보인다.
   notePassMs: 300,
-  // 테스트 채보 (Day 4). 채보 시간은 박자 단위로 적는다 (Day 4에 초 단위와 비교 후 결정)
-  testChart: 'songs/test/chart-beat.json',
   // 채보를 시작한 뒤 채보 0초가 될 때까지 기다리는 시간 (ms). Day 22: 게임 화면이 열리면 자동 시작, 2초 뒤부터 노트
   chartLeadMs: 2000,
   // 데모 모드 (주소 뒤 ?demo=1): 박자에 맞춰 노트를 계속 만든다 (Day 3: 0.5초 간격, 10번째마다 동시 노트 2개)
