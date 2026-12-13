@@ -71,11 +71,6 @@ function checkChart(data, defaultTickBeats) {
     const type = n.type ?? 'tap';
     if (type !== 'tap' && type !== 'long') throw new Error(`${where}: type은 tap 또는 long (${type})`);
     const out = { time: sec * 1000, side: n.side, lane: n.lane, type, attr: n.attr ?? null };
-    if (n.attr === 'stop' && n.at != null) {
-      // 정지 노트 (Day 46 보완): 기다릴 자리 at (오는 길 %, 10~90)
-      if (!(typeof n.at === 'number' && n.at > 0 && n.at < 100)) throw new Error(`${where}: 정지 at은 0~100 사이 숫자`);
-      out.at = n.at;
-    }
     if (type === 'long') {
       const e = unit === 'beat' ? n.end : n.endTime;
       const eName = unit === 'beat' ? 'end' : 'endTime';

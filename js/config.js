@@ -19,8 +19,6 @@ export const config = {
   trap: { ms: 200, gauge: -8, name: 'Trap', color: '#b0142e' },
   // 레이저 노트 (Day 43): 맞히면(Miss 빼고) ms 동안 반대편 판정선까지 빛줄기(가로 6키는 레인 위쪽 끝까지), 진하기 alpha. 노트는 하얀 빛 테두리
   laser: { ms: 200, alpha: 0.75 },
-  // 정지 노트 (Day 46 보완, 노트 속성 "stop"): 오는 길 몇 % 지점에서 기다릴지 기본값 (채보 노트의 "at", 10~90)
-  stopNote: { defaultAt: 50 },
   // 게이지 (Day 24): 시작 50%, 판정마다 위 gauge 값만큼 변함(0~100%). 0%가 되면 실패(곡은 끝까지 하고, 게이지는 다시 안 참)
   //  Day 24 보완: 회복은 조금 줄이고(Perfect +2→1.5, Great +1→0.75) Bad·Miss는 더 깎이게(Bad -3→-5, Miss -6→-9)
 //  화면 가운데 아래 얇은 막대로 표시: 찬 곳은 파란색, 닳은 곳은 빨간색 (gaugeBar)

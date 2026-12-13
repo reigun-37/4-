@@ -25,7 +25,7 @@ import { makeTestBeat } from './testbeat.js';
 import { drawTimeline, areaOf, fmtBpm } from './draw.js';
 
 const E = config.editor;
-const GIM_TYPES = Object.keys(E.gimmicks); // 구간 기믹 종류. 정지는 Day 46 보완에 노트 속성으로 옮겨 여기서 빠짐
+const GIM_TYPES = Object.keys(E.gimmicks); // 구간 기믹 종류. 정지는 Day 46 보완에 없앰
 const BPB = config.metronome.beatsPerBar; // 1마디 = 4박 (연습 모드와 같음)
 const SIDE_KO = { top: '상단', bottom: '하단', left: '좌측', right: '우측' };
 const $ = (id) => document.getElementById(id);
@@ -389,13 +389,12 @@ function setFace(f) {
 
 // ---- 노트 속성 (Day 32) ----
 let sel = null; // 고른 노트 (doc.notes 안의 객체)
-const ATTR_KO = { trap: '함정', laser: '레이저', tapToLong: '탭→롱', longToTap: '롱→탭', stop: '정지' };
+const ATTR_KO = { trap: '함정', laser: '레이저', tapToLong: '탭→롱', longToTap: '롱→탭' };
 const ATTR_HELP = {
   trap: '함정: 누르면 콤보가 끊기고 감점. 안 누르면 아무 일 없음',
   laser: '레이저: 판정은 탭과 같고, 누르면 반대편까지 빛줄기 연출 (6키는 그 레인 끝까지)',
   tapToLong: '탭→롱: 탭처럼 보이다가 누르면 롱노트로 바뀜. 끝까지 눌러야 함',
   longToTap: '롱→탭: 롱노트처럼 보이지만 누르는 순간 끝남',
-  stop: '정지: 오는 길 중간(고른 %)에서 기다리다가, 바로 앞 노트를 치면 출발해 원래 박자에 판정선 도착',
 };
 function chip(row, label, on, fn, disabled = false) {
   const b = document.createElement('button');
@@ -419,7 +418,6 @@ function refreshAttr() {
   const set = (a) => () => {
     remember();
     if (!a || sel.attr === a) delete sel.attr; else sel.attr = a;
-    if (sel.attr !== 'stop') delete sel.at; else sel.at ??= config.stopNote.defaultAt; // 정지 노트의 기다릴 자리 (Day 46 보완)
     changed();
   };
   chip(ar, '속성 없음', !sel.attr, set(null));
@@ -438,13 +436,6 @@ function refreshAttr() {
   } else {
     chip(ar, '함정', sel.attr === 'trap', set('trap'));
     chip(ar, '레이저', sel.attr === 'laser', set('laser'), sel.side === 'corner');
-    chip(ar, '정지', sel.attr === 'stop', set('stop'));
-    // 정지 (Day 46 보완): 오는 길 몇 % 지점에서 기다릴지 (10% 단위)
-    if (sel.attr === 'stop') {
-      for (let v = 10; v <= 90; v += 10) {
-        chip(tr, `${v}% 지점`, (sel.at ?? config.stopNote.defaultAt) === v, () => { remember(); sel.at = v; changed(); });
-      }
-    }
   }
   $('attrHelp').textContent = sel.attr ? ATTR_HELP[sel.attr] : (sel.side === 'corner' && sel.type !== 'long' ? '모서리 노트는 레이저를 쓸 수 없어요' : '');
 }
