@@ -4,7 +4,8 @@
 // 그다음 박자에는 소리 없이 플레이어가 탭한다. 그 뒤 restBeats박 쉬고 다음 번.
 //  - 탭 시각 - 소리 없는 박자의 예약 시각 = 소리가 늦게 들리는 시간 (박자를 들은 대로 다음 박을 치므로)
 //  - tapWindowMs 안의 첫 탭만 인정. 인정된 탭들의 평균(5ms 단위)을 보정값으로 폰에 저장
-//  - 화면에는 박자에 맞춘 깜빡임·글자를 넣지 않는다 (눈으로 맞추면 소리 지연을 못 잼)
+//  - 박자 동그라미 4개 (Day 17 보완): 1~3번은 삑 예약 시각에 켜지고, 4번(탭할 박자)은 미리 켜지지 않고
+//    탭했을 때만 채워진다 (4번을 눈으로 보고 치면 소리 지연을 못 재므로). 위쪽 작은 점은 몇 번째인지
 // 보정값은 게임 시계(js/game/clock.js)의 latencyMs로 들어가 판정과 노트 위치를 함께 옮긴다.
 
 import { VERSION, config } from './config.js';
@@ -24,11 +25,12 @@ root.innerHTML = `
   <div id="guide" style="font-size:15px;line-height:1.7;opacity:.85;text-align:left;max-width:340px">
     <b>하는 법</b><br>
     1. 시작을 누르면 "삑 · 삑 · 삑" 세 번 울려요<br>
-    2. 같은 박자로 <b>네 번째 박자</b>에 화면 아무 데나 탭하세요 (네 번째는 소리가 안 나요)<br>
+    2. 같은 박자로 <b>네 번째 박자</b>(노란 점선 동그라미)에 화면 아무 데나 탭하세요 (네 번째는 소리가 안 나요)<br>
     3. 이걸 ${cfg.rounds}번 반복해요. 끝나면 평균을 저장해요<br>
-    <span style="opacity:.7">화면 말고 소리만 듣고 치세요. 이어폰을 쓸 거면 끼고 재요.</span>
+    <span style="opacity:.7">동그라미보다 소리에 맞춰 치는 게 더 정확해요. 이어폰을 쓸 거면 끼고 재요.</span>
   </div>
-  <div id="count" style="font-size:40px;font-weight:bold;min-height:50px"></div>
+  <div id="rounds" style="display:flex;gap:8px;min-height:12px"></div>
+  <div id="beats" style="display:flex;gap:18px;align-items:center;min-height:56px"></div>
   <button id="start" style="font-size:20px;padding:14px 40px;border-radius:12px;border:none;background:#4fd1ff;color:#0b0d14;font-weight:bold">시작</button>
   <div id="result" style="font-size:16px;min-height:24px;line-height:1.6"></div>
   <div style="display:flex;align-items:center;gap:14px;font-size:17px">
@@ -42,6 +44,41 @@ root.innerHTML = `
 document.body.appendChild(root);
 
 const $ = (id) => root.querySelector('#' + id);
+
+// 박자 동그라미 4개와 몇 번째인지 점
+const beatEls = Array.from({ length: cfg.clicks + 1 }, (_, i) => {
+  const el = document.createElement('div');
+  const last = i === cfg.clicks;
+  el.style.cssText = `width:${last ? 46 : 38}px;height:${last ? 46 : 38}px;border-radius:50%;box-sizing:border-box;border:3px ${last ? 'dashed' : 'solid'} ${last ? '#ffd166' : '#4fd1ff'};transition:background .06s;`;
+  $('beats').appendChild(el);
+  return el;
+});
+const roundEls = Array.from({ length: cfg.rounds }, () => {
+  const el = document.createElement('div');
+  el.style.cssText = 'width:10px;height:10px;border-radius:50%;background:#2a3142;';
+  $('rounds').appendChild(el);
+  return el;
+});
+const resetBeats = () => beatEls.forEach((el, i) => { el.style.background = 'transparent'; el.style.transform = ''; el.textContent = ''; });
+resetBeats();
+
+// 매 프레임: 지금 몇 번째의 몇 번째 삑까지 울렸는지 보고 동그라미 켜기 (4번은 탭할 때만)
+let lastRound = -1;
+function tick() {
+  if (!targets) return;
+  const now = audio.now() * 1000;
+  const r = targets.findIndex((t) => now < t + (cfg.restBeats + 0.5) * cfg.intervalMs);
+  if (r < 0) { requestAnimationFrame(tick); return; }
+  if (r !== lastRound) { resetBeats(); lastRound = r; }
+  roundEls.forEach((el, i) => { el.style.background = i < r ? '#4fd1ff' : i === r ? '#dfe6f2' : '#2a3142'; });
+  const base = targets[r] - cfg.clicks * cfg.intervalMs;
+  for (let i = 0; i < cfg.clicks; i++) {
+    const on = now >= base + i * cfg.intervalMs;
+    beatEls[i].style.background = on ? '#4fd1ff' : 'transparent';
+    beatEls[i].style.transform = on && now < base + i * cfg.intervalMs + 90 ? 'scale(1.15)' : '';
+  }
+  requestAnimationFrame(tick);
+}
 let value = loadLatency();
 const show = () => { $('value').textContent = `${value}ms`; };
 show();
@@ -65,11 +102,9 @@ $('start').addEventListener('click', async (e) => {
   $('start').style.visibility = 'hidden';
   $('guide').style.opacity = '.35';
   $('result').textContent = '';
-  // 몇 번째인지 표시 (박자와 상관없는 때에 바꿈: 각 번 시작 0.25초 전)
-  targets.forEach((t, r) => {
-    const at = t - cfg.clicks * cfg.intervalMs - 250 - audio.now() * 1000;
-    setTimeout(() => { $('count').textContent = `${r + 1} / ${cfg.rounds}`; }, Math.max(0, at));
-  });
+  lastRound = -1;
+  resetBeats();
+  requestAnimationFrame(tick);
   setTimeout(finish, cfg.leadMs + cfg.rounds * roundBeats * cfg.intervalMs);
 });
 
@@ -80,7 +115,14 @@ root.addEventListener('pointerdown', (e) => {
   const t = audio.now() * 1000 - (handlerDelay < 100 ? handlerDelay : 0);
   targets.forEach((target, r) => {
     const diff = t - target;
-    if (taps[r] === null && Math.abs(diff) <= cfg.tapWindowMs) taps[r] = diff;
+    if (taps[r] === null && Math.abs(diff) <= cfg.tapWindowMs) {
+      taps[r] = diff;
+      // 탭했을 때만 4번 동그라미를 채움
+      const el = beatEls[cfg.clicks];
+      el.style.background = '#ffd166';
+      el.style.transform = 'scale(1.15)';
+      setTimeout(() => { el.style.transform = ''; }, 90);
+    }
   });
 });
 
@@ -89,7 +131,8 @@ function finish() {
   $('start').style.visibility = 'visible';
   $('start').textContent = '다시 재기';
   $('guide').style.opacity = '.85';
-  $('count').textContent = '';
+  resetBeats();
+  roundEls.forEach((el) => { el.style.background = '#4fd1ff'; });
   const used = taps.filter((d) => d !== null);
   const each = taps.map((d) => (d === null ? '–' : `${Math.round(d)}`)).join(' / ');
   const need = Math.ceil(cfg.rounds / 2);
