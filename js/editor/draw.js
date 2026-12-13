@@ -31,7 +31,7 @@ export function drawTimeline(cv, st) {
   // 파형
   if (wave) {
     const cx = w / 2, half = w * 0.42;
-    g.fillStyle = 'rgba(90,140,255,0.55)';
+    g.fillStyle = 'rgba(63,150,255,0.45)';
     const step = 1;
     for (let y = 0; y < h; y += step) {
       const ta = pos + (py - y - step) / zoom, tb = pos + (py - y) / zoom;

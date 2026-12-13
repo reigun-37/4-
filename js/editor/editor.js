@@ -47,7 +47,7 @@ $('fileIn').addEventListener('change', async (ev) => {
     const data = await f.arrayBuffer();
     const buf = await new Promise((ok, no) => audio.ctx.decodeAudioData(data, ok, no));
     loadBuffer(buf, f.name);
-    $('hint').textContent = '';
+    $('hint').textContent = HINT;
   } catch (e) {
     info('이 파일은 열 수 없어요 (mp3·wav·m4a 파일인지 확인)');
   }
@@ -57,7 +57,7 @@ $('fileIn').addEventListener('change', async (ev) => {
 $('testBtn').addEventListener('click', async () => {
   await ensureAudio();
   loadBuffer(makeTestBeat(audio.ctx, E.testBeat), '시험 비트');
-  $('hint').textContent = `시험 비트 정답: BPM ${E.testBeat.bpm}, 오프셋 ${Math.round(E.testBeat.offsetSec * 1000)}ms`;
+  $('hint').textContent = `정답: BPM ${E.testBeat.bpm}, 오프셋 ${Math.round(E.testBeat.offsetSec * 1000)}ms`;
 });
 
 function loadBuffer(buf, name) {
@@ -70,6 +70,19 @@ function loadBuffer(buf, name) {
 }
 
 function info(t) { $('info').textContent = t; }
+const HINT = $('hint').textContent;
+
+// ---- 아래 탭 (BPM·오프셋 / 두드리기 / BPM 바꾸기) ----
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('hide', p.id !== t.dataset.tab));
+}));
+// − + 버튼이 움직이는 크기 (BPM .01·.1·1, 오프셋 1·10ms)
+const step = { bpm: 1, off: 10 };
+document.querySelectorAll('.steps').forEach((g) => g.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+  g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+  step[g.dataset.for] = Number(b.dataset.v);
+})));
 
 // ---- 재생 ----
 function togglePlay() {
@@ -82,18 +95,18 @@ $('playBtn').addEventListener('click', async () => { await ensureAudio(); toggle
 $('homeBtn').addEventListener('click', () => { if (player) { player.seek(0); resetMetro(); } });
 $('rateBtn').addEventListener('click', () => {
   rateIdx = (rateIdx + 1) % E.rates.length;
-  $('rateBtn').textContent = `속도 ${E.rates[rateIdx]}배`;
+  $('rateBtn').textContent = `${E.rates[rateIdx]}x`;
+  $('rateBtn').classList.toggle('on', rateIdx !== 0);
   if (player) { player.setRate(E.rates[rateIdx]); resetMetro(); }
 });
 $('metroBtn').addEventListener('click', async () => {
   await ensureAudio();
   metro = !metro;
-  $('metroBtn').textContent = metro ? '메트로놈 켬' : '메트로놈 끔';
   $('metroBtn').classList.toggle('on', metro);
   resetMetro();
 });
 function updatePlayBtn() {
-  $('playBtn').textContent = player?.playing ? '⏸ 멈춤' : '▶ 재생';
+  $('playBtn').textContent = player?.playing ? '❚❚' : '▶';
 }
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); togglePlay(); }
@@ -111,23 +124,46 @@ $('seek').addEventListener('change', () => { seeking = false; });
 
 // ---- 타임라인 끌어서 움직이기 (재생 중이면 멈춤) ----
 const cv = $('tl');
+// 손가락 하나: 끌어서 이동 / 두 손가락: 벌리고 오므려 확대·축소 (노트북은 마우스 휠)
 let drag = null;
+const fingers = new Map();
+let pinch = null;
 cv.addEventListener('pointerdown', (e) => {
   if (!player?.buffer) return;
   if (player.playing) { player.pause(); updatePlayBtn(); }
-  drag = { y: e.clientY, pos: player.pos, id: e.pointerId };
   cv.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, e.clientY);
+  if (fingers.size === 2) {
+    const [a, b] = [...fingers.values()];
+    pinch = { d: Math.max(20, Math.abs(a - b)), zoom };
+    drag = null;
+  } else if (fingers.size === 1) {
+    drag = { y: e.clientY, pos: player.pos, id: e.pointerId };
+  }
 });
 cv.addEventListener('pointermove', (e) => {
-  if (!drag || e.pointerId !== drag.id) return;
-  player.seek(drag.pos + (e.clientY - drag.y) / zoom);
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, e.clientY);
+  if (pinch && fingers.size >= 2) {
+    const [a, b] = [...fingers.values()];
+    setZoom(pinch.zoom * (Math.max(20, Math.abs(a - b)) / pinch.d));
+  } else if (drag && e.pointerId === drag.id) {
+    player.seek(drag.pos + (e.clientY - drag.y) / zoom);
+  }
 });
-const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
+const endDrag = (e) => {
+  fingers.delete(e.pointerId);
+  if (fingers.size < 2) pinch = null;
+  if (drag && e.pointerId === drag.id) drag = null;
+};
 cv.addEventListener('pointerup', endDrag);
 cv.addEventListener('pointercancel', endDrag);
-
-$('zoomIn').addEventListener('click', () => { zoom = Math.min(E.zoom.max, zoom * E.zoom.step); });
-$('zoomOut').addEventListener('click', () => { zoom = Math.max(E.zoom.min, zoom / E.zoom.step); });
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (e.ctrlKey) setZoom(zoom * (e.deltaY < 0 ? E.zoom.step : 1 / E.zoom.step));
+  else if (player?.buffer) player.seek(player.pos - e.deltaY / zoom);
+}, { passive: false });
+function setZoom(z) { zoom = Math.min(E.zoom.max, Math.max(E.zoom.min, z)); }
 
 // ---- BPM·오프셋 ----
 // BPM 버튼은 재생 위치가 있는 구간의 BPM을 바꾼다 (곡 중간 BPM 바꿈이 없으면 곡 전체)
@@ -147,10 +183,10 @@ function setOffset(ms) {
   syncInputs();
 }
 document.querySelectorAll('[data-bpm]').forEach((b) => b.addEventListener('click', () => {
-  setBpm(tempo.points[curIndex()].bpm + Number(b.dataset.bpm));
+  setBpm(tempo.points[curIndex()].bpm + Math.sign(Number(b.dataset.bpm)) * step.bpm);
 }));
 document.querySelectorAll('[data-off]').forEach((b) => b.addEventListener('click', () => {
-  setOffset(Math.round(tempo.offset * 1000) + Number(b.dataset.off));
+  setOffset(Math.round(tempo.offset * 1000) + Math.sign(Number(b.dataset.off)) * step.off);
 }));
 $('bpmIn').addEventListener('change', () => setBpm(parseFloat($('bpmIn').value)));
 $('offIn').addEventListener('change', () => setOffset(parseFloat($('offIn').value)));
@@ -163,11 +199,16 @@ function syncInputs() {
   if (document.activeElement !== $('bpmIn')) $('bpmIn').value = fmtBpm(p.bpm);
   if (document.activeElement !== $('offIn')) $('offIn').value = String(Math.round(tempo.offset * 1000));
   const n = tempo.points.length;
-  $('bpmLabel').textContent = n > 1 ? `BPM (구간 ${i + 1}/${n} · ${barText(p.beat)}부터)` : 'BPM';
+  $('bpmLabel').textContent = n > 1 ? `BPM ${i + 1}/${n}` : 'BPM';
   $('delPt').disabled = i === 0;
-  $('ptText').textContent = n > 1
-    ? tempo.points.map((q) => `${barText(q.beat)}: ${fmtBpm(q.bpm)}`).join('  ·  ')
-    : '지금은 곡 전체가 BPM 하나예요';
+  $('ptList').innerHTML = '';
+  if (n === 1) $('ptList').textContent = '지금은 곡 전체가 BPM 하나예요. 템포가 바뀌는 곳에 재생 위치를 두고 아래를 누르세요.';
+  else tempo.points.forEach((q, k) => {
+    const d = document.createElement('span');
+    d.className = 'pt' + (k === i ? ' cur' : '');
+    d.textContent = `${barText(q.beat)} · ${fmtBpm(q.bpm)}`;
+    $('ptList').appendChild(d);
+  });
 }
 function barText(beat) {
   return `${Math.floor(beat / BPB) + 1}마디 ${(beat % BPB) + 1}박`;
@@ -178,7 +219,7 @@ $('addPt').addEventListener('click', () => {
   if (!player?.buffer) return;
   const b = Math.round(tempo.secToBeat(player.pos)); // 가장 가까운 박자에
   if (!tempo.addPoint(b, tempo.points[curIndex()].bpm)) {
-    $('ptText').textContent = '여기에는 넣을 수 없어요 (첫 박이거나 이미 있음)';
+    $('ptList').textContent = '여기에는 넣을 수 없어요 (첫 박이거나 이미 있음)';
     return;
   }
   player.seek(tempo.beatToSec(b));
@@ -200,10 +241,10 @@ $('tapBtn').addEventListener('pointerdown', (e) => {
   if (taps.length > E.tapMax) taps.shift();
   if (taps.length >= 2) {
     tapBpm = (60 * (taps.length - 1)) / (taps[taps.length - 1] - taps[0]);
-    $('tapText').textContent = `두드린 BPM: ${tapBpm.toFixed(2)} (${taps.length}번)`;
+    $('tapText').textContent = `${tapBpm.toFixed(2)}  (${taps.length})`;
     $('tapUse').disabled = false;
   } else {
-    $('tapText').textContent = '두드린 BPM: 계속 누르세요';
+    $('tapText').textContent = '…';
   }
 });
 $('tapUse').addEventListener('click', () => { if (tapBpm) setBpm(tapBpm); });
@@ -251,7 +292,8 @@ function frame() {
   if (player?.buffer) {
     const b = tempo.secToBeat(pos);
     const fb = Math.floor(b + 1e-6);
-    $('posText').textContent = `${fmtTime(pos)} / ${fmtTime(dur)} · ${fb >= 0 ? barText(fb) : '첫 박 전'}`;
+    $('posTime').textContent = fmtTime(pos);
+    $('posBar').textContent = `${fb >= 0 ? barText(fb) : '첫 박 전'} · / ${fmtTime(dur)}`;
     if (!seeking) $('seek').value = String(dur ? Math.round((pos / dur) * 1000) : 0);
     if (curIndex() !== shownIndex) syncInputs();
   }

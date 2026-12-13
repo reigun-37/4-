@@ -1,47 +1,83 @@
-/* 채보 에디터 (Day 29). 화면 디자인은 임시 (게임 완성 뒤 전체 UI 다시 만들 때 함께) */
+/* 채보 에디터 (Day 29, 깔끔하게 정리한 판). 게임 완성 뒤 전체 UI를 다시 만들 때 함께 다듬음 */
+@font-face {
+  font-family: 'TBDisplay';
+  src: url('../fonts/Orbitron.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+:root { --bg: #0b0d14; --card: #121829; --line: #1d2540; --text: #e4eaff; --dim: #7c89ad; --accent: #3fd2ff; }
 html, body {
   margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-  background: #0b0d14; color: #dfe6ff;
+  background: var(--bg); color: var(--text);
   font-family: -apple-system, system-ui, sans-serif; font-size: 14px;
   -webkit-user-select: none; user-select: none;
   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
 }
+button, .chip { font-family: inherit; color: inherit; border: none; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: 0.35; }
+.digits { font-family: 'TBDisplay', sans-serif; letter-spacing: 0.02em; }
 #app {
   position: fixed; inset: 0;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  grid-template-areas: "top" "view" "panel";
+  display: grid; grid-template-rows: auto 1fr auto; grid-template-areas: "top" "view" "panel";
 }
-#top { grid-area: top; display: flex; gap: 6px; align-items: center; padding: 6px; flex-wrap: wrap; }
-#info { flex: 1; min-width: 120px; font-size: 12px; color: #9fb0d8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#top { grid-area: top; display: flex; gap: 8px; align-items: center; padding: 10px 12px; }
+#info { flex: 1; min-width: 0; font-size: 13px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip { background: var(--card); padding: 8px 14px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+.chip.accent { background: rgba(63,210,255,0.16); color: var(--accent); }
+.chip:active { filter: brightness(1.4); }
 #view { grid-area: view; position: relative; min-height: 0; touch-action: none; }
 #tl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#panel { grid-area: panel; padding: 6px; max-height: 46vh; overflow-y: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid #23304d; }
-/* 가로 화면: 왼쪽에 타임라인, 오른쪽에 조절판 */
+#panel { grid-area: panel; padding: 0 14px 10px; background: var(--bg); }
 @media (orientation: landscape) {
-  #app { grid-template-columns: 1fr 360px; grid-template-rows: auto 1fr; grid-template-areas: "top panel" "view panel"; }
-  #panel { max-height: none; border-top: none; border-left: 1px solid #23304d; }
+  #app { grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr; grid-template-areas: "top panel" "view panel"; }
+  #panel { overflow-y: auto; padding-top: 10px; }
 }
-.row { display: flex; gap: 5px; align-items: center; margin: 4px 0; flex-wrap: nowrap; }
-.label { margin-top: 10px; font-size: 12px; color: #7fd8ff; }
-.small { font-size: 12px; color: #9fb0d8; }
-.btn {
-  background: #16203a; color: #dfe6ff; border: 1px solid #2c3d66; border-radius: 8px;
-  padding: 9px 10px; font-size: 14px; font-family: inherit; cursor: pointer; white-space: nowrap;
-  touch-action: manipulation;
-}
-.btn:active { background: #24345e; }
-.btn:disabled { opacity: 0.4; }
-.btn.s { padding: 9px 0; flex: 1; min-width: 0; }
-.btn.wide { flex: 1; }
-.btn.on { background: #134a5c; border-color: #3fd2ff; }
-.btn.tap { padding: 16px 10px; font-size: 16px; }
+
+/* 재생 위치 막대: 얇게 */
+#seek { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; margin: 0; }
+#seek::-webkit-slider-runnable-track { height: 3px; background: var(--line); border-radius: 2px; }
+#seek::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); margin-top: -5.5px; }
+#seek::-moz-range-track { height: 3px; background: var(--line); }
+#seek::-moz-range-thumb { width: 14px; height: 14px; border: none; border-radius: 50%; background: var(--accent); }
+
+#transport { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
+#posBox { flex: 1; min-width: 0; }
+#posTime { font-size: 17px; }
+#posBar { font-size: 12px; color: var(--dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon { width: 42px; height: 42px; border-radius: 50%; background: var(--card); font-size: 16px; display: grid; place-items: center; padding: 0; }
+.icon.txt { font-size: 13px; }
+.icon.on { background: rgba(63,210,255,0.18); color: var(--accent); }
+.icon.play { width: 54px; height: 54px; background: var(--accent); color: #04121a; font-size: 20px; }
+.icon:active { filter: brightness(1.3); }
+
+#tabs { display: flex; background: var(--card); border-radius: 12px; padding: 3px; gap: 3px; }
+.tab { flex: 1; background: transparent; padding: 8px 0; border-radius: 9px; font-size: 13px; color: var(--dim); }
+.tab.on { background: var(--line); color: var(--text); }
+.pane { padding: 12px 2px 2px; min-height: 118px; box-sizing: border-box; }
+.pane.hide { display: none; }
+
+.stepper { display: grid; grid-template-columns: 64px 40px 1fr 40px auto; align-items: center; gap: 6px; margin-bottom: 10px; }
+.stepper .name { font-size: 12px; color: var(--dim); }
+.pm { height: 40px; border-radius: 10px; background: var(--card); font-size: 20px; }
+.pm:active { background: var(--line); }
 .num {
-  width: 84px; flex: none; text-align: center; font-size: 16px; /* 16px 미만이면 아이폰이 확대해 버림 */
-  background: #0f1628; color: #fff; border: 1px solid #2c3d66; border-radius: 8px; padding: 8px 2px;
-  -webkit-user-select: text; user-select: text;
+  min-width: 0; text-align: center; font-size: 18px; /* 16px 이상이어야 아이폰이 확대하지 않음 */
+  background: transparent; color: var(--text); border: none; border-bottom: 1px solid var(--line); padding: 6px 0;
+  -webkit-user-select: text; user-select: text; outline: none;
 }
-#seek { width: 100%; }
-#ver { margin-top: 12px; font-size: 11px; color: #4d5a7a; text-align: center; }
+.num:focus { border-bottom-color: var(--accent); }
+.steps { display: flex; background: var(--card); border-radius: 8px; padding: 2px; }
+.steps button { background: transparent; font-size: 11px; color: var(--dim); padding: 7px 7px; border-radius: 6px; }
+.steps button.on { background: var(--line); color: var(--text); }
+.note { font-size: 12px; color: var(--dim); }
+
+#tapBtn { width: 100%; height: 64px; border-radius: 14px; background: var(--card); font-size: 15px; }
+#tapBtn:active { background: rgba(63,210,255,0.22); }
+.tapRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+#tapText { font-size: 18px; }
+#ptList { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--dim); }
+#ptList .pt { background: var(--card); padding: 6px 10px; border-radius: 8px; }
+#ptList .pt.cur { color: #ffa53c; background: rgba(255,165,60,0.12); }
+#ver { margin-top: 6px; font-size: 10px; color: #3c476a; text-align: center; }
