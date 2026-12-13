@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>TURNBEAT 코어 시험</title>
+<!-- 코어 시험 페이지 (Day 50): 3D 리퀴드 크롬 코어. 끌어서 돌리기, 톡 = 물결, 두 번 톡 = 곡 선택(시험), 정화 막대 0~100% -->
+<style>
+  html, body { margin: 0; height: 100%; background: #07061a; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .ui { position: fixed; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; color: #e8ebf3; font-family: system-ui, -apple-system, sans-serif; }
+  .row { white-space: nowrap; max-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; background: rgba(20, 18, 44, .55); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 8px 16px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  input[type=range] { flex: 1; min-width: 120px; width: min(52vw, 320px); accent-color: #cfd6e6; }
+  .pct { width: 56px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: #15161c; font-weight: 700; border: 0; border-radius: 999px; padding: 9px 18px; background: linear-gradient(180deg, #fff, #e3e6ec 45%, #b4b9c3 55%, #eef0f4); }
+  .hint { font-size: 12px; opacity: .55; text-align: center; padding: 0 16px; }
+  .top { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; color: #fff; font-family: system-ui, sans-serif; font-size: 12px; opacity: .45; letter-spacing: 3px; pointer-events: none; }
+  .toast { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); background: rgba(10, 10, 30, .85); color: #fff; padding: 12px 18px; border-radius: 12px; font-family: system-ui, sans-serif; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; text-align: center; }
+  @media (orientation: landscape) { .ui { left: auto; right: calc(20px + env(safe-area-inset-right)); bottom: 50%; transform: translateY(50%); width: 44vw; } }
+  .err { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-family: system-ui, sans-serif; padding: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top">TURNBEAT · CORE TEST · <span id="fps"></span></div>
+<div class="ui">
+  <div class="row">
+    <span>정화</span>
+    <input id="pur" type="range" min="0" max="100" step="1" value="0">
+    <span class="pct" id="pct">0%</span>
+  </div>
+  <div class="row" style="padding:6px 8px;gap:8px">
+    <button id="songs">곡 선택</button>
+    <button id="anim">0→100% 자동</button>
+  </div>
+  <div class="hint">끌어서 돌리기 · 톡 = 물결 · 두 번 톡 = 곡 선택(시험이라 이동은 안 해요)</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+if (!gl) {
+  document.body.innerHTML = '<div class="err">이 폰 브라우저에서는 3D(WebGL)를 쓸 수 없어요.</div>';
+  throw new Error('no webgl');
+}
+
+const VS = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }`;
+
+const FS = `
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uPur;      // 정화 0~1
+uniform mat3 uRot;       // 코어 회전
+uniform vec4 uRip[6];    // 물결: xyz = 코어 위 방향(코어 기준), w = 시작 시각 (<0 이면 없음)
+uniform float uWob;      // 터치로 생긴 전체 출렁임 세기
+uniform vec2 uOff;       // 코어 자리 (가로 화면은 왼쪽, 세로 화면은 조금 위)
+
+// ---------- 노이즈 ----------
+float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x){
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * noise(p); p = p * 2.03 + 11.7; a *= 0.5; } return v; }
+
+// 잠식 정도 (1 = 다크 에너지로 덮임, 0 = 크롬). 코어 기준 좌표라 돌리면 같이 돌아감
+float corrupt(vec3 q){
+  float n = fbm(q * 1.6 + vec3(0.0, 0.0, uTime * 0.03));
+  float th = mix(-0.08, 1.02, uPur);
+  return smoothstep(th - 0.05, th + 0.05, n);
+}
+
+// 표면 높낮이: 살아난(크롬) 부분만 찰랑거림 + 물결
+float disp(vec3 q, float c){
+  vec3 d = normalize(q);
+  float live = 1.0 - c;
+  float w = (noise(d * 2.2 + vec3(uTime * 0.35, uTime * 0.27, -uTime * 0.31)) - 0.5) * (0.075 + 0.06 * uWob);
+  float r = 0.0;
+  for (int i = 0; i < 6; i++){
+    vec4 R = uRip[i];
+    if (R.w >= 0.0){
+      float age = uTime - R.w;
+      if (age < 3.0){
+        float ang = acos(clamp(dot(d, R.xyz), -1.0, 1.0));
+        float front = age * 1.6;
+        r += 0.05 * exp(-age * 1.4) * sin((ang - front) * 14.0) * exp(-abs(ang - front) * 3.0);
+      }
+    }
+  }
+  // 잠식된 곳은 굳어서 거의 안 움직이고 살짝 울퉁불퉁
+  float rough = (noise(d * 9.0) - 0.5) * 0.02;
+  return live * (w + r) + c * rough;
+}
+
+float sdf(vec3 p){
+  vec3 q = uRot * p;
+  float c = corrupt(q);
+  return (length(p) - 1.0 - disp(q, c)) * 0.7;
+}
+
+vec3 normalAt(vec3 p){
+  const vec2 e = vec2(0.0025, -0.0025);
+  return normalize(e.xyy * sdf(p + e.xyy) + e.yyx * sdf(p + e.yyx) + e.yxy * sdf(p + e.yxy) + e.xxx * sdf(p + e.xxx));
+}
+
+// 주변 환경 (크롬에 비치는 것): 위 밝은 조명, 아래 어두운 바닥, 옆 보라빛
+vec3 env(vec3 r){
+  float y = r.y;
+  vec3 col = mix(vec3(0.03, 0.03, 0.06), vec3(0.20, 0.19, 0.30), smoothstep(-0.6, 0.2, y));
+  col += vec3(1.0) * smoothstep(0.55, 0.95, y) * 1.4;                           // 위 큰 조명
+  col += vec3(0.95) * smoothstep(0.02, 0.0, abs(y - 0.12 + 0.05 * r.x)) * 1.2;     // 가로 띠 조명 (구슬 허리의 밝은 선)
+  col += vec3(0.75, 0.70, 1.0) * pow(max(dot(r, normalize(vec3(-0.8, 0.3, 0.5))), 0.0), 18.0) * 1.5; // 왼쪽 위 조명
+  col += vec3(0.45, 0.35, 0.9) * pow(max(dot(r, normalize(vec3(0.9, -0.1, 0.2))), 0.0), 3.0) * 0.6;  // 오른쪽 보라
+  col += vec3(0.9) * smoothstep(-0.25, -0.6, y) * smoothstep(-1.0, -0.6, y) * 0.9; // 아래 반사판
+  return col;
+}
+
+// 무지갯빛 (얇은 막 반사)
+vec3 irid(float t){ return 0.5 + 0.5 * cos(6.2831 * (t + vec3(0.0, 0.33, 0.67))); }
+
+vec3 background(vec2 uv){
+  float g = exp(-dot(uv, uv) * 1.6);
+  vec3 col = mix(vec3(0.028, 0.024, 0.075), vec3(0.075, 0.06, 0.16), g);
+  col += vec3(0.25, 0.22, 0.55) * g * 0.35 * uPur;          // 정화될수록 뒤 빛이 밝아짐
+  col += vec3(0.20, 0.02, 0.25) * g * 0.25 * (1.0 - uPur);  // 잠식 중엔 붉은 보라 기운
+  return col;
+}
+
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
+  uv -= uOff;
+  vec3 col = background(uv);
+  vec3 ro = vec3(0.0, 0.0, 4.3);
+  vec3 rd = normalize(vec3(uv, -1.45));
+
+  // 감싸는 공과 먼저 부딪혀 보고, 부딪히면 그 안에서만 따라감
+  float b = dot(ro, rd), cc = dot(ro, ro) - 1.25 * 1.25, h = b * b - cc;
+  if (h > 0.0){
+    float t = -b - sqrt(h);
+    bool hit = false;
+    for (int i = 0; i < 72; i++){
+      vec3 p = ro + rd * t;
+      float d = sdf(p);
+      if (d < 0.0012){ hit = true; break; }
+      t += d;
+      if (t > 7.0) break;
+    }
+    if (hit){
+      vec3 p = ro + rd * t;
+      vec3 n = normalAt(p);
+      vec3 q = uRot * p;
+      float c = corrupt(q);
+      float fres = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
+      vec3 r = reflect(rd, n);
+
+      // 크롬
+      vec3 chrome = env(r) * mix(vec3(0.78, 0.80, 0.86), vec3(1.0), fres);
+      float band = smoothstep(0.35, 0.0, abs(r.y - 0.1)) * (0.25 + 0.75 * fres);
+      chrome += irid(dot(n, -rd) * 1.3 + q.y * 0.6 + uTime * 0.05) * band * 0.35;
+
+      // 다크 에너지 (무광 검정 + 꿈틀대는 보라 핏줄)
+      float vein = abs(fbm(q * 4.0 + vec3(uTime * 0.12)) - 0.5);
+      float glow = smoothstep(0.06, 0.0, vein) * (0.55 + 0.45 * sin(uTime * 2.0 + q.x * 3.0));
+      vec3 dark = vec3(0.03, 0.022, 0.045) + env(r) * 0.11 + vec3(0.5, 0.12, 0.9) * glow * 0.6;
+      dark += vec3(0.45, 0.2, 0.8) * fres * 0.45;
+
+      // 걷히는 경계는 하얗게 반짝
+      float edge = c * (1.0 - c) * 4.0;
+      col = mix(chrome, dark, c) + vec3(0.8, 0.75, 1.0) * edge * 0.35;
+    }
+  }
+  col = col / (1.0 + col * 0.15);
+  col = pow(col, vec3(0.92));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const aLoc = gl.getAttribLocation(prog, 'a');
+gl.enableVertexAttribArray(aLoc);
+gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+const U = {};
+for (const n of ['uRes', 'uTime', 'uPur', 'uRot', 'uRip', 'uWob', 'uOff']) U[n] = gl.getUniformLocation(prog, n);
+
+// 화면 크기 (폰이 버벅이지 않게 해상도를 조금 낮춤)
+let scale = 1;
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2) * scale;
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+addEventListener('resize', resize);
+resize();
+
+// ---------- 회전 (끌기 + 손 떼면 미끄러지다 멈춤 + 천천히 혼자 돎) ----------
+let yaw = 0.4, pitch = -0.25, vy = 0, vp = 0;
+function rotMat() {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  // 화면 → 코어 기준 (Rx(pitch) * Ry(yaw))의 반대 방향. 열 우선 순서
+  const ry = [cy, 0, -sy, 0, 1, 0, sy, 0, cy];
+  const rx = [1, 0, 0, 0, cp, sp, 0, -sp, cp];
+  const m = new Array(9);
+  for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) {
+    let s = 0;
+    for (let k = 0; k < 3; k++) s += ry[k * 3 + r] * rx[c * 3 + k];
+    m[c * 3 + r] = s;
+  }
+  return m;
+}
+function applyRot(m, v) {
+  return [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
+}
+
+// ---------- 물결 ----------
+const rips = new Float32Array(24).fill(-1);
+let ripIdx = 0, wob = 0;
+const t0 = performance.now();
+const now = () => (performance.now() - t0) / 1000;
+
+// 코어 자리: 가로 화면은 왼쪽(오른쪽에 조작판), 세로 화면은 조금 위(아래에 조작판)
+function offset() {
+  return innerWidth > innerHeight ? [-0.32 * innerWidth / innerHeight + 0.32, 0] : [0, 0.22];
+}
+
+// 화면 좌표 → 코어 위의 점 (안 닿으면 null)
+function hitCore(x, y) {
+  const m = Math.min(innerWidth, innerHeight);
+  const o = offset();
+  const u = (x - innerWidth / 2) / m - o[0], v = -(y - innerHeight / 2) / m - o[1];
+  const ro = [0, 0, 4.3];
+  let rd = [u, v, -1.45];
+  const l = Math.hypot(...rd); rd = rd.map((a) => a / l);
+  const b = ro[0] * rd[0] + ro[1] * rd[1] + ro[2] * rd[2];
+  const h = b * b - (4.3 * 4.3 - 1);
+  if (h < 0) return null;
+  const t = -b - Math.sqrt(h);
+  const p = [ro[0] + rd[0] * t, ro[1] + rd[1] * t, ro[2] + rd[2] * t];
+  return applyRot(rotMat(), p);
+}
+function addRipple(q, strength = 1) {
+  rips[ripIdx * 4] = q[0]; rips[ripIdx * 4 + 1] = q[1]; rips[ripIdx * 4 + 2] = q[2];
+  rips[ripIdx * 4 + 3] = now();
+  ripIdx = (ripIdx + 1) % 6;
+  wob = Math.min(wob + 0.6 * strength, 1.5);
+}
+
+// ---------- 터치 ----------
+let drag = null, lastTap = 0, lastRipAt = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false };
+  vy = vp = 0;
+  const q = hitCore(e.clientX, e.clientY);
+  if (q) addRipple(q);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
+  const k = 3.2 / Math.min(innerWidth, innerHeight);
+  vy = dx * k; vp = dy * k;
+  yaw += vy; pitch = Math.max(-1.2, Math.min(1.2, pitch + vp));
+  // 끄는 동안 손가락 자리에 작은 물결
+  const tm = performance.now();
+  if (tm - lastRipAt > 140) {
+    const q = hitCore(e.clientX, e.clientY);
+    if (q) { addRipple(q, 0.35); lastRipAt = tm; }
+  }
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (!drag) return;
+  const tap = !drag.moved && performance.now() - drag.t < 300;
+  drag = null;
+  if (tap && hitCore(e.clientX, e.clientY)) {
+    const tm = performance.now();
+    if (tm - lastTap < 350) { goSongs(); lastTap = 0; } else lastTap = tm;
+  }
+});
+canvas.addEventListener('pointercancel', () => { drag = null; });
+
+// ---------- 정화 막대 ----------
+const pur = document.getElementById('pur'), pct = document.getElementById('pct');
+let purVal = 0, purShown = 0, anim = null;
+pur.addEventListener('input', () => { purVal = pur.value / 100; pct.textContent = pur.value + '%'; anim = null; });
+document.getElementById('anim').addEventListener('click', () => {
+  anim = { start: performance.now() };
+});
+const toastEl = document.getElementById('toast');
+let toastTimer = 0;
+function toast(msg) {
+  toastEl.textContent = msg; toastEl.style.opacity = 1;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (toastEl.style.opacity = 0), 1600);
+}
+function goSongs() { toast('곡 선택으로 이동해요 (시험 페이지라 실제로는 안 가요)'); }
+document.getElementById('songs').addEventListener('click', goSongs);
+
+// ---------- 그리기 ----------
+let frames = 0, fpsT = performance.now(), slow = 0;
+const fpsEl = document.getElementById('fps');
+let prev = performance.now();
+function frame(tm) {
+  const dt = Math.min((tm - prev) / 1000, 0.05); prev = tm;
+  if (anim) {
+    const p = Math.min((tm - anim.start) / 8000, 1);
+    purVal = p; pur.value = Math.round(p * 100); pct.textContent = pur.value + '%';
+    if (p >= 1) anim = null;
+  }
+  purShown += (purVal - purShown) * Math.min(dt * 4, 1);
+  if (!drag) {
+    vy *= Math.pow(0.04, dt); vp *= Math.pow(0.04, dt);
+    yaw += vy + dt * 0.12; pitch = Math.max(-1.2, Math.min(1.2, pitch + vp));
+    pitch += (-0.25 - pitch) * Math.min(dt * 0.6, 1);
+  }
+  wob *= Math.pow(0.3, dt);
+
+  gl.uniform2f(U.uRes, canvas.width, canvas.height);
+  gl.uniform1f(U.uTime, now());
+  gl.uniform1f(U.uPur, purShown);
+  gl.uniformMatrix3fv(U.uRot, false, new Float32Array(rotMat()));
+  gl.uniform4fv(U.uRip, rips);
+  gl.uniform1f(U.uWob, wob);
+  gl.uniform2fv(U.uOff, offset());
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  frames++;
+  if (tm - fpsT > 1000) {
+    const fps = frames * 1000 / (tm - fpsT);
+    fpsEl.textContent = Math.round(fps) + 'fps';
+    // 너무 느리면 해상도를 낮춤
+    if (fps < 40 && scale > 0.5) { slow++; if (slow >= 2) { scale -= 0.15; resize(); slow = 0; } } else slow = 0;
+    frames = 0; fpsT = tm;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
