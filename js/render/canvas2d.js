@@ -32,20 +32,22 @@ export class Canvas2DRenderer {
       return;
     }
     this.glow = state.theme && state.glowOn ? state.theme.glow : 0; // 빛 번짐 (Day 19 테마)
+    // 원근 변화 (Day 39): 노트·원근선·가운데 원은 옮긴 소실점(state.vp)으로. 판정선·누르는 칸·글자는 그대로
+    const fl = state.vp ? { ...layout, center: { ...layout.center, x: state.vp.x, y: state.vp.y } } : layout;
 
-    if (state.theme) this.drawBackground(state.theme, w, h, layout.center);
-    if (state.theme?.rings) this.drawRings(layout, state);
+    if (state.theme) this.drawBackground(state.theme, w, h, fl.center);
+    if (state.theme?.rings) this.drawRings(fl, state);
     this.drawEdgeBars(style, w, h);
-    if (state.laneStripes) this.drawLaneStripes(layout);
-    if (state.laneLights) this.drawLaneLights(layout, style, state.notes);
-    this.drawGuides(layout, style);
+    if (state.laneStripes) this.drawLaneStripes(fl);
+    if (state.laneLights) this.drawLaneLights(fl, style, state.notes);
+    this.drawGuides(fl, style);
     this.drawKeys(layout, state.pressed);
     this.drawLaneTicks(layout);
     this.drawJudgeLines(layout, style);
-    this.drawSpawn(layout, state.pulse, state.theme?.center);
-    this.drawLongBodies(layout, style, state);
-    this.drawNotes(layout, style, { ...state, notes: withLongTails(state.notes) });
-    this.drawFlashes(layout, style, state);
+    this.drawSpawn(fl, state.pulse, state.theme?.center);
+    this.drawLongBodies(fl, style, state);
+    this.drawNotes(fl, style, { ...state, notes: withLongTails(state.notes) });
+    this.drawFlashes(fl, style, state);
     this.drawText(layout, state);
     this.drawResult(layout, state);
     this.drawGuide(layout, state);

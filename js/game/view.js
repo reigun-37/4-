@@ -24,6 +24,15 @@ export function updateView(state, play, now, config, opts) {
     return Math.max(0, Math.min(1, v, a));
   };
   const tl = play.timeline;
+  // 원근 변화 (Day 39): 기울기만큼 소실점을 위아래로 옮긴 자리 (그리기만 바뀌고 판정선·누르는 칸은 그대로). 기울기 0이면 null
+  //  4면: 가운데 점이 위 판정선 쪽으로, 가로 6키: 소실점이 판정선에서 멀어지는 쪽으로 (기울기 × tiltScale × 판정선까지 거리)
+  const tilt = tl?.tiltAt(now) ?? 0;
+  state.vp = null;
+  if (tilt && state.layout) {
+    const L = state.layout, k = tilt * (config.gimmick?.tiltScale ?? 0.6);
+    if (L.six) state.vp = { x: L.vanish.x, y: L.vanish.y - k * (L.judgeY - L.vanish.y) };
+    else state.vp = { x: L.center.x, y: L.center.y - k * (L.center.y - L.lines.top.y1) };
+  }
   for (const n of play.notes) {
     let t = progress(n.time);
     if (t < 0) continue; // 아직 생성 전

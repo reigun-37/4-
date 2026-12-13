@@ -8,7 +8,8 @@
 //  - 정지 stop (Day 37): 구간 동안 배속 0 (뚝 멈추고 뚝 다시 흐름). 구간 안에 있는 노트는 판정선에 멈춰 있게 되므로 채보에서는 피함
 //  - 워프 warp (Day 37): 칸(grid비트)마다 처음 hold%는 멈춰 있다가, 멈춘 만큼 순간이동한 뒤 나머지는 보통으로 흐름
 //  - 배니시 vanish·어페어 appear (Day 38): 판정 시각이 구간 안인 노트가 오는 길의 at% 지점에서 스르륵 사라짐·나타남 (sight, 그리기는 view.js)
-// 나머지(원근 변화·레인 교환)는 Day 39~40에 여기에 하나씩 붙인다.
+//  - 원근 변화 perspective (Day 39): 소실점을 위아래로 옮김 (tiltAt, 1.5초 동안 자연스럽게. 소실점 좌표는 view.js)
+// 나머지(레인 교환)는 Day 40에 여기에 붙인다.
 
 import { ScrollMap } from './scrollmap.js';
 
@@ -71,10 +72,18 @@ export class GimmickTimeline {
   // 구간 g가 시각 t에 얼마나 걸려 있는지 (0~1). 변속은 시작 뒤 rampMs 동안 0→1, 끝난 뒤 rampMs 동안 1→0, 나머지는 뚝
   // 구간이 rampMs보다 짧으면 끝까지 다 오르지 못한 채로 내려온다
   level(g, t) {
-    const r = g.type === 'speed' ? this.cfg.rampMs ?? 0 : 0;
+    const r = g.type === 'speed' || g.type === 'perspective' ? this.cfg.rampMs ?? 0 : 0;
     const up = r > 0 ? (t - g.time) / r : t >= g.time ? 1 : 0;
     const down = r > 0 ? 1 - (t - g.endTime) / r : t < g.endTime ? 1 : 0;
     return Math.max(0, Math.min(1, up, down));
+  }
+
+  // 원근 변화 (Day 39): 지금 기울기 (−0.5 ~ 0.5 …). 변속처럼 rampMs 동안 자연스럽게 바뀌고, 겹치면 더함
+  //  + = 소실점(노트가 나오는 점)이 위로, − = 아래로. 판정선·누르는 칸은 그대로 (그리기만 바뀜)
+  tiltAt(t) {
+    let s = 0;
+    for (const g of this.list) if (g.type === 'perspective') s += (g.tilt / 100) * this.level(g, t);
+    return s;
   }
 
   // 시각 t의 배속: 변속은 1 → x로 바뀌는 값을 곱하고, 정지 중이면 0

@@ -87,7 +87,9 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
       return;
     }
     // 플레이 중 일시정지 자리(4면 가운데 원, 6키 모서리 버튼)를 누르면 길게 누르기 시작 (Day 22)
-    if (play.status === 'playing' && pause.isOnTarget(state.layout, p.x, p.y)) {
+    // 원근 변화(Day 39)로 가운데 원이 옮겨져 있으면 옮겨진 자리를 누름
+    const padLayout = state.vp && !state.layout.six ? { ...state.layout, center: { ...state.layout.center, x: state.vp.x, y: state.vp.y } } : state.layout;
+    if (play.status === 'playing' && pause.isOnTarget(padLayout, p.x, p.y)) {
       pause.startHold(e.pointerId);
       state.pulse = 1;
       onPauseHold(); // 바로 멈추는 설정이면 여기서 멈춤 (Day 22 보완)
@@ -101,7 +103,7 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
       play.press(state.layout.keys.indexOf(hit), clock.now());
     } else {
       // 가운데 원(손가락 크기만큼 여유)을 누를 때만 데모 멈춤/다시 시작, 채보가 끝난 뒤 다시 시작
-      const c = state.layout.center;
+      const c = padLayout.center;
       const { x, y } = p;
       if (Math.hypot(x - c.x, y - c.y) > Math.max(c.r * 1.5, 36)) { hitSound.tap(); return; }
       state.pulse = 1;

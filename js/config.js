@@ -76,7 +76,8 @@ export const config = {
   // 기믹 (Day 36, js/game/timeline.js): 변속이 시작·끝날 때 이 시간(ms) 동안 자연스럽게 바뀜(0이면 뚝. Day 37에 0.5초 → 1.5초),
   //  바뀌는 동안 스크롤 맵에 점을 찍는 간격(ms). 정지·워프는 뚝 (Day 37)
   //  배니시·어페어(Day 38)가 사라지고 나타나는 데 걸리는 시간(ms, 노트가 이만큼 날아가는 동안 스르륵)
-  gimmick: { rampMs: 1500, sampleMs: 50, fadeMs: 100 },
+  //  원근 변화(Day 39) 기울기 100%일 때 소실점이 판정선 쪽으로 옮겨 가는 비율 (4면: 가운데 → 위 판정선 거리, 6키: 소실점 → 판정선 거리)
+  gimmick: { rampMs: 1500, sampleMs: 50, fadeMs: 100, tiltScale: 0.6 },
   // 일시정지 (Day 22): holdMs 동안 길게 눌러야 멈춤(0이면 누르는 순간 바로, Day 22 보완), 이어하기 전 countdownSec초 세기,
   // gapMs 넘게 화면이 멈췄다 돌아오면 자동 일시정지
   pause: { holdMs: 0, countdownSec: 3, gapMs: 500 },

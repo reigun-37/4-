@@ -263,7 +263,8 @@ if (state.fatal) {
     state.fps = Math.round((state.fps ?? 60) * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05); // 버벅임 확인용 (Day 20)
     state.message = statusText(play, opts, audio.ready);
     state.pause = { mode: pause.mode, count: pause.mode === 'count' ? pause.countLeft() : 0, buttons: pause.mode === 'menu' ? pause.buttons(state.layout) : null };
-    state.pauseTarget = play.status === 'playing' && !pause.active ? { ...pause.target(state.layout), p: pause.holdProgress() } : null;
+    const padLayout = state.vp && !state.layout.six ? { ...state.layout, center: { ...state.layout.center, x: state.vp.x, y: state.vp.y } } : state.layout; // 원근 변화(Day 39)
+    state.pauseTarget = play.status === 'playing' && !pause.active ? { ...pause.target(padLayout), p: pause.holdProgress() } : null;
     // 끝나면 결과 화면 (Day 24): 랭크·점수·판정별 개수·버튼
     state.result = play.status === 'done' && !tutorial ? resultText(play, config, opts) : null;
     state.resultButtons = state.result ? resultButtons(state.layout, opts.practice ? PRACTICE_ITEMS : RESULT_ITEMS) : null;
