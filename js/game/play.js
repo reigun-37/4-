@@ -75,15 +75,13 @@ export class ChartPlay {
     this.status = 'ready';
   }
 
-  // 가운데 원을 눌렀을 때: 데모는 멈춤/다시 시작, 채보는 끝난 뒤 다시 시작
+  // 가운데 원을 눌렀을 때: 데모는 멈춤/다시 시작 (채보가 끝난 뒤 다시 시작은 Day 24부터 결과 화면 버튼으로)
   // (Day 22부터 채보는 화면이 열리면 자동 시작, 플레이 중 가운데는 길게 눌러 일시정지 → js/game/pause.js)
   centerPressed(now) {
     if (this.opts.demoMode) {
       // (이미 나온 노트는 끝까지 날아가고, 새 노트만 멈춤)
       this.demoOn = !this.demoOn;
       this.demo.reset();
-    } else if (this.status === 'done') {
-      this.start(now);
     }
   }
 

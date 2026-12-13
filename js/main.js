@@ -17,6 +17,7 @@ import { ChartPlay } from './game/play.js';
 import { updateView, statusText, resultText } from './game/view.js';
 import { setupTouch } from './input/touch.js';
 import { PauseControl } from './game/pause.js';
+import { resultButtons } from './game/result.js';
 import { loadLatency } from './game/latency.js';
 import { loadTheme } from './game/theme.js';
 import { loadSettings, speedToTravelMs } from './settings.js';
@@ -142,11 +143,16 @@ if (state.fatal) {
     else if (id === 'restart') { pause.close(); clock.resume(); play.start(clock.now()); }
     else if (id === 'exit') location.href = './';
   }
+  // 결과 화면 버튼 (Day 24): 다시 하기 = 같은 채보 처음부터, 곡 선택 = 메뉴의 곡 선택 화면
+  function onResultButton(id) {
+    if (id === 'retry') play.start(clock.now());
+    else if (id === 'songs') { sessionStorage.setItem('tb.menu', 'songs'); location.href = './'; }
+  }
   // 다른 앱으로 가거나 화면이 꺼지면 자동 일시정지
   document.addEventListener('visibilitychange', () => { if (document.hidden) doPause(); });
   window.addEventListener('pagehide', doPause);
 
-  const touch = setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode: opts.autoMode, pause, onPauseButton, onPauseHold: () => { if (pause.holdProgress() >= 1) doPause(); } });
+  const touch = setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode: opts.autoMode, pause, onPauseButton, onResultButton, onPauseHold: () => { if (pause.holdProgress() >= 1) doPause(); } });
 
   // 자동 플레이가 누른 키를 밝게
   const lightKey = (k) => { const key = state.layout.keys[k]; if (key) state.pressed[key.id] = 1; };
@@ -179,7 +185,9 @@ if (state.fatal) {
     state.message = statusText(play, opts, audio.ready);
     state.pause = { mode: pause.mode, count: pause.mode === 'count' ? pause.countLeft() : 0, buttons: pause.mode === 'menu' ? pause.buttons(state.layout) : null };
     state.pauseTarget = play.status === 'playing' && !pause.active ? { ...pause.target(state.layout), p: pause.holdProgress() } : null;
-    state.result = play.status === 'done' ? resultText(play, config) : null; // 끝나면 결과 (Day 11부터 손으로 친 플레이도)
+    // 끝나면 결과 화면 (Day 24): 랭크·점수·판정별 개수·버튼
+    state.result = play.status === 'done' ? resultText(play, config, opts) : null;
+    state.resultButtons = state.result ? resultButtons(state.layout) : null;
     renderer.draw(state);
     requestAnimationFrame(frame);
   }

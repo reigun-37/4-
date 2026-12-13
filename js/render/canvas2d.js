@@ -47,6 +47,7 @@ export class Canvas2DRenderer {
     this.drawNotes(layout, style, { ...state, notes: withLongTails(state.notes) });
     this.drawFlashes(layout, style, state);
     this.drawText(layout, state);
+    this.drawResult(layout, state);
     this.drawPause(layout, state);
   }
 
@@ -355,6 +356,7 @@ export class Canvas2DRenderer {
 
   // 글자 UI: 중앙에 연하게 (설계 원칙 6)
   drawText(layout, state) {
+    if (state.result) return; // 결과 화면(Day 24)이 떠 있으면 가운데 글자는 숨김
     const { ctx } = this;
     const { x: cx, y: cy, r } = layout.center;
     const size = Math.min(layout.width, layout.height);
@@ -381,24 +383,6 @@ export class Canvas2DRenderer {
       }
     }
 
-    // 채보 끝 결과 (Day 5): 원 위쪽, 판정 글자 자리에 연하게
-    if (state.result) {
-      const res = state.result;
-      ctx.fillStyle = res.good ? 'rgba(140,240,255,0.6)' : 'rgba(255,255,255,0.5)';
-      ctx.font = font(0.055, true, true);
-      ctx.fillText(res.title, cx, cy - r - size * 0.17);
-      // 정확도 (Day 11): 제목 위에
-      ctx.fillStyle = 'rgba(255,255,255,0.55)';
-      ctx.font = font(0.04, true);
-      ctx.fillText(res.accuracy, cx, cy - r - size * 0.23);
-      ctx.fillStyle = 'rgba(255,255,255,0.4)';
-      ctx.font = font(0.022, true, true);
-      ctx.fillText(res.line, cx, cy - r - size * 0.11);
-      ctx.fillStyle = 'rgba(255,255,255,0.3)';
-      ctx.font = font(0.024);
-      ctx.fillText(res.detail, cx, cy - r - size * 0.07);
-    }
-
     // 원 아래쪽: 콤보, 점수
     if (hud) {
       if (hud.combo >= 2) {
@@ -413,6 +397,7 @@ export class Canvas2DRenderer {
       ctx.fillStyle = 'rgba(255,255,255,0.3)';
       ctx.font = font(0.038, true, true);
       ctx.fillText(String(hud.score).padStart(7, '0'), cx, cy + r + size * 0.17);
+      this.drawGauge(cx, cy + r + size * 0.105, size, hud, state);
     }
 
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
@@ -424,6 +409,120 @@ export class Canvas2DRenderer {
     const s = state.safe;
     ctx.fillText(state.version, cx, cy + r + size * 0.27);
     ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState} · 보정 ${state.latencyMs}ms · ${state.fps ?? '-'}fps`, cx, cy + r + size * 0.31);
+  }
+
+  // 게이지 (Day 24): COMBO와 점수 사이에 얇고 연한 가로 막대. 실패하면 빈 막대 그대로
+  drawGauge(cx, y, size, hud, state) {
+    const { ctx } = this;
+    const accent = state.theme?.sides?.bottom ?? '#00f0ff';
+    const w = size * 0.32, h = Math.max(3, size * 0.008);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(cx - w / 2, y - h / 2, w, h);
+    ctx.fillStyle = hexA(accent, 0.5);
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = this.glow * 0.5;
+    ctx.fillRect(cx - w / 2, y - h / 2, (w * hud.gauge) / 100, h);
+    ctx.shadowBlur = 0;
+  }
+
+  // 결과 화면 (Day 24): 채보가 끝나면 덮어 그림. 랭크 크게, 점수, 정확도·최대 콤보, 판정별 개수, 빠름·느림, 버튼
+  // 세로 화면은 위아래로 쌓고, 가로 화면(6키)은 왼쪽(랭크·점수)과 오른쪽(개수·버튼)으로 나눔
+  drawResult(layout, state) {
+    const res = state.result;
+    if (!res) return;
+    const { ctx } = this;
+    const w = layout.width, h = layout.height;
+    const size = Math.min(w, h);
+    const wide = w > h;
+    const accent = state.theme?.sides?.bottom ?? '#00f0ff';
+    const accent2 = state.theme?.sides?.top ?? '#ff2bd6';
+    const font = (px, bold = false, disp = false) => `${bold ? 'bold ' : ''}${Math.round(px)}px ${disp ? "'TBDisplay', " : ''}system-ui, sans-serif`;
+    const FAIL = '#ff5a6e';
+    ctx.fillStyle = 'rgba(0,0,0,0.8)';
+    ctx.fillRect(0, 0, w, h);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // 왼쪽(또는 위쪽): 곡 이름, 자동 플레이, FAIL, 랭크, 점수, 정확도·최대 콤보
+    const lx = wide ? w * 0.3 : w / 2;
+    const Y = wide
+      ? { title: 0.12, auto: 0.2, fail: 0.28, rank: 0.46, score: 0.68, line: 0.79 }
+      : { title: 0.1, auto: 0.145, fail: 0.2, rank: 0.29, score: 0.39, line: 0.44 };
+    const rankPx = wide ? h * 0.3 : size * 0.24;
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = font(size * (wide ? 0.06 : 0.048), true);
+    ctx.fillText(res.title, lx, h * Y.title);
+    if (res.auto) {
+      ctx.fillStyle = hexA(accent, 0.9);
+      ctx.font = font(size * (wide ? 0.045 : 0.036), true);
+      ctx.fillText('자동 플레이', lx, h * Y.auto);
+    }
+    if (res.failed) {
+      ctx.fillStyle = FAIL;
+      ctx.font = font(size * (wide ? 0.07 : 0.06), true, true);
+      ctx.shadowColor = FAIL;
+      ctx.shadowBlur = this.glow;
+      ctx.fillText('FAIL', lx, h * Y.fail);
+      ctx.shadowBlur = 0;
+    }
+    ctx.fillStyle = res.failed ? FAIL : '#fff';
+    ctx.font = font(rankPx, true, true);
+    ctx.shadowColor = res.failed ? FAIL : accent;
+    ctx.shadowBlur = this.glow * 1.5;
+    ctx.fillText(res.rank, lx, h * Y.rank);
+    ctx.shadowColor = res.failed ? FAIL : accent2;
+    ctx.shadowBlur = this.glow * 0.8;
+    ctx.fillText(res.rank, lx, h * Y.rank);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff';
+    ctx.font = font(size * (wide ? 0.085 : 0.075), true, true);
+    ctx.fillText(res.score, lx, h * Y.score);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.font = font(size * (wide ? 0.045 : 0.038));
+    ctx.fillText(`정확도 ${res.accuracy}% · 최대 콤보 ${res.combo}`, lx, h * Y.line);
+
+    // 오른쪽(또는 아래쪽): 판정별 개수 (왼쪽 칸), 빠름·느림 (오른쪽 칸)
+    const gw = wide ? Math.min(w * 0.36, 320) : Math.min(w * 0.72, 300);
+    const gx = (wide ? w * 0.75 : w / 2) - gw / 2;
+    const gy = wide ? h * 0.14 : h * 0.51;
+    const rowH = wide ? h * 0.1 : size * 0.065;
+    const colW = gw / 2;
+    const fs = size * (wide ? 0.048 : 0.04);
+    const cell = (label, n, color, col, row) => {
+      const x = gx + col * colW, y = gy + row * rowH;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.font = font(fs);
+      ctx.fillText(label, x, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = `rgb(${color})`;
+      ctx.font = font(fs, true, true);
+      ctx.fillText(String(n), x + colW - colW * 0.12, y);
+    };
+    res.counts.forEach((c, i) => cell(c.name, c.n, JUDGE_COLORS[c.name] || '255,255,255', 0, i));
+    cell('빠름', res.fast, '120,180,255', 1, 0);
+    cell('느림', res.slow, '255,150,110', 1, 1);
+    ctx.textAlign = 'center';
+
+    // 버튼: 다시 하기(강조), 곡 선택
+    for (const [i, b] of state.resultButtons.entries()) {
+      const main = i === 0;
+      ctx.beginPath();
+      ctx.roundRect(b.x, b.y, b.w, b.h, b.h * 0.3);
+      ctx.fillStyle = main ? hexA(accent, 0.18) : 'rgba(255,255,255,0.06)';
+      ctx.fill();
+      ctx.strokeStyle = main ? accent : 'rgba(255,255,255,0.3)';
+      ctx.lineWidth = 2;
+      if (main) { ctx.shadowColor = accent; ctx.shadowBlur = this.glow; }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fff';
+      ctx.font = font(b.h * 0.38, true);
+      ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.font = font(size * 0.025);
+    ctx.fillText(state.version, w / 2, h - Math.max(14, size * 0.03) - (state.safe?.bottom ?? 0));
   }
 
   // 일시정지 (Day 22): 길게 누르는 표시(원이 차오름), 6키 모서리 버튼, 일시정지 화면, 3·2·1

@@ -5,7 +5,7 @@ export const VERSION = document.querySelector('meta[name="build"]')?.content ?? 
 
 export const config = {
   // 판정 (Day 3). 노트 시각과 누른 시각의 차이(ms)로 정한다. 순서대로 좁은 것부터.
-  //  ms: 이 범위 안이면 그 판정 / ratio: 점수 비율 / combo: 콤보 유지(true)·끊김(false) / gauge: 게이지 변화(%p, Day 24에서 사용)
+  //  ms: 이 범위 안이면 그 판정 / ratio: 점수 비율 / combo: 콤보 유지(true)·끊김(false) / gauge: 게이지 변화(%p, Day 24)
   //  Bad 범위보다 늦으면 Miss. Bad 범위보다 일찍 누르면 아무 판정 없음(헛누름).
   judge: [
     { name: 'Perfect', ms: 50,  ratio: 1.0, combo: true,  gauge: 2 },
@@ -14,11 +14,15 @@ export const config = {
     { name: 'Bad',     ms: 200, ratio: 0.1, combo: false, gauge: -3 },
   ],
   miss: { name: 'Miss', ratio: 0, combo: false, gauge: -6 },
+  // 게이지 (Day 24): 시작 50%, 판정마다 위 gauge 값만큼 변함(0~100%). 0%가 되면 실패(곡은 끝까지 하고, 게이지는 다시 안 참)
+  //  화면 가운데 아래 얇은 막대로 표시
+  // 랭크 (Day 24): 정확도(%) 기준. 전부 Perfect면 allPerfect, 실패면 fail
+  rank: { allPerfect: 'SSS', fail: 'F', steps: [{ name: 'S', min: 95 }, { name: 'A', min: 90 }, { name: 'B', min: 80 }, { name: 'C', min: 70 }], below: 'D' },
   // 롱노트 (Day 8)
   //  tickBeats: 틱 기본 간격(박자). 채보에서 노트마다 "tick"으로 바꿀 수 있음 (에디터 Day 32)
   //  regrabMs: 뗀 뒤 이만큼 안에 다시 누르면 계속 누른 것으로 봄
   //  endMs: 끝점 ± 이 범위 안에 떼면 성공. 끝점 + endMs가 지나도록 누르고 있으면 끝은 Miss
-  //  tickMissGauge: 틱 Miss 게이지 변화 (Day 24에서 사용)
+  //  tickMissGauge: 틱 Miss 게이지 변화 (Day 24)
   //  bodyAlpha: 롱노트 띠 진하기 (0~1)
   longNote: { tickBeats: 0.25, regrabMs: 150, endMs: 150, tickMissGauge: -2, bodyAlpha: 0.32 },
   // 롱노트 시험용 채보 (주소 뒤 ?chart=long)

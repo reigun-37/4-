@@ -218,4 +218,7 @@ const screens = {
 };
 
 applyTheme();
-go('start');
+// 결과 화면에서 "곡 선택"을 누르고 왔으면 곡 선택 화면부터 (Day 24)
+const first = sessionStorage.getItem('tb.menu') === 'songs' ? 'songs' : 'start';
+sessionStorage.removeItem('tb.menu');
+go(first);

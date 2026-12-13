@@ -5,12 +5,14 @@
 // 누른 채 옆 키로 미끄러져도 처음 키만 눌린 것으로 본다 (손가락 이동은 무시. 슬라이드 노트 없음).
 // 키 칸은 서로 겹치지 않아서, 경계를 눌러도 손가락 중심점이 들어간 키 하나만 눌린다.
 
+import { hitResultButton } from '../game/result.js';
 import { hitKey } from '../game/layout.js';
 
 // deps: { canvas, state(layout·pressed·pulse), play, clock, hitSound, audio, autoMode, pause, onPauseButton }
 //  pause: 일시정지 상태 (js/game/pause.js), onPauseButton(id): 일시정지 화면 버튼을 눌렀을 때 (Day 22)
+//  onResultButton(id): 결과 화면 버튼을 눌렀을 때 (Day 24)
 // 돌려주는 값: { heldKeys() 지금 누르고 있는 키 id 목록 (키 불빛 유지용), releaseAll() 모두 뗀 것으로 }
-export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode, pause, onPauseButton, onPauseHold }) {
+export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode, pause, onPauseButton, onResultButton, onPauseHold }) {
   const held = new Map();
 
   // 터치 위치를 배치 좌표로. 가로 6키 모드(Day 12)는 그림을 눕혀 그리므로 좌표도 돌린다
@@ -69,6 +71,12 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
         const b = pause.hitButton(state.layout, p.x, p.y);
         if (b) { audio.unlock().catch(() => {}); onPauseButton(b.id); }
       }
+      return;
+    }
+    // 결과 화면 (Day 24): 버튼만 받음
+    if (play.status === 'done' && !play.opts.demoMode) {
+      const b = hitResultButton(state.layout, p.x, p.y);
+      if (b) { audio.unlock().catch(() => {}); hitSound.tap(); onResultButton(b.id); }
       return;
     }
     // 플레이 중 일시정지 자리(4면 가운데 원, 6키 모서리 버튼)를 누르면 길게 누르기 시작 (Day 22)

@@ -1,3 +1,5 @@
+import { rankOf } from './result.js';
+
 // 화면 표시 정보 만들기 (Day 9에 main.js에서 분리).
 // 게임 상태(ChartPlay)를 읽어서 렌더러가 그릴 값(state)으로 바꾼다. 판정·점수는 바꾸지 않는다.
 //  - 노트 진행도 t (0=중앙, 1=판정선): 스크롤 맵으로 계산 (변속·정지 기믹이 판정을 흔들지 않게)
@@ -45,6 +47,8 @@ export function updateView(state, play, now, config, opts) {
     pop: Math.max(0, 1 - age / 120),   // 판정 직후 살짝 커졌다 돌아옴
     combo: j.combo,
     score: j.score,
+    gauge: j.gauge,          // 게이지 막대 (Day 24)
+    failed: j.failed,
   };
 }
 
@@ -66,7 +70,7 @@ export function statusText(play, opts, soundReady = true) {
     case 'playing': return `${auto}${name} · ${opts.sixMode ? '오른쪽 위 버튼' : '가운데'} 누르면 일시정지`;
     case 'done': {
       const j = play.judge;
-      return `${auto}끝! 최대 콤보 ${j.maxCombo} · 가운데 누르면 다시`;
+      return `${auto}끝! 최대 콤보 ${j.maxCombo}`;
     }
   }
   return '';
@@ -77,16 +81,21 @@ export function accuracy(j) {
   return j.total > 0 ? (Math.floor((1000 * j.ratioSum) / j.total + 1e-6) / 10).toFixed(1) : '0.0';
 }
 
-// 채보가 끝났을 때 가운데 위쪽에 띄우는 결과 (Day 5, Day 11에 정확도 추가)
-export function resultText(play, config) {
+// 채보가 끝났을 때 결과 화면에 보여 줄 값 (Day 5, Day 11 정확도, Day 24 결과 화면·랭크·실패)
+export function resultText(play, config, opts) {
   const j = play.judge;
-  const names = [...config.judge.map((w) => w.name), config.miss.name];
-  const allPerfect = j.total > 0 && (j.counts.Perfect || 0) === j.total;
+  const acc = accuracy(j);
+  const c = play.chart;
   return {
-    title: allPerfect ? 'ALL PERFECT' : 'RESULT',
-    good: allPerfect,
-    line: names.map((n) => `${n} ${j.counts[n] || 0}`).join(' · '),
-    accuracy: `정확도 ${accuracy(j)}%`,
-    detail: `점수 ${j.score.toLocaleString()} · 최대 콤보 ${j.maxCombo}/${j.total} · 빠름 ${j.fast} · 느림 ${j.slow}`,
+    title: c ? `${c.name} · Lv.${c.difficulty}` : '',
+    auto: opts.autoMode,                 // 자동 플레이로 끝낸 결과면 "자동 플레이" 표시
+    failed: j.failed,
+    rank: rankOf(j, Number(acc), config.rank),
+    score: String(j.score).padStart(7, '0').replace(/\B(?=(\d{3})+$)/g, ','), // 0,962,350 모양
+    accuracy: acc,
+    combo: `${j.maxCombo}/${j.total}`,
+    counts: [...config.judge.map((w) => w.name), config.miss.name].map((n) => ({ name: n, n: j.counts[n] || 0 })),
+    fast: j.fast,
+    slow: j.slow,
   };
 }

@@ -34,7 +34,8 @@ export class Judge {
     this.ratioSum = 0;      // 판정 비율의 합
     this.combo = 0;
     this.maxCombo = 0;
-    this.gauge = 50;        // 게이지 (%). 표시·실패 처리는 Day 24
+    this.gauge = 50;        // 게이지 (%). 0%가 되면 실패 (Day 24)
+    this.failed = false;    // 게이지가 한 번이라도 0%가 됐는지. 실패해도 곡은 끝까지 하고, 게이지는 다시 차지 않음
     this.counts = {};       // 판정별 개수
     this.fast = 0;
     this.slow = 0;
@@ -165,7 +166,9 @@ export class Judge {
     this.counts[w.name] = (this.counts[w.name] || 0) + 1;
     this.combo = w.combo ? this.combo + 1 : 0;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
-    this.gauge = Math.min(100, Math.max(0, this.gauge + w.gauge));
+    // 게이지 (Day 24): 실패한 뒤에는 0%에서 다시 차지 않음
+    if (!this.failed) this.gauge = Math.min(100, Math.max(0, this.gauge + w.gauge));
+    if (this.gauge <= 0) this.failed = true;
     if (timing === 'fast') this.fast++;
     if (timing === 'slow') this.slow++;
     if (!quiet) this.last = { name: w.name, timing, at: now };
