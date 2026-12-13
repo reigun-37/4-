@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>TURNBEAT 신전 시험</title>
+<meta name="claude:search" content="리듬게임 TURNBEAT의 메인 화면 시험 페이지. 무너진 신전 그림을 겹쳐 깊이감을 주고, 제단 위에 3D 유리구슬을 띄운다. 프롤로그(어둠이 몰려오고 구슬이 빛으로 물리친 뒤 산산조각), 1회차 조각 모으기, 합체 후 잠식, 2회차 정화에 따라 신전 그림이 바뀌고 엔딩에서 신전이 되살아난다.">
+<!-- 신전 메인 화면 시험 페이지 (Day 50). core.html을 바탕으로 신전 그림(assets/temple) 위 제단에 구슬을 올림
+     프롤로그: 어둠이 몰려옴 → 구슬이 빛으로 물리침 → 산산조각
+     (아래는 core.html 설명)
+     1회차: 입체 유리 조각 20개 모으기 (+1 = 빛이 모여 조각이 생김, 모일수록 가까워짐, 20개면 합체 컷씬 → 어둠에 잠식)
+     2회차: 정화 0~100% (100%면 정화 엔딩 컷씬)
+     끌어서 돌리기, 톡 = 빛 물결, 두 번 톡 = 곡 선택(시험) -->
+<style>
+  html, body { margin: 0; height: 100%; background: #05050f; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .ui { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 7px; color: #e8ebf3; font-family: system-ui, -apple-system, sans-serif; font-size: 14px; transition: opacity .6s; }
+  .ui.hide { opacity: 0; pointer-events: none; }
+  .row { white-space: nowrap; max-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 10px; background: rgba(16, 16, 36, .6); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 6px 8px 6px 16px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .row.on { border-color: rgba(255, 226, 170, .7); }
+  input[type=range] { flex: 1; min-width: 100px; width: min(40vw, 240px); accent-color: #e9dcc0; }
+  .num { width: 48px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: #15161c; font-weight: 700; border: 0; border-radius: 999px; padding: 8px 14px; background: linear-gradient(180deg, #fff, #eceef2 45%, #c9cdd6 55%, #f4f5f8); }
+  .hint { font-size: 11px; opacity: .5; text-align: center; padding: 0 16px; }
+  .top { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; color: #fff; font-family: system-ui, sans-serif; font-size: 11px; opacity: .4; letter-spacing: 3px; pointer-events: none; }
+  .toast { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); background: rgba(10, 10, 30, .85); color: #fff; padding: 12px 18px; border-radius: 12px; font-family: system-ui, sans-serif; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; text-align: center; }
+  .cine { position: fixed; left: 0; right: 0; bottom: 16%; text-align: center; color: #fff; font-family: system-ui, sans-serif; pointer-events: none; opacity: 0; transition: opacity 1.2s; text-shadow: 0 0 18px rgba(0,0,0,.6); }
+  .cine b { display: block; font-size: clamp(20px, 4.5vw, 34px); letter-spacing: .12em; font-weight: 800; }
+  .cine span { display: block; margin-top: 8px; font-size: 14px; letter-spacing: .3em; opacity: .75; }
+  .cine.dark b { color: #d9c2ff; }
+  .cine.gold b { color: #fff4dc; text-shadow: 0 0 24px rgba(255, 220, 150, .9); }
+  .err { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-family: system-ui, sans-serif; padding: 24px; text-align: center; }
+  @media (orientation: landscape) { .ui { left: auto; right: calc(16px + env(safe-area-inset-right)); bottom: 50%; transform: translateY(50%); width: 46vw; } .cine { right: 46vw; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top">TURNBEAT · TEMPLE TEST · <span id="fps"></span></div>
+<div class="cine" id="cine"><b></b><span></span></div>
+<div class="ui" id="ui">
+  <div class="row" id="rowA">
+    <span>1회차 파편</span>
+    <input id="cnt" type="range" min="0" max="20" step="1" value="6">
+    <span class="num" id="cntN">6/20</span>
+    <button id="plus">+1</button>
+  </div>
+  <div class="row" id="rowB">
+    <span>2회차 정화</span>
+    <input id="pur" type="range" min="0" max="100" step="1" value="0">
+    <span class="num" id="purN">0%</span>
+  </div>
+  <div class="row" style="padding:5px 6px;gap:6px">
+    <button id="cutP">프롤로그</button>
+    <button id="cutA">합체 컷씬</button>
+    <button id="cutB">정화 엔딩 컷씬</button>
+  </div>
+  <div class="hint">끌어서 돌리기 · 톡 = 빛 물결 · 두 번 톡 = 곡 선택(시험)</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+{
+// 유리 조각 만들기: 구를 속까지 3D 보로노이로 쪼갠 볼록 덩어리들
+function makeShards(N, seedNum) {
+  let s = seedNum;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const nrm = (a) => mul(a, 1 / Math.hypot(...a));
+  // 시작 모양: 정이십면체를 잘게 나눈 구
+  const t = (1 + Math.sqrt(5)) / 2;
+  let V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(nrm);
+  let F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  for (let l = 0; l < 3; l++) {
+    const cache = {}, F2 = [];
+    const mid = (a, b) => {
+      const k = a < b ? a + '_' + b : b + '_' + a;
+      if (cache[k] === undefined) { V.push(nrm(mul(add(V[a], V[b]), 0.5))); cache[k] = V.length - 1; }
+      return cache[k];
+    };
+    for (const [a, b, c] of F) { const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a); F2.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); }
+    F = F2;
+  }
+  const ball = F.map((f) => ({ v: f.map((i) => V[i]), cut: false }));
+
+  // 조각 씨앗: 겉 가까이 고르게 (그래서 조각이 가운데로 갈수록 뾰족한 쐐기가 됨)
+  const seeds = [];
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (i + 0.5) * 2 / N, r = Math.sqrt(1 - y * y), a = i * 2.39996;
+    let d = nrm([Math.cos(a) * r + (rnd() - 0.5) * 0.5, y + (rnd() - 0.5) * 0.5, Math.sin(a) * r + (rnd() - 0.5) * 0.5]);
+    seeds.push(mul(d, 0.45 + rnd() * 0.45));
+  }
+  // 모이는 순서를 위·아래 골고루 섞음 (위쪽부터 차례로 모이지 않게)
+  const mixed = seeds.map((_, i) => seeds[(i * 7) % N]);
+  seeds.splice(0, N, ...mixed);
+
+  function clip(poly, n, d) {
+    const out = [], cap = [];
+    for (const f of poly) {
+      const res = [], vs = f.v;
+      for (let i = 0; i < vs.length; i++) {
+        const a = vs[i], b = vs[(i + 1) % vs.length];
+        const da = dot(n, a) - d, db = dot(n, b) - d;
+        if (da <= 0) res.push(a);
+        if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+          const p = add(a, mul(sub(b, a), da / (da - db)));
+          res.push(p); cap.push(p);
+        }
+        if (da <= 0 && Math.abs(da) < 1e-9) cap.push(a);
+      }
+      if (res.length >= 3) out.push({ v: res, cut: f.cut });
+    }
+    // 잘린 면 (뚜껑)
+    const pts = [];
+    for (const p of cap) if (!pts.some((q) => Math.hypot(...sub(p, q)) < 1e-6)) pts.push(p);
+    if (pts.length >= 3) {
+      const c = mul(pts.reduce(add, [0, 0, 0]), 1 / pts.length);
+      const u = nrm(sub(pts[0], c)), w = crs(n, u);
+      pts.sort((p, q) => Math.atan2(dot(sub(p, c), w), dot(sub(p, c), u)) - Math.atan2(dot(sub(q, c), w), dot(sub(q, c), u)));
+      out.push({ v: pts, cut: true });
+    }
+    return out;
+  }
+
+  const pieces = [];
+  for (let i = 0; i < N; i++) {
+    let poly = ball;
+    for (let j = 0; j < N; j++) {
+      if (j === i) continue;
+      const n = nrm(sub(seeds[j], seeds[i]));
+      const d = dot(n, mul(add(seeds[i], seeds[j]), 0.5));
+      poly = clip(poly, n, d);
+      if (!poly.length) break;
+    }
+    // 무게중심
+    let c = [0, 0, 0], cnt = 0;
+    for (const f of poly) for (const p of f.v) { c = add(c, p); cnt++; }
+    c = mul(c, 1 / cnt);
+    // 삼각형으로: 위치(조각 중심 기준), 법선, 테두리 값, 잘린 면 여부
+    const data = [];
+    for (const f of poly) {
+      const fc = mul(f.v.reduce(add, [0, 0, 0]), 1 / f.v.length);
+      const fn = nrm(crs(sub(f.v[1], f.v[0]), sub(f.v[2], f.v[0])));
+      const flip = dot(fn, sub(fc, c)) < 0; // 바깥을 보게
+      const N0 = flip ? mul(fn, -1) : fn;
+      const push = (p, e) => {
+        const nn = f.cut ? N0 : nrm(p);
+        data.push(p[0] - c[0], p[1] - c[1], p[2] - c[2], nn[0], nn[1], nn[2], e, f.cut ? 1 : 0);
+      };
+      if (f.cut) {
+        for (let k = 0; k < f.v.length; k++) { push(fc, 1); push(f.v[k], 0); push(f.v[(k + 1) % f.v.length], 0); }
+      } else {
+        for (let k = 1; k + 1 < f.v.length; k++) { push(f.v[0], 1); push(f.v[k], 1); push(f.v[k + 1], 1); }
+      }
+    }
+    pieces.push({ center: c, data: new Float32Array(data), count: data.length / 8 });
+  }
+  return { seeds, pieces };
+}
+
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+if (!gl) {
+  document.body.innerHTML = '<div class="err">이 폰 브라우저에서는 3D(WebGL)를 쓸 수 없어요.</div>';
+  throw new Error('no webgl');
+}
+const N = 20; // 조각 수
+const SH = makeShards(N, 11);
+
+// ---------- 배경·합쳐진 구슬 그리기 ----------
+const VS = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }`;
+const FS = `
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform mat3 uRot;        // 화면 → 코어 기준 회전
+uniform vec2 uOff;        // 코어 자리
+uniform vec4 uRip[6];     // 빛 물결: 방향(코어 기준) + 시작 시각
+uniform float uWob;       // 누를 때 잠깐 밝아짐
+uniform vec3 uSeeds[20];  // 조각 씨앗 위치 (코어 기준, 구 안쪽)
+uniform float uPhase;     // 0 = 1회차(파편), 1 = 2회차(오염·정화)
+uniform float uSphere;    // 1 = 하나로 합쳐진 구슬을 그림 (1회차에는 조각을 따로 그림)
+uniform float uHeart;     // 1회차 가운데 빛 세기
+uniform vec3 uBurst;      // 새 조각이 생기는 빛: xy = 화면 자리, z = 지난 시간 (<0 없음)
+uniform float uSeam;      // 조각 사이 금 선 세기
+uniform float uSeamGlow;  // 금 선이 환하게 빛남 (합체 순간)
+uniform float uSeep;      // 틈으로 어둠이 번지는 정도 0~1 (합체 컷씬)
+uniform float uPur;       // 정화 0~1
+uniform float uHoly;      // 신성한 빛 연출 세기
+uniform float uDark;      // 보라 어둠 기운
+uniform float uBoost;     // 속빛 더 밝게 (엔딩)
+uniform float uFlash;     // 화면 하얗게
+uniform float uShock;     // 충격파 반지름 (코어 반지름 기준, <0 없음)
+uniform float uZoom;      // 구슬 작게 (화면 → 구슬 좌표 배율)
+uniform sampler2D tSky, tTemple, tFloor, tA, tB; // 신전 그림: 겹 3장 + 통그림 2장
+uniform vec4 uMap;        // 화면(0~1) → 그림 좌표: xy 배율, zw 더하기
+uniform vec2 uPar;        // 겹 그림 흔들림 (그림 좌표)
+uniform float uLay;       // 1 = 겹 그림(1회차 밤), 0 = 통그림
+uniform float uAB;        // 통그림 A → B 섞기
+uniform float uFog;       // 프롤로그 어둠 안개 0~1
+
+const float CAM = 4.3;
+const float FOCAL = 1.45;
+const float CR = 0.355;
+const vec3 GOLD = vec3(1.0, 0.9, 0.68);
+const vec3 WHITE = vec3(1.0, 0.98, 0.94);
+
+float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x){
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * noise(p); p = p * 2.03 + 11.7; a *= 0.5; } return v; }
+
+// 어느 조각인지 + 조각 경계까지 거리
+float cellOf(vec3 d, out float edge){
+  float b1 = 9.0, b2 = 9.0, id = 0.0;
+  for (int i = 0; i < 20; i++){
+    float dd = length(d - uSeeds[i]);
+    if (dd < b1){ b2 = b1; b1 = dd; id = float(i); }
+    else if (dd < b2){ b2 = dd; }
+  }
+  edge = b2 - b1;
+  return id;
+}
+
+// 어둠 정도 (2회차는 정화 막대, 합체 컷씬은 틈에서 번짐)
+float corrupt(vec3 q, float edge){
+  float c = 0.0;
+  if (uPhase > 0.5){
+    float n = fbm(q * 1.6 + vec3(0.0, 0.0, uTime * 0.03));
+    float th = mix(0.12, 0.74, uPur);
+    c = smoothstep(th - 0.04, th + 0.04, n) * smoothstep(1.0, 0.985, uPur);
+  }
+  if (uSeep > 0.0){
+    float s = uSeep * 0.6;
+    float e = edge + (noise(q * 6.0) - 0.5) * 0.08;
+    c = max(c, 1.0 - smoothstep(s - 0.03, s + 0.03, e));
+  }
+  return c;
+}
+
+vec3 env(vec3 r){
+  vec3 col = mix(vec3(0.02, 0.02, 0.05), vec3(0.10, 0.10, 0.18), smoothstep(-0.5, 0.5, r.y));
+  col += WHITE * smoothstep(0.75, 0.97, r.y) * 1.6;
+  col += WHITE * pow(max(dot(r, normalize(vec3(-0.55, 0.65, 0.5))), 0.0), 120.0) * 4.0;
+  col += vec3(0.8, 0.85, 1.0) * pow(max(dot(r, normalize(vec3(0.7, -0.35, 0.6))), 0.0), 30.0) * 0.6;
+  return col;
+}
+vec3 irid(float t){ return 0.5 + 0.5 * cos(6.2831 * (t + vec3(0.0, 0.33, 0.67))); }
+
+// 가운데 빛: 시선이 가운데에 얼마나 가까이 지나가는지
+float centerGlow(vec3 p, vec3 dir){
+  vec3 c = p - dot(p, dir) * dir;
+  float d2 = dot(c, c);
+  return exp(-d2 * 3.0) * 0.6 + exp(-d2 * 18.0) * 0.8 + exp(-d2 * 90.0) * 1.6;
+}
+float innerLight(vec3 p, vec3 rd, vec3 n, float ior){ return centerGlow(p, refract(rd, n, 1.0 / ior)); }
+
+vec3 innerMotes(vec3 p, vec3 rr){
+  vec3 acc = vec3(0.0);
+  for (int i = 1; i <= 5; i++){
+    vec3 x = uRot * (p + rr * (float(i) * 0.32));
+    x += vec3(0.0, uTime * 0.05, 0.0);
+    vec3 g = x * 7.0, gi = floor(g);
+    float h = hash(gi);
+    if (h > 0.86){
+      vec3 c = gi + 0.5 + 0.3 * sin(vec3(h * 50.0, h * 70.0, h * 90.0) + uTime * 0.4);
+      float tw = 0.55 + 0.45 * sin(uTime * (1.0 + h * 2.5) + h * 30.0);
+      acc += GOLD * smoothstep(0.22, 0.0, length(g - c)) * tw;
+    }
+  }
+  return acc;
+}
+
+vec3 layer(sampler2D t, vec2 iu, inout float a){
+  vec4 c = texture2D(t, clamp(iu, vec2(0.001), vec2(0.999)));
+  a = c.a; return c.rgb;
+}
+vec3 scene(vec2 s){
+  vec2 iu = s * uMap.xy + uMap.zw;
+  vec3 full = mix(texture2D(tA, clamp(iu, 0.001, 0.999)).rgb, texture2D(tB, clamp(iu, 0.001, 0.999)).rgb, uAB);
+  if (uLay < 0.001) return full;
+  float a;
+  vec3 col = texture2D(tSky, clamp(iu - uPar * 0.6, 0.001, 0.999)).rgb;
+  vec3 t = layer(tTemple, iu, a); col = mix(col, t, a);
+  vec3 f = layer(tFloor, iu + uPar * 1.2, a); col = mix(col, f, a);
+  return mix(full, col, uLay);
+}
+// 구슬 좌표 → 화면(0~1)
+vec2 toScreen(vec2 c){ return ((c / uZoom + uOff) * min(uRes.x, uRes.y) + 0.5 * uRes) / uRes; }
+vec3 behind(vec2 uv){ return scene(toScreen(uv)) * 0.9; }
+
+vec3 background(vec2 uv){
+  vec3 col = scene(gl_FragCoord.xy / uRes);
+  // 프롤로그: 가장자리에서 몰려오는 어둠
+  if (uFog > 0.0){
+    vec2 s = gl_FragCoord.xy / uRes - toScreen(vec2(0.0));
+    s.x *= uRes.x / uRes.y;
+    float n = fbm(vec3(s * 3.0, uTime * 0.25));
+    float d = length(s) + (n - 0.5) * 0.5;
+    float m = smoothstep(1.6 - uFog * 1.45, 1.3 - uFog * 1.45, d);
+    vec3 fog = vec3(0.04, 0.01, 0.07) + vec3(0.35, 0.1, 0.6) * smoothstep(0.55, 0.8, n) * 0.6;
+    col = mix(col, fog, m * 0.92);
+  }
+  float r = length(uv) / CR;
+  float out1 = max(r - 1.0, 0.0);
+  float holy = uHoly;
+  col += GOLD * exp(-out1 * 3.0) * 0.6 * holy;
+  col += vec3(0.7, 0.78, 1.0) * exp(-out1 * 0.8) * 0.12 * holy;
+  float beam = exp(-abs(uv.x) * 3.2) * smoothstep(-0.2, 0.9, uv.y);
+  float streak = 0.6 + 0.4 * noise(vec3(uv.x * 14.0, uTime * 0.15, 0.0));
+  col += WHITE * beam * streak * 0.22 * holy * holy * step(1.0, r);
+  float a = atan(uv.y, uv.x);
+  float rays = pow(0.5 + 0.5 * sin(a * 8.0 + uTime * 0.1), 10.0) + 0.5 * pow(0.5 + 0.5 * sin(a * 13.0 - uTime * 0.14 + 1.7), 12.0);
+  col += GOLD * rays * exp(-out1 * 1.3) * 0.25 * holy * holy * step(1.0, r);
+  vec2 mp = vec2(uv.x * 10.0, uv.y * 10.0 - uTime * 0.25);
+  vec2 mi = floor(mp);
+  float mh = hash(vec3(mi, 1.0));
+  if (mh > 0.88){
+    vec2 c = mi + 0.5 + 0.35 * vec2(sin(mh * 40.0 + uTime * 0.5), cos(mh * 27.0));
+    float tw = 0.5 + 0.5 * sin(uTime * (1.5 + mh * 2.0) + mh * 60.0);
+    col += GOLD * smoothstep(0.12, 0.0, length(mp - c)) * tw * max(holy, 0.25) * (0.6 + exp(-out1 * 0.6));
+  }
+  return col;
+}
+
+// 유리 겉면 (어둠 c를 섞음)
+vec3 shade(vec3 p, vec3 rd, vec3 n, vec3 q, float c, float lightAmt){
+  vec3 bump = vec3(noise(q * 9.0), noise(q * 9.0 + 5.1), noise(q * 9.0 + 9.7)) - 0.5;
+  n = normalize(n + bump * 0.35 * c);
+  float cosv = max(dot(n, -rd), 0.0);
+  vec3 r = reflect(rd, n);
+  vec3 rr = refract(rd, n, 1.0 / 1.45);
+  float gf = 0.04 + 0.96 * pow(1.0 - cosv, 5.0);
+  float beat = 0.88 + 0.12 * sin(uTime * 1.3);
+  vec3 inner = vec3(innerLight(p, rd, n, 1.40), innerLight(p, rd, n, 1.45), innerLight(p, rd, n, 1.51));
+  vec3 glass = behind(-rr.xy * 0.6) * 1.1;
+  glass += inner * mix(GOLD, WHITE, 0.5) * beat * lightAmt * (1.0 + uWob * 0.5);
+  glass += innerMotes(p, rr) * (0.3 + 0.7 * uHoly);
+  glass += mix(GOLD, WHITE, 0.6) * pow(1.0 - cosv, 3.0) * 0.25 * uHoly;
+  glass = mix(glass, env(r), gf * 0.8);
+  glass += irid(cosv * 2.0 + q.y * 0.3 - uTime * 0.03) * pow(1.0 - cosv, 3.0) * 0.35;
+  for (int i = 0; i < 6; i++){
+    vec4 R = uRip[i];
+    if (R.w >= 0.0){
+      float age = uTime - R.w;
+      if (age < 2.5){
+        float ang = acos(clamp(dot(normalize(q), R.xyz), -1.0, 1.0));
+        glass += mix(GOLD, WHITE, 0.4) * exp(-pow((ang - age * 1.3) * 9.0, 2.0)) * exp(-age * 1.6) * 0.9 * (1.0 - c);
+      }
+    }
+  }
+  float vein = abs(fbm(q * 4.0 + vec3(uTime * 0.12)) - 0.5);
+  float glow = smoothstep(0.06, 0.0, vein) * (0.55 + 0.45 * sin(uTime * 2.0 + q.x * 3.0));
+  vec3 dark = vec3(0.03, 0.022, 0.045) + env(r) * 0.08 + vec3(0.5, 0.12, 0.9) * glow * 0.6;
+  dark += vec3(0.45, 0.2, 0.8) * pow(1.0 - cosv, 3.0) * 0.45;
+  float edge = c * (1.0 - c) * 4.0;
+  return mix(glass, dark, c) + GOLD * edge * 0.7;
+}
+
+vec3 starGlint(vec2 d, float size, float k){
+  float crs = exp(-abs(d.x) * 140.0 / size) * exp(-abs(d.y) * 6.0 / size) + exp(-abs(d.y) * 140.0 / size) * exp(-abs(d.x) * 6.0 / size);
+  vec2 e = vec2(d.x + d.y, d.x - d.y) * 0.7071;
+  float diag = exp(-abs(e.x) * 160.0 / size) * exp(-abs(e.y) * 14.0 / size) + exp(-abs(e.y) * 160.0 / size) * exp(-abs(e.x) * 14.0 / size);
+  float core = exp(-dot(d, d) * 900.0 / (size * size));
+  return WHITE * (crs + diag * 0.4 + core) * k;
+}
+
+// 공과 부딪히는 거리 (앞, 뒤). 안 부딪히면 x < 0
+vec2 hitSphere(vec3 ro, vec3 rd, vec3 cen){
+  vec3 oc = ro - cen;
+  float b = dot(oc, rd), h = b * b - (dot(oc, oc) - 1.0);
+  if (h < 0.0) return vec2(-1.0);
+  h = sqrt(h);
+  return vec2(-b - h, -b + h);
+}
+
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
+  uv = (uv - uOff) * uZoom;
+  vec3 col = background(uv);
+  vec3 ro = vec3(0.0, 0.0, CAM);
+  vec3 rd = normalize(vec3(uv, -FOCAL));
+  float lightAmt = (0.3 + 0.8 * uPur) + uBoost;
+
+  if (uSphere > 0.5){
+    vec2 T = hitSphere(ro, rd, vec3(0.0));
+    if (T.x > 0.0){
+      vec3 p = ro + rd * T.x;
+      vec3 n = normalize(p);
+      vec3 q = uRot * n;
+      float edge;
+      cellOf(q, edge);
+      float seam = smoothstep(0.035, 0.0, edge);
+      vec3 sc = shade(p, rd, n, q, corrupt(q, edge), lightAmt);
+      sc += GOLD * seam * (0.3 * uSeam + 2.0 * uSeamGlow);
+      float hh = dot(ro, rd) * dot(ro, rd) - (dot(ro, ro) - 1.0);
+      col = mix(col, sc, smoothstep(0.0, 0.004, hh));
+    }
+  } else {
+    // 1회차: 가운데에서 빛나는 심장 (조각들이 이걸 둘러쌈)
+    float r = length(uv) / CR;
+    float beat = 0.85 + 0.15 * sin(uTime * 1.6);
+    col += mix(GOLD, WHITE, 0.5) * (exp(-r * r * 30.0) * 1.4 + exp(-r * r * 4.0) * 0.25) * uHeart * beat;
+  }
+
+  // 새 조각이 생기는 빛 (모이는 빛 → 반짝 터짐)
+  if (uBurst.z >= 0.0){
+    vec2 d = uv - uBurst.xy;
+    float t = uBurst.z;
+    float gather = smoothstep(0.0, 0.6, t) * (1.0 - smoothstep(0.6, 0.75, t));
+    float ring = exp(-pow((length(d) - (0.25 - 0.3 * t)) * 30.0, 2.0)) * gather;
+    col += GOLD * ring * 0.8;
+    float pop = exp(-max(t - 0.65, 0.0) * 4.0) * step(0.65, t);
+    col += starGlint(d, 1.4, pop * 0.9);
+    col += GOLD * exp(-length(d) * 18.0) * (gather * 0.6 + pop);
+  }
+
+  // 반짝 십자 빛
+  vec3 L = normalize(vec3(-0.55, 0.65, 0.5));
+  vec3 hn = normalize(L + vec3(0.0, 0.0, 1.0));
+  vec2 hs = hn.xy * FOCAL / (CAM - hn.z);
+  col += starGlint(uv - hs, 1.0, 0.55 * uHoly * (0.75 + 0.25 * sin(uTime * 2.3)));
+  col += starGlint(uv, 2.6 + uBoost * 2.0, (0.35 * smoothstep(0.6, 1.0, uPur) * uPhase * uSphere + uBoost * 0.6) * (0.85 + 0.15 * sin(uTime * 1.3)));
+
+  // 충격파
+  if (uShock >= 0.0){
+    float r = length(uv) / CR;
+    col += mix(GOLD, WHITE, 0.5) * exp(-pow((r - uShock) * 2.2, 2.0)) * 0.9 * exp(-uShock * 0.25);
+  }
+
+  col = col / (1.0 + col * 0.06);
+  col = mix(col, vec3(1.0, 0.985, 0.95), uFlash);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+// ---------- 유리 조각 그리기 ----------
+const MVS = `
+attribute vec3 aPos; attribute vec3 aNrm; attribute float aE; attribute float aCut;
+uniform mat3 uM; uniform vec3 uT; uniform float uScale;
+uniform vec2 uRes; uniform vec2 uOff; uniform float uZoom;
+varying vec3 vP; varying vec3 vN; varying float vE; varying float vCut;
+void main(){
+  vec3 p = uM * (aPos * uScale) + uT;
+  vP = p; vN = uM * aNrm; vE = aE; vCut = aCut;
+  vec3 v = p - vec3(0.0, 0.0, 4.3);
+  float w = -v.z;
+  float m = min(uRes.x, uRes.y);
+  vec2 s = v.xy * 1.45 / w / uZoom + uOff;
+  gl_Position = vec4(s.x * 2.0 * m / uRes.x * w, s.y * 2.0 * m / uRes.y * w, ((w - 1.0) / 7.0 * 2.0 - 1.0) * w, w);
+}`;
+const MFS = `
+precision highp float;
+varying vec3 vP; varying vec3 vN; varying float vE; varying float vCut;
+uniform float uTime; uniform float uLight; uniform float uGlow; uniform float uAlpha; uniform float uEdge;
+const vec3 GOLD = vec3(1.0, 0.9, 0.68);
+const vec3 WHITE = vec3(1.0, 0.98, 0.94);
+vec3 env(vec3 r){
+  vec3 col = mix(vec3(0.02, 0.02, 0.05), vec3(0.10, 0.10, 0.18), smoothstep(-0.5, 0.5, r.y));
+  col += WHITE * smoothstep(0.75, 0.97, r.y) * 1.6;
+  col += WHITE * pow(max(dot(r, normalize(vec3(-0.55, 0.65, 0.5))), 0.0), 120.0) * 4.0;
+  col += vec3(0.8, 0.85, 1.0) * pow(max(dot(r, normalize(vec3(0.7, -0.35, 0.6))), 0.0), 30.0) * 0.6;
+  return col;
+}
+vec3 irid(float t){ return 0.5 + 0.5 * cos(6.2831 * (t + vec3(0.0, 0.33, 0.67))); }
+float centerGlow(vec3 p, vec3 dir){
+  vec3 c = p - dot(p, dir) * dir;
+  float d2 = dot(c, c);
+  return exp(-d2 * 3.0) * 0.6 + exp(-d2 * 18.0) * 0.8 + exp(-d2 * 90.0) * 1.6;
+}
+void main(){
+  vec3 V = normalize(vec3(0.0, 0.0, 4.3) - vP);
+  vec3 N = normalize(vN);
+  if (dot(N, V) < 0.0) N = -N;
+  float cosv = max(dot(N, V), 0.0);
+  float F = 0.04 + 0.96 * pow(1.0 - cosv, 5.0);
+  vec3 col = env(reflect(-V, N)) * F;
+  float g = centerGlow(vP, refract(-V, N, 1.0 / 1.45));
+  col += mix(GOLD, WHITE, 0.5) * g * uLight * 0.45;
+  col += irid(cosv * 2.0 + vP.y * 0.4 + uTime * 0.03) * pow(1.0 - cosv, 3.0) * 0.3;
+  col += vec3(0.55, 0.6, 0.8) * 0.04;
+  float edge = (1.0 - smoothstep(0.0, 0.07, vE)) * vCut;           // 깨진 면의 날카로운 모서리
+  col += mix(GOLD, WHITE, 0.6) * edge * (0.7 + uEdge);
+  col += vec3(0.85, 0.9, 1.0) * vCut * pow(1.0 - cosv, 2.0) * 0.12;  // 깨진 면은 살짝 더 반짝
+  col += GOLD * uGlow;
+  float a = clamp(0.22 + F * 0.8 + edge * 0.6 + g * 0.12 * uLight + uGlow * 0.4, 0.0, 1.0) * uAlpha;
+  gl_FragColor = vec4(col * uAlpha, a);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function program(vs, fs, names) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {};
+  for (const n of names) u[n] = gl.getUniformLocation(p, n);
+  return { p, u };
+}
+const BG = program(VS, FS, ['uRes', 'uTime', 'uRot', 'uOff', 'uRip', 'uWob', 'uSeeds', 'uPhase', 'uSphere', 'uHeart', 'uBurst',
+  'uSeam', 'uSeamGlow', 'uSeep', 'uPur', 'uHoly', 'uDark', 'uBoost', 'uFlash', 'uShock',
+  'uZoom', 'tSky', 'tTemple', 'tFloor', 'tA', 'tB', 'uMap', 'uPar', 'uLay', 'uAB', 'uFog']);
+const ME = program(MVS, MFS, ['uM', 'uT', 'uScale', 'uRes', 'uOff', 'uZoom', 'uTime', 'uLight', 'uGlow', 'uAlpha', 'uEdge']);
+
+const quad = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const aBG = gl.getAttribLocation(BG.p, 'a');
+const mA = ['aPos', 'aNrm', 'aE', 'aCut'].map((n) => gl.getAttribLocation(ME.p, n));
+for (const pc of SH.pieces) {
+  pc.buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, pc.buf);
+  gl.bufferData(gl.ARRAY_BUFFER, pc.data, gl.STATIC_DRAW);
+}
+const seedArr = new Float32Array(SH.seeds.flat());
+
+// ---------- 신전 그림 읽기 ----------
+const TEX = {};
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+function makeTex(name, file) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([8, 8, 20, file.endsWith('.png') ? 0 : 255]));
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  const im = new Image();
+  im.onload = () => { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); };
+  im.src = 'assets/temple/' + file;
+  TEX[name] = t;
+}
+[['sky', 'layer-sky.jpg'], ['temple', 'layer-temple.png'], ['floor', 'layer-floor.png'], ['night', 'night.jpg'],
+ ['dark1', 'dark-1.jpg'], ['dark2', 'dark-2.jpg'], ['dark3', 'dark-3.jpg'], ['dawn', 'dawn.jpg'], ['restored', 'restored.jpg']].forEach(([n, f]) => makeTex(n, f));
+gl.useProgram(BG.p);
+gl.uniform3fv(BG.u.uSeeds, seedArr);
+
+let scale = 1;
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2) * scale;
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+addEventListener('resize', resize);
+resize();
+
+// ---------- 회전 ----------
+let yaw = 0.4, pitch = -0.25, vy = 0, vp = 0, turn = null;
+function rotMat(Y = yaw, P = pitch) {
+  const cy = Math.cos(Y), sy = Math.sin(Y), cp = Math.cos(P), sp = Math.sin(P);
+  const ry = [cy, 0, -sy, 0, 1, 0, sy, 0, cy];
+  const rx = [1, 0, 0, 0, cp, sp, 0, -sp, cp];
+  const m = new Array(9);
+  for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) {
+    let s = 0;
+    for (let k = 0; k < 3; k++) s += ry[k * 3 + r] * rx[c * 3 + k];
+    m[c * 3 + r] = s;
+  }
+  return m;
+}
+// 행렬 (열 우선 3x3)
+const mv = (m, v) => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
+const tr = (m) => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+const mm = (a, b) => { const r = new Array(9); for (let c = 0; c < 3; c++) for (let i = 0; i < 3; i++) r[c * 3 + i] = a[i] * b[c * 3] + a[3 + i] * b[c * 3 + 1] + a[6 + i] * b[c * 3 + 2]; return r; };
+function axisAngle(ax, an) {
+  const c = Math.cos(an), s = Math.sin(an), t = 1 - c, [x, y, z] = ax;
+  return [t * x * x + c, t * x * y + s * z, t * x * z - s * y, t * x * y - s * z, t * y * y + c, t * y * z + s * x, t * x * z + s * y, t * y * z - s * x, t * z * z + c];
+}
+// ---------- 신전 그림 배치 ----------
+// 그림(1340×640)을 화면에 꽉 채우고, 제단 위 구슬 자리를 구슬 중심으로 삼음
+const IMG = { w: 1340, h: 640, orb: [560, 338], orbR: 85 };
+const LAY = { zoom: 1, off: [0, 0], map: [1, 1, 0, 0] };
+function layout(k = 1) {
+  const W = innerWidth, H = innerHeight, m = Math.min(W, H);
+  const sc0 = Math.max(W / IMG.w, H / IMG.h), dw0 = IMG.w * sc0, dh0 = IMG.h * sc0;
+  const ox0 = Math.min(0, Math.max(W - dw0, W / 2 - IMG.orb[0] * sc0)), oy0 = (H - dh0) / 2;
+  const cx = ox0 + IMG.orb[0] * sc0, cy = oy0 + IMG.orb[1] * sc0;   // 구슬 화면 자리
+  const sc = sc0 * k, ox = cx - IMG.orb[0] * sc, oy = cy - IMG.orb[1] * sc; // 카메라 다가가기 (구슬 자리 고정)
+  LAY.off = [(cx - W / 2) / m, -(cy - H / 2) / m];
+  LAY.zoom = 0.347 * m / (IMG.orbR * sc);
+  LAY.map = [W / (sc * IMG.w), H / (sc * IMG.h), -ox / (sc * IMG.w), 1 - (H - oy) / (sc * IMG.h)];
+}
+layout();
+function offset() { return LAY.off; }
+function project(p) { const w = 4.3 - p[2]; return [p[0] * 1.45 / w, p[1] * 1.45 / w]; } // 배경 셰이더 좌표(가운데 옮김 뺀 값)
+
+// 조각마다 흔들리는 축
+const axes = SH.pieces.map((_, i) => { const a = [Math.sin(i * 2.1), Math.cos(i * 1.3), Math.sin(i * 0.7 + 1)]; const l = Math.hypot(...a); return a.map((x) => x / l); });
+
+// ---------- 빛 물결 ----------
+const rips = new Float32Array(24).fill(-1);
+let ripIdx = 0, wob = 0;
+const t0 = performance.now();
+const now = () => (performance.now() - t0) / 1000;
+function hitCore(x, y) {
+  const m = Math.min(innerWidth, innerHeight), o = offset();
+  const u = ((x - innerWidth / 2) / m - o[0]) * LAY.zoom, v = (-(y - innerHeight / 2) / m - o[1]) * LAY.zoom;
+  let rd = [u, v, -1.45];
+  const l = Math.hypot(...rd); rd = rd.map((a) => a / l);
+  const b = 4.3 * rd[2];
+  const h = b * b - (4.3 * 4.3 - 1.3 * 1.3);
+  if (h < 0) return null;
+  const t = -b - Math.sqrt(Math.max(b * b - (4.3 * 4.3 - 1), 0));
+  return mv(rotMat(), [rd[0] * t, rd[1] * t, 4.3 + rd[2] * t]);
+}
+function addRipple(q, strength = 1) {
+  rips.set([q[0], q[1], q[2], now()], ripIdx * 4);
+  ripIdx = (ripIdx + 1) % 6;
+  wob = Math.min(wob + 0.8 * strength, 1.5);
+}
+
+// ---------- 상태 ----------
+const S = {
+  phase: 0, count: 6, pur: 0, purShown: 0,
+  appear: null,        // { id, start }  새 조각이 생기는 중
+  cut: null,
+  sphere: 0, spread: 1, edge: 0,
+  seam: 0, seamGlow: 0, seep: 0, holy: 0, dark: 0, boost: 0, flash: 0, shock: -1,
+  ended: false,        // 엔딩을 본 뒤 (되살아난 신전)
+  scene: { lay: 1, a: 'night', b: 'night', ab: 0, fog: 0, cam: 1 }, // 신전 그림 상태
+  meshA: 1, heart: -1, // 조각 투명도, 가운데 빛 (컷씬에서 덮어쓰기, -1 = 보통)
+};
+const $ = (id) => document.getElementById(id);
+const cntEl = $('cnt'), purEl = $('pur');
+function syncUI() {
+  cntEl.value = S.count; $('cntN').textContent = S.count + '/20';
+  purEl.value = Math.round(S.pur * 100); $('purN').textContent = Math.round(S.pur * 100) + '%';
+  $('rowA').classList.toggle('on', S.phase === 0);
+  $('rowB').classList.toggle('on', S.phase === 1);
+}
+function setPhase0(n) { S.phase = 0; S.count = n; S.seep = 0; S.appear = null; S.sphere = 0; S.ended = false; syncUI(); }
+cntEl.addEventListener('input', () => { if (!S.cut) setPhase0(+cntEl.value); });
+purEl.addEventListener('input', () => { if (S.cut) return; S.phase = 1; S.sphere = 1; S.ended = false; S.pur = purEl.value / 100; syncUI(); });
+$('plus').addEventListener('click', () => {
+  if (S.cut || S.appear) return;
+  if (S.phase !== 0 || S.count >= N) setPhase0(0);
+  const id = S.count;
+  // 새 조각 자리가 앞을 보게 천천히 돌림
+  const c = SH.pieces[id].center;
+  let best = -9, by = yaw, bp = pitch;
+  for (let i = 0; i < 72; i++) for (let j = -5; j <= 5; j++) {
+    const yy = yaw + (i - 36) * Math.PI / 36, pp = j * 0.15;
+    const w = mv(tr(rotMat(yy, pp)), c);
+    const sc = w[2] - Math.abs(w[1]) * 0.3;
+    if (sc > best) { best = sc; by = yy; bp = pp; }
+  }
+  turn = { y0: yaw, p0: pitch, y1: by, p1: bp, start: now() };
+  S.appear = { id, start: now() };
+});
+$('cutP').addEventListener('click', () => { if (!S.cut) { S.ended = false; startCut('P'); } });
+$('cutA').addEventListener('click', () => { if (!S.cut) { setPhase0(N); startCut('A'); } });
+$('cutB').addEventListener('click', () => {
+  if (S.cut) return;
+  if (S.phase !== 1 || S.pur > 0.9) { S.phase = 1; S.pur = 0.85; }
+  S.sphere = 1; S.purShown = S.pur; syncUI(); startCut('B');
+});
+
+const cine = $('cine');
+function caption(cls, big, small) {
+  cine.className = 'cine ' + cls;
+  cine.querySelector('b').textContent = big;
+  cine.querySelector('span').textContent = small;
+  cine.style.opacity = big ? 1 : 0;
+}
+function startCut(type) {
+  S.cut = { type, start: now(), from: S.pur, said: 0, spread0: S.spread };
+  if (type === 'P') { S.phase = 1; S.pur = 1; S.purShown = 1; S.sphere = 1; S.appear = null; S.count = N; S.spread = 0; }
+  $('ui').classList.add('hide');
+  caption('', '', '');
+}
+function endCut() { S.cut = null; $('ui').classList.remove('hide'); syncUI(); }
+function smoothstep(a, b, x) { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); }
+const seg = (t, a, b) => smoothstep(a, b, t);
+const spreadFor = (n) => 0.45 * (1 - n / N) + 0.1;  // 조각이 가운데서 떨어진 정도 (많이 모일수록 가까워짐)
+
+function runCut() {
+  const c = S.cut, t = now() - c.start;
+  const sc = S.scene;
+  if (c.type === 'P') {
+    // 프롤로그: 0~6.3 어둠이 가장자리에서 몰려옴(신전도 어두워짐), 구슬은 빛을 모아 버팀
+    // 6.3~6.6 번쩍 + 충격파 → 어둠이 걷힘, 그 순간 구슬이 산산조각 → 조각이 사방으로 흩어져 사라짐 → 가운데 빛만 남음
+    const broke = t > 6.45;
+    sc.cam = broke ? 1.22 - 0.22 * seg(t, 6.5, 10.0) : 1 + 0.22 * seg(t, 0, 6.4);
+    sc.fog = broke ? 0 : seg(t, 1.2, 5.6) * 0.9;
+    sc.lay = broke ? 1 : 1 - seg(t, 2.5, 5.8); sc.a = sc.b = 'dark3'; sc.ab = 0;
+    S.boost = broke ? 0 : seg(t, 4.2, 6.3) * 2.2;
+    S.flash = seg(t, 6.2, 6.45) * (1 - seg(t, 6.6, 8.2));
+    S.shock = t > 6.45 && t < 10 ? (t - 6.45) * 4.5 : -1;
+    S.holy = broke ? 0.3 * (1 - seg(t, 7, 10)) + 0.1 : 0.6 - 0.3 * seg(t, 2, 5) + 0.7 * seg(t, 4.5, 6.3);
+    S.dark = 0; S.seep = 0; S.seam = 0; S.seamGlow = 0;
+    if (broke) {
+      if (S.sphere) { S.sphere = 0; S.phase = 0; S.count = N; S.pur = 0; S.purShown = 0; }
+      const u = seg(t, 6.45, 9.5);
+      S.spread = 4.0 * (1 - Math.pow(1 - Math.min((t - 6.45) / 3.0, 1), 3));
+      S.edge = 2.0 * (1 - u);
+      S.meshA = 1 - seg(t, 7.6, 9.8);
+      S.heart = 1.4 - 1.15 * seg(t, 6.6, 10);
+    }
+    if (t > 2.0 && c.said === 0) { c.said = 1; caption('dark', '어둠이 신전에 닿았다', ''); }
+    if (t > 5.0 && c.said === 1) { c.said = 2; caption('', '', ''); }
+    if (t > 9.6 && c.said === 2) { c.said = 3; caption('gold', '신성한 구가 부서졌다', '기도를 올려 조각을 다시 모으세요'); }
+    if (t > 13.2 && c.said === 3) { c.said = 4; caption('', '', ''); }
+    if (t > 14.2) { S.meshA = 1; S.heart = -1; S.edge = 0; S.boost = 0; S.flash = 0; S.shock = -1; sc.cam = 1; setPhase0(0); S.spread = spreadFor(0) + 1.5; endCut(); }
+    return;
+  }
+  if (c.type === 'A') {
+    sc.lay = 1 - seg(t, 3.6, 7.2); sc.a = sc.b = 'dark3'; sc.ab = 0;
+    // 0~2.2 흩어진 조각들이 돌아 맞물림, 모서리가 점점 환해짐
+    // 2.2~2.5 번쩍 (이때 하나의 구슬로 바뀜) + 충격파 → 2.5~3.6 빛이 가라앉음
+    // 3.6~7.2 금 간 틈으로 어둠이 번짐 → 7.4~10.7 글자 → 2회차
+    S.spread = c.spread0 * (1 - seg(t, 0.0, 2.2));
+    S.edge = seg(t, 0.6, 2.2) * 2.0;
+    S.flash = seg(t, 2.0, 2.35) * 0.95 * (1 - seg(t, 2.5, 3.8));
+    if (t > 2.3) S.sphere = 1;
+    S.seamGlow = t > 2.3 ? (1 - seg(t, 2.4, 3.6)) * 1.2 : 0;
+    S.seam = t > 2.3 ? 1 - seg(t, 2.6, 4.0) : 0;
+    S.boost = seg(t, 1.0, 2.2) * 1.0 * (1 - seg(t, 2.5, 3.6));
+    S.shock = t > 2.3 && t < 5.2 ? (t - 2.3) * 4.0 : -1;
+    S.seep = seg(t, 3.6, 7.2);
+    S.dark = seg(t, 3.6, 7.2);
+    S.pur = 0;
+    S.holy = 0.25 * (1 - seg(t, 3.0, 5.0)) + 0.5 * seg(t, 1.6, 2.3) * (1 - seg(t, 2.6, 3.6));
+    if (t > 7.4 && c.said === 0) { c.said = 1; caption('dark', '코어가 어둠에 잠식되었다', 'SSS로 코어를 정화하세요'); }
+    if (t > 10.7 && c.said === 1) { c.said = 2; caption('', '', ''); }
+    if (t > 11.7) { S.phase = 1; S.pur = 0; S.purShown = 0; S.seep = 0; S.seam = 0; S.seamGlow = 0; S.edge = 0; endCut(); }
+  } else {
+    sc.lay = 0;
+    if (t < 3.9) setPurScene(S.pur); else { sc.a = 'dawn'; sc.b = 'restored'; sc.ab = seg(t, 8.5, 11.5); }
+    if (t > 3.6 && t < 3.9) { sc.a = 'night'; sc.b = 'dawn'; sc.ab = seg(t, 3.6, 3.9); }
+    S.pur = c.from + (1 - c.from) * seg(t, 0, 2.5);
+    S.purShown = S.pur;
+    S.boost = seg(t, 2.3, 4.0) * 2.2 * (1 - seg(t, 4.6, 7.5) * 0.95);
+    S.flash = seg(t, 3.6, 4.4) * (1 - seg(t, 5.0, 7.5));
+    S.shock = t > 4.0 && t < 8 ? (t - 4.0) * 5.0 : -1;
+    S.holy = smoothstep(0.1, 1.0, S.pur) * (1 + 0.3 * seg(t, 4.5, 7));
+    S.dark = 1 - S.pur;
+    if (t > 6.0 && c.said === 0) { c.said = 1; caption('gold', '코어가 정화되었다', 'THE CORE IS PURIFIED'); }
+    if (t > 11.0 && c.said === 1) { c.said = 2; caption('', '', ''); }
+    if (t > 12.0) { S.boost = 0; S.flash = 0; S.shock = -1; S.ended = true; endCut(); }
+    syncUI();
+  }
+}
+
+// 2회차 정화 정도 → 신전 그림 (진한 어둠 → 옅은 어둠 → 밤)
+function setPurScene(p) {
+  const imgs = ['dark3', 'dark2', 'dark1', 'night'];
+  const x = Math.min(p * 3, 2.999), i = Math.floor(x);
+  S.scene.lay = 0; S.scene.a = imgs[i]; S.scene.b = imgs[i + 1]; S.scene.ab = smoothstep(0, 1, x - i);
+}
+
+// ---------- 터치 ----------
+let drag = null, lastTap = 0, lastRipAt = 0, camX = 0; // camX = 끌 때 겹 그림이 살짝 움직임
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false };
+  vy = vp = 0;
+  const q = hitCore(e.clientX, e.clientY);
+  if (q) addRipple(q);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
+  const k = 3.2 / Math.min(innerWidth, innerHeight);
+  vy = dx * k; vp = dy * k;
+  yaw += vy; pitch = Math.max(-1.2, Math.min(1.2, pitch + vp));
+  turn = null;
+  camX = Math.max(-0.01, Math.min(0.01, camX - dx * 0.00004));
+  const tm = performance.now();
+  if (tm - lastRipAt > 140) {
+    const q = hitCore(e.clientX, e.clientY);
+    if (q) { addRipple(q, 0.35); lastRipAt = tm; }
+  }
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (!drag) return;
+  const tap = !drag.moved && performance.now() - drag.t < 300;
+  drag = null;
+  if (tap && hitCore(e.clientX, e.clientY) && !S.cut) {
+    const tm = performance.now();
+    if (tm - lastTap < 350) { toast('곡 선택으로 이동해요 (시험 페이지라 실제로는 안 가요)'); lastTap = 0; } else lastTap = tm;
+  }
+});
+canvas.addEventListener('pointercancel', () => { drag = null; });
+
+const toastEl = $('toast');
+let toastTimer = 0;
+function toast(msg) {
+  toastEl.textContent = msg; toastEl.style.opacity = 1;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (toastEl.style.opacity = 0), 1600);
+}
+
+// ---------- 그리기 ----------
+let frames = 0, fpsT = performance.now(), slow = 0, prev = performance.now();
+const fpsEl = $('fps');
+syncUI();
+function frame(tm) {
+  const dt = Math.min((tm - prev) / 1000, 0.05); prev = tm;
+  const T = now();
+  let burst = [0, 0, -1], appearId = -1, appearP = 1;
+  if (S.cut) runCut();
+  else {
+    S.purShown += (S.pur - S.purShown) * Math.min(dt * 4, 1);
+    S.seamGlow = 0; S.boost *= Math.pow(0.2, dt);
+    S.flash = 0; S.shock = -1; S.seam = 0;
+    S.scene.fog = 0; S.scene.cam = 1;
+    if (S.ended) { S.scene.lay = 0; S.scene.a = S.scene.b = 'restored'; S.scene.ab = 0; }
+    else if (S.phase === 0) S.scene.lay = 1;
+    else setPurScene(S.purShown);
+    if (S.phase === 0) {
+      S.sphere = 0;
+      S.spread += (spreadFor(S.count) - S.spread) * Math.min(dt * 1.5, 1);
+      S.holy += (0.1 + 0.2 * S.count / N - S.holy) * Math.min(dt * 3, 1); S.dark = 0;
+      S.edge *= Math.pow(0.1, dt);
+    } else { S.sphere = 1; S.holy = smoothstep(0.1, 1.0, S.purShown); S.dark = 1 - S.purShown; }
+  }
+  // 새 조각: 빛이 모이다가(0~0.65초) 반짝 하며 조각이 생김(0.65~1.4초)
+  if (S.appear) {
+    const a = T - S.appear.start;
+    appearId = S.appear.id;
+    appearP = smoothstep(0.6, 1.3, a);
+    if (a > 1.6) {
+      S.appear = null; appearId = -1; S.count++; syncUI(); S.edge = 1.2;
+      if (S.count >= N) setTimeout(() => { if (!S.cut && S.phase === 0 && S.count >= N) startCut('A'); }, 800);
+    }
+  }
+  if (turn) {
+    const u = smoothstep(0, 0.8, T - turn.start);
+    yaw = turn.y0 + (turn.y1 - turn.y0) * u; pitch = turn.p0 + (turn.p1 - turn.p0) * u;
+    vy = vp = 0;
+    if (!S.appear) turn = null;
+  } else if (!drag) {
+    vy *= Math.pow(0.04, dt); vp *= Math.pow(0.04, dt);
+    yaw += vy + dt * 0.12; pitch = Math.max(-1.2, Math.min(1.2, pitch + vp));
+    pitch += (-0.25 - pitch) * Math.min(dt * 0.6, 1);
+  }
+  wob *= Math.pow(0.3, dt);
+  camX *= Math.pow(0.35, dt);
+
+  const R = rotMat(), G = tr(R);
+  // 조각 자리 계산
+  const items = [];
+  if (!S.sphere) {
+    const visible = S.count + (appearId >= 0 ? 1 : 0);
+    for (let i = 0; i < Math.min(visible, N); i++) {
+      const pc = SH.pieces[i], c = pc.center;
+      const ex = S.spread;
+      const bob = 0.04 * Math.sin(T * 0.9 + i * 1.3) * Math.min(ex * 4, 1);
+      const cl = Math.hypot(...c);
+      const posObj = c.map((x) => x * (1 + ex) + (x / cl) * bob);
+      const Rp = axisAngle(axes[i], Math.min(ex, 1) * 0.9 * Math.sin(T * 0.25 + i * 1.7));
+      const M = mm(G, Rp);
+      const Tw = mv(G, posObj);
+      let sc = 1, glow = 0;
+      if (i === appearId) {
+        const a = T - S.appear.start;
+        sc = appearP < 1 ? appearP * (1 + 0.25 * Math.sin(appearP * Math.PI)) : 1;
+        glow = (1 - smoothstep(0.65, 1.3, a)) * 0.45;
+        burst = [...project(Tw), a];
+      }
+      if (sc > 0.001) items.push({ pc, M, Tw, sc, glow, z: Tw[2] });
+    }
+    items.sort((a, b) => a.z - b.z);
+  }
+  if (S.appear && appearP <= 0) { const c = SH.pieces[appearId].center; burst = [...project(mv(G, c.map((x) => x * (1 + S.spread)))), T - S.appear.start]; }
+
+  // 1) 배경 (+ 합쳐진 구슬)
+  gl.disable(gl.BLEND);
+  gl.useProgram(BG.p);
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  for (const l of mA) if (l >= 0) gl.disableVertexAttribArray(l);
+  gl.enableVertexAttribArray(aBG);
+  gl.vertexAttribPointer(aBG, 2, gl.FLOAT, false, 0, 0);
+  const u = BG.u;
+  gl.uniform2f(u.uRes, canvas.width, canvas.height);
+  gl.uniform1f(u.uTime, T);
+  gl.uniformMatrix3fv(u.uRot, false, new Float32Array(R));
+  gl.uniform2fv(u.uOff, offset());
+  gl.uniform4fv(u.uRip, rips);
+  gl.uniform1f(u.uWob, wob);
+  gl.uniform1f(u.uPhase, S.phase);
+  gl.uniform1f(u.uSphere, S.sphere);
+  gl.uniform1f(u.uHeart, S.heart >= 0 ? S.heart : 0.25 + 0.75 * S.count / N + S.boost);
+  layout(S.scene.cam);
+  gl.uniform1f(u.uZoom, LAY.zoom);
+  gl.uniform4fv(u.uMap, LAY.map);
+  gl.uniform2f(u.uPar, Math.sin(T * 0.13) * 0.006 + camX, Math.sin(T * 0.09 + 1) * 0.003);
+  gl.uniform1f(u.uLay, S.scene.lay);
+  gl.uniform1f(u.uAB, S.scene.ab);
+  gl.uniform1f(u.uFog, S.scene.fog);
+  [['tSky', 'sky'], ['tTemple', 'temple'], ['tFloor', 'floor'], ['tA', S.scene.a], ['tB', S.scene.b]].forEach(([un, tn], i) => {
+    gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, TEX[tn]); gl.uniform1i(u[un], i);
+  });
+  gl.uniform3fv(u.uBurst, burst);
+  gl.uniform1f(u.uSeam, S.seam);
+  gl.uniform1f(u.uSeamGlow, S.seamGlow);
+  gl.uniform1f(u.uSeep, S.seep);
+  gl.uniform1f(u.uPur, S.cut ? S.pur : S.purShown);
+  gl.uniform1f(u.uHoly, S.holy);
+  gl.uniform1f(u.uDark, S.dark);
+  gl.uniform1f(u.uBoost, S.boost);
+  gl.uniform1f(u.uFlash, S.sphere ? S.flash : 0);
+  gl.uniform1f(u.uShock, S.shock);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // 2) 유리 조각 (먼 것부터)
+  if (items.length) {
+    gl.disableVertexAttribArray(aBG);
+    gl.useProgram(ME.p);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const v = ME.u;
+    gl.uniform2f(v.uRes, canvas.width, canvas.height);
+    gl.uniform2fv(v.uOff, offset());
+    gl.uniform1f(v.uTime, T);
+    gl.uniform1f(v.uLight, 0.4 + 0.8 * S.count / N + S.boost);
+    gl.uniform1f(v.uEdge, S.edge);
+    gl.uniform1f(v.uAlpha, S.meshA);
+    gl.uniform1f(v.uZoom, LAY.zoom);
+    for (const it of items) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, it.pc.buf);
+      const sizes = [3, 3, 1, 1], offs = [0, 12, 24, 28];
+      mA.forEach((l, k) => { if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, sizes[k], gl.FLOAT, false, 32, offs[k]); } });
+      gl.uniformMatrix3fv(v.uM, false, new Float32Array(it.M));
+      gl.uniform3fv(v.uT, it.Tw);
+      gl.uniform1f(v.uScale, it.sc);
+      gl.uniform1f(v.uGlow, it.glow);
+      gl.drawArrays(gl.TRIANGLES, 0, it.pc.count);
+    }
+    gl.disable(gl.BLEND);
+  }
+
+  // 3) 합체 순간의 하얀 번쩍임은 조각 위에도 (조각이 보일 때)
+  if (!S.sphere && S.flash > 0) {
+    gl.enable(gl.BLEND);
+    gl.blendColor(1, 0.985, 0.95, S.flash);
+    gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+    gl.useProgram(BG.p);
+    for (const l of mA) if (l >= 0) gl.disableVertexAttribArray(l);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.enableVertexAttribArray(aBG);
+    gl.vertexAttribPointer(aBG, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform1f(u.uFlash, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
+  }
+
+  frames++;
+  if (tm - fpsT > 1000) {
+    const fps = frames * 1000 / (tm - fpsT);
+    fpsEl.textContent = Math.round(fps) + 'fps';
+    if (fps < 40 && scale > 0.5) { slow++; if (slow >= 2) { scale -= 0.15; resize(); slow = 0; } } else slow = 0;
+    frames = 0; fpsT = tm;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
