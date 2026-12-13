@@ -2,16 +2,29 @@
 // Day 23 설정 화면에서 더 깔끔하게 다시 만든다. 지연 보정값은 따로 js/game/latency.js에 저장.
 //  - theme: 'a' | 'b' | 'd' (data/themes.json)
 //  - glow: 빛 번짐 켜기
-//  - travelMs: 노트 도달 시간 (500~1500, 100 단위)
+//  - speed: 노트 속도 (Day 23, 숫자식. 기본 5.0, 0.1~15.0, 0.1 단위. 도달 시간 = 3500 ÷ 속도 ms)
+//  - musicVolume, sfxVolume: 음악·효과음 크기 0~100 (Day 23, %. 음악은 곡이 들어오면 적용)
+//  - laneStripes, laneLights: 레인 구분 보조 (Day 23, 바닥 줄무늬·노트 레인 빛, 기본 꺼짐. 4면에 적용)
 
 import { config } from './config.js';
 
 const KEY = 'rhythm4.settings';
-export const DEFAULTS = { theme: 'a', glow: true, travelMs: config.noteTravelMs };
+export const DEFAULTS = {
+  theme: 'a', glow: true, speed: config.speed.default,
+  musicVolume: 100, sfxVolume: 100,
+  laneStripes: config.laneStripes, laneLights: config.laneLights,
+};
+
+// 노트 속도 → 도달 시간 (ms)
+export function speedToTravelMs(speed) {
+  return Math.round(config.speed.travelPerSpeed / speed);
+}
 
 export function loadSettings() {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    const s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    delete s.travelMs; // Day 20~22에 저장한 도달 시간은 숫자식 속도(Day 23)로 바뀌어 안 씀
+    return s;
   } catch (e) {
     return { ...DEFAULTS };
   }

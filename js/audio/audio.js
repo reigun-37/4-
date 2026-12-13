@@ -46,7 +46,7 @@ export class AudioEngine {
   // 짧은 비프음. 소리 출력 확인용, 데모 모드에서는 노트 도착 소리.
   // when: 소리를 낼 오디오 시각(초). 없으면 바로.
   beep(freq = 880, durationSec = 0.08, when = null, volume = 0.3) {
-    if (!this.ctx) return;
+    if (!this.ctx || volume <= 0) return; // 효과음 크기 0%면 소리 없음 (Day 23)
     const t = Math.max(when ?? 0, this.ctx.currentTime);
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();

@@ -19,23 +19,27 @@ import { setupTouch } from './input/touch.js';
 import { PauseControl } from './game/pause.js';
 import { loadLatency } from './game/latency.js';
 import { loadTheme } from './game/theme.js';
-import { loadSettings } from './settings.js';
+import { loadSettings, speedToTravelMs } from './settings.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
 const audio = new AudioEngine();
 const clock = new GameClock(audio);
 clock.latencyMs = loadLatency(); // 소리 지연 보정 (Day 17, ?calib=1에서 잰 값)
-const hitSound = new HitSound(audio, clock, config.hitSound);
 
 // 주소 뒤에 붙이는 시험 옵션
 const params = new URLSearchParams(location.search);
 // 노트 도달 시간: ?travel=500 처럼 붙이면 그 값(500~1500)으로 시험
 document.fonts?.load("bold 16px 'TBDisplay'").catch(() => {}); // 영문·숫자 글꼴 미리 불러오기 (Day 21)
 const settings = loadSettings(); // 메뉴 설정 (Day 20). 주소 뒤 시험 옵션이 있으면 그쪽이 먼저
-const travelParam = Number(params.get('travel') ?? settings.travelMs);
+// 효과음 크기 (Day 23): 키 소리·메트로놈 소리에 곱함
+const sfx = settings.sfxVolume / 100;
+const hitSound = new HitSound(audio, clock, { ...config.hitSound, volume: config.hitSound.volume * sfx });
+config.metronome = { ...config.metronome, volume: config.metronome.volume * sfx };
+const travelParam = Number(params.get('travel'));
 const opts = {
-  travelMs: travelParam >= 500 && travelParam <= 1500 ? travelParam : config.noteTravelMs,
+  // 노트 속도 (Day 23): 설정의 숫자식 속도로 도달 시간을 정함. ?travel=500 시험 옵션이 있으면 그쪽이 먼저
+  travelMs: travelParam >= 200 && travelParam <= 35000 ? travelParam : speedToTravelMs(settings.speed),
   // ?demo=1 이면 예전 무작위 데모 모드 (Day 4)
   demoMode: params.get('demo') === '1',
   // 자동 플레이 (Day 5): ?auto=1 이면 컴퓨터가 정확한 시각에 대신 친다
@@ -66,8 +70,8 @@ const state = {
   flashes: [],          // 판정선 번쩍임 { key, a(0~1) }
   hud: null,            // 가운데 글자 { judge, timing, alpha, combo, score }
   perspectiveDepth: config.perspectiveDepth,
-  laneStripes: config.laneStripes,
-  laneLights: config.laneLights,
+  laneStripes: settings.laneStripes, // 레인 구분 보조 (Day 23 설정, 기본 꺼짐)
+  laneLights: settings.laneLights,
   noteThickness: config.noteThickness,
   longBodyAlpha: config.longNote.bodyAlpha,
 };

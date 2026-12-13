@@ -4,7 +4,7 @@
 // 게임은 ./?play=1&chart=…(&mode=6)(&auto=1) 로 연다 (js/main.js).
 
 import { VERSION, config } from './config.js';
-import { loadSettings, saveSettings, DEFAULTS } from './settings.js';
+import { loadSettings, saveSettings, DEFAULTS, speedToTravelMs } from './settings.js';
 import { loadLatency, saveLatency } from './game/latency.js';
 import { AudioEngine } from './audio/audio.js';
 
@@ -36,6 +36,11 @@ function startGame(q) {
 window.addEventListener('popstate', () => location.reload());
 
 const settings = loadSettings();
+// 설정 화면의 << < > >> 버튼 (Day 23). up이면 > >>, 아니면 << <
+function step(key, big, small, up = false) {
+  const b = (d, t) => `<button class="sm st" data-step="${key}" data-d="${d}">${t}</button>`;
+  return up ? b(small, '›') + b(big, '»') : b(-big, '«') + b(-small, '‹');
+}
 let themes = {};
 try {
   themes = (await (await fetch(config.themeFile, { cache: 'no-cache' })).json()).themes;
@@ -72,7 +77,9 @@ function applyTheme() {
     .card .t{font-size:17px;font-weight:700}.card .s{font-size:12px;opacity:.6;margin-top:3px}
     .chip{font-family:'TBDisplay',system-ui;min-width:54px;padding:6px 8px;border-radius:10px;font-weight:800;font-size:15px;text-align:center;color:#0b0d14;background:${c1};box-shadow:0 0 ${8 * glow}px ${c1}}
     .row{width:100%;max-width:340px;display:flex;align-items:center;justify-content:space-between;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,.1);font-size:16px}
+    .row>span{text-align:left}
     .row .ctl{display:flex;align-items:center;gap:8px}
+    .sm.st{min-width:34px;padding:0 6px;font-size:18px}
     .sm{min-width:44px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);color:#fff;font-size:16px;padding:0 10px}
     .sm.on{border-color:${c1};background:${c1};color:#0b0d14;font-weight:700}
     .note{font-size:12px;opacity:.5;line-height:1.6;max-width:340px}
@@ -144,17 +151,32 @@ const screens = {
       <div class="h">설정</div>
       <div class="row" style="flex-direction:column;align-items:flex-start;gap:10px"><span>테마</span><div class="ctl" style="flex-wrap:wrap">${themeBtns}</div></div>
       <div class="row"><span>빛 번짐 <span style="opacity:.5;font-size:12px">(버벅이면 끄기)</span></span><div class="ctl"><button class="sm ${settings.glow ? 'on' : ''}" data-glow>${settings.glow ? '켜짐' : '꺼짐'}</button></div></div>
-      <div class="row"><span>노트 속도 <span style="opacity:.5;font-size:12px">(도착까지)</span></span><div class="ctl"><button class="sm" data-travel="-100">−</button><b>${(settings.travelMs / 1000).toFixed(1)}초</b><button class="sm" data-travel="100">+</button></div></div>
+      <div class="row"><span>노트 속도 <span style="display:block;opacity:.5;font-size:12px">클수록 빠름</span></span><div class="ctl">${step('speed', '1', '0.1')}<b style="min-width:42px">${settings.speed.toFixed(1)}</b>${step('speed', '1', '0.1', true)}</div></div>
+      <div class="row"><span>음악 크기</span><div class="ctl">${step('musicVolume', 10, 1)}<b style="min-width:42px">${settings.musicVolume}%</b>${step('musicVolume', 10, 1, true)}</div></div>
+      <div class="row"><span>효과음 크기 <span style="display:block;opacity:.5;font-size:12px">키 소리·메트로놈</span></span><div class="ctl">${step('sfxVolume', 10, 1)}<b style="min-width:42px">${settings.sfxVolume}%</b>${step('sfxVolume', 10, 1, true)}</div></div>
+      <div class="row"><span>바닥 줄무늬 <span style="opacity:.5;font-size:12px">(레인 구분)</span></span><div class="ctl"><button class="sm ${settings.laneStripes ? 'on' : ''}" data-flag="laneStripes">${settings.laneStripes ? '켜짐' : '꺼짐'}</button></div></div>
+      <div class="row"><span>노트 레인 빛 <span style="opacity:.5;font-size:12px">(레인 구분)</span></span><div class="ctl"><button class="sm ${settings.laneLights ? 'on' : ''}" data-flag="laneLights">${settings.laneLights ? '켜짐' : '꺼짐'}</button></div></div>
       <div class="row"><span>소리 지연 보정</span><div class="ctl"><button class="sm" data-lat="-5">−5</button><b>${lat}ms</b><button class="sm" data-lat="5">+5</button></div></div>
       <button class="btn sub" data-calib>지연 보정 자동으로 재기</button>
       <button class="btn sub" data-reset style="opacity:.7">기본값으로 (보정값 빼고)</button>
-      <div class="note">노트 속도는 짧을수록 빨라요 (0.5~1.5초). 설정은 이 폰에 저장돼요. 음악·효과음 볼륨은 곡이 들어오면 추가해요.</div>
+      <div class="note">노트 속도 ${config.speed.min.toFixed(1)}~${config.speed.max.toFixed(1)} (지금 ${(speedToTravelMs(settings.speed) / 1000).toFixed(2)}초 만에 도착). 음악 크기는 곡이 들어오면 적용돼요. 레인 구분은 4면에만. 설정은 이 폰에 저장돼요.</div>
       ${ver}`);
     const save = () => { saveSettings(settings); applyTheme(); go('settings'); };
     on('[data-go]', (e) => go(e.currentTarget.dataset.go));
     on('[data-theme]', (e) => { settings.theme = e.currentTarget.dataset.theme; save(); });
     on('[data-glow]', () => { settings.glow = !settings.glow; save(); });
-    on('[data-travel]', (e) => { settings.travelMs = Math.min(1500, Math.max(500, settings.travelMs + Number(e.currentTarget.dataset.travel))); save(); });
+    // << < 값 > >> (Day 23): 큰 걸음·작은 걸음
+    on('[data-step]', (e) => {
+      const { step: key, d } = e.currentTarget.dataset;
+      if (key === 'speed') {
+        const v = Math.round((settings.speed + Number(d)) * 10) / 10;
+        settings.speed = Math.min(config.speed.max, Math.max(config.speed.min, v));
+      } else {
+        settings[key] = Math.min(100, Math.max(0, settings[key] + Number(d)));
+      }
+      save();
+    });
+    on('[data-flag]', (e) => { const k = e.currentTarget.dataset.flag; settings[k] = !settings[k]; save(); });
     on('[data-lat]', (e) => { saveLatency(loadLatency() + Number(e.currentTarget.dataset.lat)); go('settings'); });
     on('[data-calib]', () => { location.href = './?calib=1'; });
     on('[data-reset]', () => { Object.assign(settings, DEFAULTS); save(); });
