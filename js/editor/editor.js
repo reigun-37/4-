@@ -226,8 +226,9 @@ cv.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   cv.setPointerCapture(e.pointerId);
   fingers.set(e.pointerId, e.clientY);
-  if (player.playing) { player.pause(); updatePlayBtn(); }
+  // 재생 중 톡은 멈추지 않고 노트만 놓음 (Day 30 보완). 끌기·두 손가락일 때만 멈춤
   if (fingers.size === 2) {
+    if (player.playing) { player.pause(); updatePlayBtn(); }
     const [a, b] = [...fingers.values()];
     pinch = { d: Math.max(20, Math.abs(a - b)), zoom };
     if (touchSt) clearTimeout(touchSt.timer);
@@ -265,6 +266,9 @@ cv.addEventListener('pointermove', (e) => {
   if (st.kind === 'wait' && Math.hypot(x - st.x, y - st.y) > E.moveTol) {
     st.kind = 'drag';
     clearTimeout(st.timer);
+    if (player.playing) { player.pause(); updatePlayBtn(); }
+    st.pos = player.pos;
+    st.y = y;
   }
   if (st.kind === 'drag') player.seek(st.pos + (y - st.y) / zoom);
   if (st.kind === 'long') {
