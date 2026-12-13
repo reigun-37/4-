@@ -3,7 +3,7 @@
   "lanes": 6,
   "color": "#4fd1ff",
   "fieldWidth": 0.88,
-  "topRatio": 0.5,
+  "topRatio": 0.3,
   "topInset": 0.04,
   "lineInset": 0.10,
   "touchInward": 0.06,

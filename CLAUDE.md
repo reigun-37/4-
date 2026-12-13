@@ -61,7 +61,7 @@
 
 ## 파일 구조
 
-현재 (Day 12):
+현재 (Day 13):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -88,6 +88,8 @@ js/game/autoplay.js   자동 플레이(?auto=1): 노트 시각에 정확히 대�
 js/chart/chart.js     채보 읽기: JSON → 노트 목록, 박자 단위(초 단위도 읽기 가능), 오류 안내
 songs/test/           테스트 채보 (chart-beat.json, 박자 단위. 채보 시간은 박자 단위로 확정)
                       chart-long.json 롱노트 시험 채보 (?chart=long)
+                      chart-turn.json 면 전환 시험 채보 (?chart=turn, Day 11)
+                      chart-six.json 가로 6키 시험 채보 (?mode=6, side "six" lane 1~6, Day 13)
 docs/chart-format.md  채보 파일 형식 설명
 docs/chart-guide.md   채보 쉬운 가이드 (사용자용, 폰에서 고치는 법 포함)
 docs/layout-guide.md  배치 설정 쉬운 가이드 (사용자용, 코드 파일 역할 표 포함)

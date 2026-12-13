@@ -8,6 +8,7 @@
 //  - "side": "top" | "bottom" | "left" | "right", "lane": 1부터 (모서리 칸은 빼고 센다)
 //      상·하는 왼쪽→오른쪽, 좌·우는 위→아래 순서
 //  - "side": "corner", "lane": 1 좌상 / 2 우상 / 3 좌하 / 4 우하
+//  - "side": "six", "lane": 1~6 (왼쪽부터) → 가로 6키 모드(?mode=6) 채보 (Day 13). 4면 채보와 섞어 쓰지 않음
 // "metronome": true → 채보가 진행되는 동안 박자마다 클릭 소리 (박자 단위 채보만, Day 11)
 // 종류("type"): "tap"(탭), "long"(롱노트, Day 8). 속성("attr"): 나중 기믹용 빈 칸 (있어도 지금은 무시)
 // 롱노트 칸 (Day 8):
@@ -17,7 +18,7 @@
 
 const SIDES = ['top', 'bottom', 'left', 'right'];
 const CORNERS = { 1: 'TL', 2: 'TR', 3: 'BL', 4: 'BR' };
-const SIDE_KO = { top: '상단', bottom: '하단', left: '좌측', right: '우측', corner: '모서리' };
+const SIDE_KO = { top: '상단', bottom: '하단', left: '좌측', right: '우측', corner: '모서리', six: '6키' };
 
 // 채보 파일을 내려받아 확인한다. 문제가 있으면 쉬운 한국어 오류를 던진다.
 export async function loadChart(url, defaultTickBeats = 0.25) {
@@ -48,7 +49,7 @@ function checkChart(data, defaultTickBeats) {
     const t = unit === 'beat' ? n.beat : n.time;
     if (typeof t !== 'number') throw new Error(`${where}: ${unit === 'beat' ? 'beat' : 'time'} 숫자가 없음`);
     const sec = unit === 'beat' ? offset + (t * 60) / data.bpm : t;
-    if (n.side !== 'corner' && !SIDES.includes(n.side)) throw new Error(`${where}: side 이름 오류 (${n.side})`);
+    if (n.side !== 'corner' && n.side !== 'six' && !SIDES.includes(n.side)) throw new Error(`${where}: side 이름 오류 (${n.side})`);
     if (!Number.isInteger(n.lane)) throw new Error(`${where}: lane 숫자가 없음`);
     const type = n.type ?? 'tap';
     if (type !== 'tap' && type !== 'long') throw new Error(`${where}: type은 tap 또는 long (${type})`);
@@ -86,6 +87,13 @@ function checkChart(data, defaultTickBeats) {
 // 채보의 면·레인을 화면 배치(layout)의 키 번호로 바꾼다.
 // 면별 레인 목록(layout.lanes[side])은 양 끝이 모서리 칸이라, 채보 레인 1번 = 목록의 두 번째 칸.
 export function chartKey(layout, side, lane) {
+  // 가로 6키 모드 (Day 13): 6키 채보는 6키 화면에서만, 4면 채보는 4면 화면에서만
+  if (layout.six || side === 'six') {
+    if (!layout.six) throw new Error('6키 채보는 주소 뒤 ?mode=6 으로 열어야 함');
+    if (side !== 'six') throw new Error(`6키 모드에서는 side가 six여야 함 (${side})`);
+    if (!Number.isInteger(lane) || lane < 1 || lane > layout.keys.length) throw new Error(`6키 레인은 1~${layout.keys.length} (${lane})`);
+    return lane - 1;
+  }
   if (side === 'corner') {
     const k = layout.keys.findIndex((key) => key.id === CORNERS[lane]);
     if (k < 0) throw new Error(`모서리 번호는 1~4 (${lane})`);

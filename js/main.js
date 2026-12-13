@@ -38,13 +38,12 @@ const opts = {
   // 시험 배치 (Day 9): ?layout=test 면 data/layout-test.json 값으로 (지금은 좌우 8칸)
   testLayout: params.get('layout') === 'test',
 };
-// 가로 6키 모드 (Day 12): ?mode=6. 지금은 데모 노트만 (6키 채보는 Day 13)
+// 가로 6키 모드 (Day 12): ?mode=6. Day 13부터 6키 시험 채보로 열림 (&demo=1이면 무작위 데모)
 opts.sixMode = params.get('mode') === '6';
-if (opts.sixMode) opts.demoMode = true;
 opts.autoMode = !opts.demoMode && params.get('auto') === '1';
 const renderer = opts.sixMode ? new Canvas2DSixRenderer(canvas) : new Canvas2DRenderer(canvas);
 // ?chart=long 이면 롱노트 시험용 채보 (Day 8), ?chart=turn 이면 면 전환 시험 채보 (Day 11)
-const chartUrl = { long: config.longChart, turn: config.turnChart }[params.get('chart')] ?? config.testChart;
+const chartUrl = opts.sixMode ? config.sixChart : ({ long: config.longChart, turn: config.turnChart }[params.get('chart')] ?? config.testChart);
 
 // 화면에 그릴 정보: 그리기 코드와 분리해서 보관
 const state = {

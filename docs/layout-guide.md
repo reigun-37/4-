@@ -75,7 +75,7 @@
 | `lanes` | 레인 수 | 6 |
 | `color` | 레인 색 | 하늘 `#4fd1ff` |
 | `fieldWidth` | 화면 폭에서 레인이 차지하는 비율 (판정선 기준) | 0.88 |
-| `topRatio` | 사다리꼴 위쪽 폭 ÷ 아래쪽 폭. 작을수록 위가 좁고 노트가 더 급하게 커짐 | 0.5 |
+| `topRatio` | 사다리꼴 위쪽 폭 ÷ 아래쪽 폭. 작을수록 위가 좁고 노트가 더 급하게 커짐 | 0.3 (Day 13에 0.5→0.3) |
 | `topInset` | 화면 위 끝에서 레인 위쪽 끝까지 거리 (비율) | 0.04 |
 | 나머지 | 4면과 같은 뜻 (`lineInset`, `touchInward`, `lineWidth`, `edgeMargin`, `spawnRadius`, `edgeBar`) | 4면과 같음 |
 
