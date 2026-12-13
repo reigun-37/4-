@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>TURNBEAT 코어 시험</title>
-<meta name="claude:search" content="리듬게임 TURNBEAT의 메인 화면에 쓸 3D 유리구슬 코어 시험 페이지. 1회차에는 깨진 유리 조각 20개가 날아와 맞춰지고, 다 모이면 컷씬과 함께 어둠에 잠식되며, 2회차에는 정화 막대로 어둠을 걷어 내고 완전 정화 엔딩 컷씬을 볼 수 있다. WebGL 셰이더로 그린 빛나는 유리 구체.">
+<meta name="claude:search" content="리듬게임 TURNBEAT의 메인 화면에 쓸 3D 유리구슬 코어 시험 페이지. 1회차에는 속까지 날카롭게 깨진 입체 유리 조각 20개가 빛과 함께 하나씩 생겨나 모이고, 다 모이면 컷씬과 함께 어둠에 잠식되며, 2회차에는 정화 막대로 어둠을 걷어 내고 완전 정화 엔딩 컷씬을 볼 수 있다. WebGL 셰이더로 그린 빛나는 유리 구체.">
 <!-- 코어 시험 페이지 (Day 50)
-     1회차: 유리 조각 20개 모으기 (+1 = 조각이 날아와 맞춰짐, 20개면 합체 컷씬 → 어둠에 잠식)
+     1회차: 입체 유리 조각 20개 모으기 (+1 = 빛이 모여 조각이 생김, 모일수록 가까워짐, 20개면 합체 컷씬 → 어둠에 잠식)
      2회차: 정화 0~100% (100%면 정화 엔딩 컷씬)
      끌어서 돌리기, 톡 = 빛 물결, 두 번 톡 = 곡 선택(시험) -->
 <style>
@@ -58,16 +58,118 @@
 <script>
 'use strict';
 {
+// 유리 조각 만들기: 구를 속까지 3D 보로노이로 쪼갠 볼록 덩어리들
+function makeShards(N, seedNum) {
+  let s = seedNum;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const nrm = (a) => mul(a, 1 / Math.hypot(...a));
+  // 시작 모양: 정이십면체를 잘게 나눈 구
+  const t = (1 + Math.sqrt(5)) / 2;
+  let V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(nrm);
+  let F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  for (let l = 0; l < 3; l++) {
+    const cache = {}, F2 = [];
+    const mid = (a, b) => {
+      const k = a < b ? a + '_' + b : b + '_' + a;
+      if (cache[k] === undefined) { V.push(nrm(mul(add(V[a], V[b]), 0.5))); cache[k] = V.length - 1; }
+      return cache[k];
+    };
+    for (const [a, b, c] of F) { const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a); F2.push([a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]); }
+    F = F2;
+  }
+  const ball = F.map((f) => ({ v: f.map((i) => V[i]), cut: false }));
+
+  // 조각 씨앗: 겉 가까이 고르게 (그래서 조각이 가운데로 갈수록 뾰족한 쐐기가 됨)
+  const seeds = [];
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (i + 0.5) * 2 / N, r = Math.sqrt(1 - y * y), a = i * 2.39996;
+    let d = nrm([Math.cos(a) * r + (rnd() - 0.5) * 0.5, y + (rnd() - 0.5) * 0.5, Math.sin(a) * r + (rnd() - 0.5) * 0.5]);
+    seeds.push(mul(d, 0.45 + rnd() * 0.45));
+  }
+  // 모이는 순서를 위·아래 골고루 섞음 (위쪽부터 차례로 모이지 않게)
+  const mixed = seeds.map((_, i) => seeds[(i * 7) % N]);
+  seeds.splice(0, N, ...mixed);
+
+  function clip(poly, n, d) {
+    const out = [], cap = [];
+    for (const f of poly) {
+      const res = [], vs = f.v;
+      for (let i = 0; i < vs.length; i++) {
+        const a = vs[i], b = vs[(i + 1) % vs.length];
+        const da = dot(n, a) - d, db = dot(n, b) - d;
+        if (da <= 0) res.push(a);
+        if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+          const p = add(a, mul(sub(b, a), da / (da - db)));
+          res.push(p); cap.push(p);
+        }
+        if (da <= 0 && Math.abs(da) < 1e-9) cap.push(a);
+      }
+      if (res.length >= 3) out.push({ v: res, cut: f.cut });
+    }
+    // 잘린 면 (뚜껑)
+    const pts = [];
+    for (const p of cap) if (!pts.some((q) => Math.hypot(...sub(p, q)) < 1e-6)) pts.push(p);
+    if (pts.length >= 3) {
+      const c = mul(pts.reduce(add, [0, 0, 0]), 1 / pts.length);
+      const u = nrm(sub(pts[0], c)), w = crs(n, u);
+      pts.sort((p, q) => Math.atan2(dot(sub(p, c), w), dot(sub(p, c), u)) - Math.atan2(dot(sub(q, c), w), dot(sub(q, c), u)));
+      out.push({ v: pts, cut: true });
+    }
+    return out;
+  }
+
+  const pieces = [];
+  for (let i = 0; i < N; i++) {
+    let poly = ball;
+    for (let j = 0; j < N; j++) {
+      if (j === i) continue;
+      const n = nrm(sub(seeds[j], seeds[i]));
+      const d = dot(n, mul(add(seeds[i], seeds[j]), 0.5));
+      poly = clip(poly, n, d);
+      if (!poly.length) break;
+    }
+    // 무게중심
+    let c = [0, 0, 0], cnt = 0;
+    for (const f of poly) for (const p of f.v) { c = add(c, p); cnt++; }
+    c = mul(c, 1 / cnt);
+    // 삼각형으로: 위치(조각 중심 기준), 법선, 테두리 값, 잘린 면 여부
+    const data = [];
+    for (const f of poly) {
+      const fc = mul(f.v.reduce(add, [0, 0, 0]), 1 / f.v.length);
+      const fn = nrm(crs(sub(f.v[1], f.v[0]), sub(f.v[2], f.v[0])));
+      const flip = dot(fn, sub(fc, c)) < 0; // 바깥을 보게
+      const N0 = flip ? mul(fn, -1) : fn;
+      const push = (p, e) => {
+        const nn = f.cut ? N0 : nrm(p);
+        data.push(p[0] - c[0], p[1] - c[1], p[2] - c[2], nn[0], nn[1], nn[2], e, f.cut ? 1 : 0);
+      };
+      if (f.cut) {
+        for (let k = 0; k < f.v.length; k++) { push(fc, 1); push(f.v[k], 0); push(f.v[(k + 1) % f.v.length], 0); }
+      } else {
+        for (let k = 1; k + 1 < f.v.length; k++) { push(f.v[0], 1); push(f.v[k], 1); push(f.v[k + 1], 1); }
+      }
+    }
+    pieces.push({ center: c, data: new Float32Array(data), count: data.length / 8 });
+  }
+  return { seeds, pieces };
+}
+
 const canvas = document.getElementById('c');
-const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
 if (!gl) {
   document.body.innerHTML = '<div class="err">이 폰 브라우저에서는 3D(WebGL)를 쓸 수 없어요.</div>';
   throw new Error('no webgl');
 }
-
 const N = 20; // 조각 수
-const VS = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }`;
+const SH = makeShards(N, 11);
 
+// ---------- 배경·합쳐진 구슬 그리기 ----------
+const VS = `attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }`;
 const FS = `
 precision highp float;
 uniform vec2 uRes;
@@ -76,11 +178,11 @@ uniform mat3 uRot;        // 화면 → 코어 기준 회전
 uniform vec2 uOff;        // 코어 자리
 uniform vec4 uRip[6];     // 빛 물결: 방향(코어 기준) + 시작 시각
 uniform float uWob;       // 누를 때 잠깐 밝아짐
-uniform vec3 uSeeds[20];  // 조각 가운데 방향 (코어 기준)
+uniform vec3 uSeeds[20];  // 조각 씨앗 위치 (코어 기준, 구 안쪽)
 uniform float uPhase;     // 0 = 1회차(파편), 1 = 2회차(오염·정화)
-uniform float uCount;     // 맞춰진 조각 수
-uniform vec2 uFly;        // x = 날아오는 조각 번호(-1 없음), y = 진행 0~1
-uniform vec3 uFlyPos;     // 날아오는 조각의 지금 위치 (화면 기준)
+uniform float uSphere;    // 1 = 하나로 합쳐진 구슬을 그림 (1회차에는 조각을 따로 그림)
+uniform float uHeart;     // 1회차 가운데 빛 세기
+uniform vec3 uBurst;      // 새 조각이 생기는 빛: xy = 화면 자리, z = 지난 시간 (<0 없음)
 uniform float uSeam;      // 조각 사이 금 선 세기
 uniform float uSeamGlow;  // 금 선이 환하게 빛남 (합체 순간)
 uniform float uSeep;      // 틈으로 어둠이 번지는 정도 0~1 (합체 컷씬)
@@ -109,14 +211,13 @@ float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a *
 float cellOf(vec3 d, out float edge){
   float b1 = 9.0, b2 = 9.0, id = 0.0;
   for (int i = 0; i < 20; i++){
-    float dd = 1.0 - dot(d, uSeeds[i]);
+    float dd = length(d - uSeeds[i]);
     if (dd < b1){ b2 = b1; b1 = dd; id = float(i); }
     else if (dd < b2){ b2 = dd; }
   }
   edge = b2 - b1;
   return id;
 }
-bool placed(float id){ return uPhase > 0.5 || id < uCount - 0.5; }
 
 // 어둠 정도 (2회차는 정화 막대, 합체 컷씬은 틈에서 번짐)
 float corrupt(vec3 q, float edge){
@@ -127,7 +228,7 @@ float corrupt(vec3 q, float edge){
     c = smoothstep(th - 0.04, th + 0.04, n) * smoothstep(1.0, 0.985, uPur);
   }
   if (uSeep > 0.0){
-    float s = uSeep * 0.5;
+    float s = uSeep * 0.6;
     float e = edge + (noise(q * 6.0) - 0.5) * 0.08;
     c = max(c, 1.0 - smoothstep(s - 0.03, s + 0.03, e));
   }
@@ -255,62 +356,39 @@ void main(){
   vec3 col = background(uv);
   vec3 ro = vec3(0.0, 0.0, CAM);
   vec3 rd = normalize(vec3(uv, -FOCAL));
-  float lightAmt = uPhase > 0.5 ? (0.3 + 0.8 * uPur) : (0.12 + 0.25 * uCount / 20.0);
-  lightAmt += uBoost;
-  float tMain = 1e9;
+  float lightAmt = (0.3 + 0.8 * uPur) + uBoost;
 
-  vec2 T = hitSphere(ro, rd, vec3(0.0));
-  if (T.x > 0.0){
-    vec3 p = ro + rd * T.x;
-    vec3 n = normalize(p);
-    vec3 q = uRot * n;
-    float edge;
-    float id = cellOf(q, edge);
-    float seam = smoothstep(0.018, 0.0, edge);
-    vec3 sc;
-    if (placed(id)){
-      sc = shade(p, rd, n, q, corrupt(q, edge), lightAmt);
-      sc += GOLD * seam * (0.25 * uSeam + 2.0 * uSeamGlow);
-    } else {
-      // 빈 칸: 안쪽을 지나 뒤편이 보임
-      vec3 inside = behind(uv * 0.8) * 0.8 + GOLD * centerGlow(p, rd) * lightAmt * 0.7;
-      vec3 p2 = ro + rd * T.y;
-      vec3 q2 = uRot * normalize(p2);
-      float edge2;
-      float id2 = cellOf(q2, edge2);
-      if (placed(id2)){
-        vec3 n2 = -normalize(p2);
-        float cv = max(dot(n2, -rd), 0.0);
-        vec3 back = env(reflect(rd, n2)) * 0.25 + irid(cv * 2.0 + uTime * 0.03) * 0.06 + GOLD * smoothstep(0.018, 0.0, edge2) * 0.35 * uSeam;
-        inside = inside * 0.7 + back;
-      }
-      sc = inside + GOLD * seam * (0.9 * uSeam + 2.0 * uSeamGlow);
-    }
-    float hh = dot(ro, rd) * dot(ro, rd) - (dot(ro, ro) - 1.0);
-    col = mix(col, sc, smoothstep(0.0, 0.004, hh));
-    tMain = T.x;
-  }
-
-  // 날아오는 조각
-  if (uFly.x >= 0.0){
-    float k = 1.0 - uFly.y;
-    vec3 cen = uFlyPos;
-    vec2 F = hitSphere(ro, rd, cen);
-    if (F.x > 0.0 && F.x < tMain + 0.001){
-      vec3 p = ro + rd * F.x;
-      vec3 n = normalize(p - cen);
+  if (uSphere > 0.5){
+    vec2 T = hitSphere(ro, rd, vec3(0.0));
+    if (T.x > 0.0){
+      vec3 p = ro + rd * T.x;
+      vec3 n = normalize(p);
       vec3 q = uRot * n;
       float edge;
-      float id = cellOf(q, edge);
-      if (abs(id - uFly.x) < 0.5){
-        vec3 sc = shade(p - cen, rd, n, q, 0.0, lightAmt);
-        sc += GOLD * smoothstep(0.03, 0.0, edge) * 1.4;
-        col = sc;
-      }
+      cellOf(q, edge);
+      float seam = smoothstep(0.035, 0.0, edge);
+      vec3 sc = shade(p, rd, n, q, corrupt(q, edge), lightAmt);
+      sc += GOLD * seam * (0.3 * uSeam + 2.0 * uSeamGlow);
+      float hh = dot(ro, rd) * dot(ro, rd) - (dot(ro, ro) - 1.0);
+      col = mix(col, sc, smoothstep(0.0, 0.004, hh));
     }
-    // 조각이 끌고 오는 빛
-    vec2 sp = cen.xy * FOCAL / (CAM - cen.z);
-    col += GOLD * exp(-length(uv - sp) * 22.0) * 0.8 * k;
+  } else {
+    // 1회차: 가운데에서 빛나는 심장 (조각들이 이걸 둘러쌈)
+    float r = length(uv) / CR;
+    float beat = 0.85 + 0.15 * sin(uTime * 1.6);
+    col += mix(GOLD, WHITE, 0.5) * (exp(-r * r * 30.0) * 1.4 + exp(-r * r * 4.0) * 0.25) * uHeart * beat;
+  }
+
+  // 새 조각이 생기는 빛 (모이는 빛 → 반짝 터짐)
+  if (uBurst.z >= 0.0){
+    vec2 d = uv - uBurst.xy;
+    float t = uBurst.z;
+    float gather = smoothstep(0.0, 0.6, t) * (1.0 - smoothstep(0.6, 0.75, t));
+    float ring = exp(-pow((length(d) - (0.25 - 0.3 * t)) * 30.0, 2.0)) * gather;
+    col += GOLD * ring * 0.8;
+    float pop = exp(-max(t - 0.65, 0.0) * 4.0) * step(0.65, t);
+    col += starGlint(d, 1.4, pop * 0.9);
+    col += GOLD * exp(-length(d) * 18.0) * (gather * 0.6 + pop);
   }
 
   // 반짝 십자 빛
@@ -318,7 +396,7 @@ void main(){
   vec3 hn = normalize(L + vec3(0.0, 0.0, 1.0));
   vec2 hs = hn.xy * FOCAL / (CAM - hn.z);
   col += starGlint(uv - hs, 1.0, 0.55 * uHoly * (0.75 + 0.25 * sin(uTime * 2.3)));
-  col += starGlint(uv, 2.6 + uBoost * 2.0, (0.35 * smoothstep(0.6, 1.0, uPur) * uPhase + uBoost * 0.6) * (0.85 + 0.15 * sin(uTime * 1.3)));
+  col += starGlint(uv, 2.6 + uBoost * 2.0, (0.35 * smoothstep(0.6, 1.0, uPur) * uPhase * uSphere + uBoost * 0.6) * (0.85 + 0.15 * sin(uTime * 1.3)));
 
   // 충격파
   if (uShock >= 0.0){
@@ -332,6 +410,59 @@ void main(){
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+// ---------- 유리 조각 그리기 ----------
+const MVS = `
+attribute vec3 aPos; attribute vec3 aNrm; attribute float aE; attribute float aCut;
+uniform mat3 uM; uniform vec3 uT; uniform float uScale;
+uniform vec2 uRes; uniform vec2 uOff;
+varying vec3 vP; varying vec3 vN; varying float vE; varying float vCut;
+void main(){
+  vec3 p = uM * (aPos * uScale) + uT;
+  vP = p; vN = uM * aNrm; vE = aE; vCut = aCut;
+  vec3 v = p - vec3(0.0, 0.0, 4.3);
+  float w = -v.z;
+  float m = min(uRes.x, uRes.y);
+  vec2 s = v.xy * 1.45 / w + uOff;
+  gl_Position = vec4(s.x * 2.0 * m / uRes.x * w, s.y * 2.0 * m / uRes.y * w, ((w - 1.0) / 7.0 * 2.0 - 1.0) * w, w);
+}`;
+const MFS = `
+precision highp float;
+varying vec3 vP; varying vec3 vN; varying float vE; varying float vCut;
+uniform float uTime; uniform float uLight; uniform float uGlow; uniform float uAlpha; uniform float uEdge;
+const vec3 GOLD = vec3(1.0, 0.9, 0.68);
+const vec3 WHITE = vec3(1.0, 0.98, 0.94);
+vec3 env(vec3 r){
+  vec3 col = mix(vec3(0.02, 0.02, 0.05), vec3(0.10, 0.10, 0.18), smoothstep(-0.5, 0.5, r.y));
+  col += WHITE * smoothstep(0.75, 0.97, r.y) * 1.6;
+  col += WHITE * pow(max(dot(r, normalize(vec3(-0.55, 0.65, 0.5))), 0.0), 120.0) * 4.0;
+  col += vec3(0.8, 0.85, 1.0) * pow(max(dot(r, normalize(vec3(0.7, -0.35, 0.6))), 0.0), 30.0) * 0.6;
+  return col;
+}
+vec3 irid(float t){ return 0.5 + 0.5 * cos(6.2831 * (t + vec3(0.0, 0.33, 0.67))); }
+float centerGlow(vec3 p, vec3 dir){
+  vec3 c = p - dot(p, dir) * dir;
+  float d2 = dot(c, c);
+  return exp(-d2 * 3.0) * 0.6 + exp(-d2 * 18.0) * 0.8 + exp(-d2 * 90.0) * 1.6;
+}
+void main(){
+  vec3 V = normalize(vec3(0.0, 0.0, 4.3) - vP);
+  vec3 N = normalize(vN);
+  if (dot(N, V) < 0.0) N = -N;
+  float cosv = max(dot(N, V), 0.0);
+  float F = 0.04 + 0.96 * pow(1.0 - cosv, 5.0);
+  vec3 col = env(reflect(-V, N)) * F;
+  float g = centerGlow(vP, refract(-V, N, 1.0 / 1.45));
+  col += mix(GOLD, WHITE, 0.5) * g * uLight * 0.45;
+  col += irid(cosv * 2.0 + vP.y * 0.4 + uTime * 0.03) * pow(1.0 - cosv, 3.0) * 0.3;
+  col += vec3(0.55, 0.6, 0.8) * 0.04;
+  float edge = (1.0 - smoothstep(0.0, 0.07, vE)) * vCut;           // 깨진 면의 날카로운 모서리
+  col += mix(GOLD, WHITE, 0.6) * edge * (0.45 + uEdge);
+  col += vec3(0.85, 0.9, 1.0) * vCut * pow(1.0 - cosv, 2.0) * 0.12;  // 깨진 면은 살짝 더 반짝
+  col += GOLD * uGlow;
+  float a = clamp(0.08 + F * 0.8 + edge * 0.5 + g * 0.12 * uLight + uGlow * 0.4, 0.0, 1.0) * uAlpha;
+  gl_FragColor = vec4(col * uAlpha, a);
+}`;
+
 function compile(type, src) {
   const s = gl.createShader(type);
   gl.shaderSource(s, src);
@@ -339,37 +470,33 @@ function compile(type, src) {
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
   return s;
 }
-const prog = gl.createProgram();
-gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
-gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
-gl.linkProgram(prog);
-if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-gl.useProgram(prog);
-gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-const aLoc = gl.getAttribLocation(prog, 'a');
-gl.enableVertexAttribArray(aLoc);
-gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
-const U = {};
-for (const n of ['uRes', 'uTime', 'uRot', 'uOff', 'uRip', 'uWob', 'uSeeds', 'uPhase', 'uCount', 'uFly', 'uFlyPos',
-  'uSeam', 'uSeamGlow', 'uSeep', 'uPur', 'uHoly', 'uDark', 'uBoost', 'uFlash', 'uShock']) U[n] = gl.getUniformLocation(prog, n);
-
-// 조각 가운데 방향: 구 위에 고르게 20개 + 살짝 흔들어 모양을 불규칙하게
-const seeds = new Float32Array(N * 3);
-{
-  let s = 7;
-  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const raw = [];
-  for (let i = 0; i < N; i++) {
-    const y = 1 - (i + 0.5) * 2 / N, r = Math.sqrt(1 - y * y), a = i * 2.39996;
-    let v = [Math.cos(a) * r + (rnd() - 0.5) * 0.35, y + (rnd() - 0.5) * 0.35, Math.sin(a) * r + (rnd() - 0.5) * 0.35];
-    const l = Math.hypot(...v);
-    raw.push(v.map((x) => x / l));
-  }
-  // 모이는 순서를 섞음 (위아래로 고르게 채워지게)
-  for (let i = 0; i < N; i++) seeds.set(raw[(i * 7) % N], i * 3);
+function program(vs, fs, names) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {};
+  for (const n of names) u[n] = gl.getUniformLocation(p, n);
+  return { p, u };
 }
-gl.uniform3fv(U.uSeeds, seeds);
+const BG = program(VS, FS, ['uRes', 'uTime', 'uRot', 'uOff', 'uRip', 'uWob', 'uSeeds', 'uPhase', 'uSphere', 'uHeart', 'uBurst',
+  'uSeam', 'uSeamGlow', 'uSeep', 'uPur', 'uHoly', 'uDark', 'uBoost', 'uFlash', 'uShock']);
+const ME = program(MVS, MFS, ['uM', 'uT', 'uScale', 'uRes', 'uOff', 'uTime', 'uLight', 'uGlow', 'uAlpha', 'uEdge']);
+
+const quad = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const aBG = gl.getAttribLocation(BG.p, 'a');
+const mA = ['aPos', 'aNrm', 'aE', 'aCut'].map((n) => gl.getAttribLocation(ME.p, n));
+for (const pc of SH.pieces) {
+  pc.buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, pc.buf);
+  gl.bufferData(gl.ARRAY_BUFFER, pc.data, gl.STATIC_DRAW);
+}
+const seedArr = new Float32Array(SH.seeds.flat());
+gl.useProgram(BG.p);
+gl.uniform3fv(BG.u.uSeeds, seedArr);
 
 let scale = 1;
 function resize() {
@@ -382,8 +509,7 @@ addEventListener('resize', resize);
 resize();
 
 // ---------- 회전 ----------
-let yaw = 0.4, pitch = -0.25, vy = 0, vp = 0;
-let turn = null; // 조각이 올 때 코어를 돌려 그 자리를 앞으로
+let yaw = 0.4, pitch = -0.25, vy = 0, vp = 0, turn = null;
 function rotMat(Y = yaw, P = pitch) {
   const cy = Math.cos(Y), sy = Math.sin(Y), cp = Math.cos(P), sp = Math.sin(P);
   const ry = [cy, 0, -sy, 0, 1, 0, sy, 0, cy];
@@ -396,13 +522,21 @@ function rotMat(Y = yaw, P = pitch) {
   }
   return m;
 }
-const applyRot = (m, v) => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
-// 코어 기준 → 화면 기준 (회전의 반대 = 전치)
-const applyRotT = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
-
+// 행렬 (열 우선 3x3)
+const mv = (m, v) => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
+const tr = (m) => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+const mm = (a, b) => { const r = new Array(9); for (let c = 0; c < 3; c++) for (let i = 0; i < 3; i++) r[c * 3 + i] = a[i] * b[c * 3] + a[3 + i] * b[c * 3 + 1] + a[6 + i] * b[c * 3 + 2]; return r; };
+function axisAngle(ax, an) {
+  const c = Math.cos(an), s = Math.sin(an), t = 1 - c, [x, y, z] = ax;
+  return [t * x * x + c, t * x * y + s * z, t * x * z - s * y, t * x * y - s * z, t * y * y + c, t * y * z + s * x, t * x * z + s * y, t * y * z - s * x, t * z * z + c];
+}
 function offset() {
   return innerWidth > innerHeight ? [-0.32 * innerWidth / innerHeight + 0.32, 0] : [0, 0.22];
 }
+function project(p) { const w = 4.3 - p[2]; return [p[0] * 1.45 / w, p[1] * 1.45 / w]; } // 배경 셰이더 좌표(가운데 옮김 뺀 값)
+
+// 조각마다 흔들리는 축
+const axes = SH.pieces.map((_, i) => { const a = [Math.sin(i * 2.1), Math.cos(i * 1.3), Math.sin(i * 0.7 + 1)]; const l = Math.hypot(...a); return a.map((x) => x / l); });
 
 // ---------- 빛 물결 ----------
 const rips = new Float32Array(24).fill(-1);
@@ -415,10 +549,10 @@ function hitCore(x, y) {
   let rd = [u, v, -1.45];
   const l = Math.hypot(...rd); rd = rd.map((a) => a / l);
   const b = 4.3 * rd[2];
-  const h = b * b - (4.3 * 4.3 - 1);
+  const h = b * b - (4.3 * 4.3 - 1.3 * 1.3);
   if (h < 0) return null;
-  const t = -b - Math.sqrt(h);
-  return applyRot(rotMat(), [rd[0] * t, rd[1] * t, 4.3 + rd[2] * t]);
+  const t = -b - Math.sqrt(Math.max(b * b - (4.3 * 4.3 - 1), 0));
+  return mv(rotMat(), [rd[0] * t, rd[1] * t, 4.3 + rd[2] * t]);
 }
 function addRipple(q, strength = 1) {
   rips.set([q[0], q[1], q[2], now()], ripIdx * 4);
@@ -429,9 +563,10 @@ function addRipple(q, strength = 1) {
 // ---------- 상태 ----------
 const S = {
   phase: 0, count: 6, pur: 0, purShown: 0,
-  fly: null,           // { id, start }
-  cut: null,           // { type: 'A' | 'B', start, from }
-  seam: 1, seamGlow: 0, seep: 0, holy: 0, dark: 0, boost: 0, flash: 0, shock: -1,
+  appear: null,        // { id, start }  새 조각이 생기는 중
+  cut: null,
+  sphere: 0, spread: 1, edge: 0,
+  seam: 0, seamGlow: 0, seep: 0, holy: 0, dark: 0, boost: 0, flash: 0, shock: -1,
 };
 const $ = (id) => document.getElementById(id);
 const cntEl = $('cnt'), purEl = $('pur');
@@ -441,29 +576,30 @@ function syncUI() {
   $('rowA').classList.toggle('on', S.phase === 0);
   $('rowB').classList.toggle('on', S.phase === 1);
 }
-function setPhase0(n) { S.phase = 0; S.count = n; S.seep = 0; S.fly = null; syncUI(); }
+function setPhase0(n) { S.phase = 0; S.count = n; S.seep = 0; S.appear = null; S.sphere = 0; syncUI(); }
 cntEl.addEventListener('input', () => { if (!S.cut) setPhase0(+cntEl.value); });
-purEl.addEventListener('input', () => { if (S.cut) return; S.phase = 1; S.pur = purEl.value / 100; syncUI(); });
+purEl.addEventListener('input', () => { if (S.cut) return; S.phase = 1; S.sphere = 1; S.pur = purEl.value / 100; syncUI(); });
 $('plus').addEventListener('click', () => {
-  if (S.cut || S.fly) return;
+  if (S.cut || S.appear) return;
   if (S.phase !== 0 || S.count >= N) setPhase0(0);
   const id = S.count;
-  // 그 조각이 앞을 보게 돌릴 각도를 찾음
-  const sd = Array.from(seeds.subarray(id * 3, id * 3 + 3));
-  let best = -2, by = yaw, bp = pitch;
-  for (let i = 0; i < 72; i++) for (let j = -6; j <= 6; j++) {
+  // 새 조각 자리가 앞을 보게 천천히 돌림
+  const c = SH.pieces[id].center;
+  let best = -9, by = yaw, bp = pitch;
+  for (let i = 0; i < 72; i++) for (let j = -5; j <= 5; j++) {
     const yy = yaw + (i - 36) * Math.PI / 36, pp = j * 0.15;
-    const z = applyRotT(rotMat(yy, pp), sd)[2];
-    if (z > best) { best = z; by = yy; bp = pp; }
+    const w = mv(tr(rotMat(yy, pp)), c);
+    const sc = w[2] - Math.abs(w[1]) * 0.3;
+    if (sc > best) { best = sc; by = yy; bp = pp; }
   }
   turn = { y0: yaw, p0: pitch, y1: by, p1: bp, start: now() };
-  S.fly = { id, start: now(), from: [-2.6, 1.6, 2.2] };
+  S.appear = { id, start: now() };
 });
 $('cutA').addEventListener('click', () => { if (!S.cut) { setPhase0(N); startCut('A'); } });
 $('cutB').addEventListener('click', () => {
   if (S.cut) return;
   if (S.phase !== 1 || S.pur > 0.9) { S.phase = 1; S.pur = 0.85; }
-  S.purShown = S.pur; syncUI(); startCut('B');
+  S.sphere = 1; S.purShown = S.pur; syncUI(); startCut('B');
 });
 
 const cine = $('cine');
@@ -474,41 +610,37 @@ function caption(cls, big, small) {
   cine.style.opacity = big ? 1 : 0;
 }
 function startCut(type) {
-  S.cut = { type, start: now(), from: S.pur, said: 0 };
+  S.cut = { type, start: now(), from: S.pur, said: 0, spread0: S.spread };
   $('ui').classList.add('hide');
   caption('', '', '');
 }
-function endCut() {
-  S.cut = null;
-  $('ui').classList.remove('hide');
-  syncUI();
-}
+function endCut() { S.cut = null; $('ui').classList.remove('hide'); syncUI(); }
 function smoothstep(a, b, x) { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); }
 const seg = (t, a, b) => smoothstep(a, b, t);
+const spreadFor = (n) => 0.45 * (1 - n / N) + 0.1;  // 조각이 가운데서 떨어진 정도 (많이 모일수록 가까워짐)
 
-// 컷씬 진행 (매 프레임)
 function runCut() {
   const c = S.cut, t = now() - c.start;
   if (c.type === 'A') {
-    // 0~1.5 금 선이 환해짐 → 1.5~2.6 번쩍 + 충격파 → 2.6~3.4 빛이 가라앉음
-    // 3.4~7 틈으로 어둠이 번짐 → 7~10.5 글자 → 2회차 시작
-    S.seamGlow = seg(t, 0.2, 1.5) * (1 - seg(t, 2.0, 2.8));
-    S.boost = seg(t, 0.5, 1.6) * 1.2 * (1 - seg(t, 2.2, 3.4));
-    S.flash = seg(t, 1.4, 1.75) * 0.9 * (1 - seg(t, 1.9, 3.2));
-    S.shock = t > 1.6 && t < 4.5 ? (t - 1.6) * 4.0 : -1;
-    S.seam = 1 - seg(t, 1.6, 2.6);
-    S.seep = seg(t, 3.4, 7.0);
-    S.dark = seg(t, 3.4, 7.0);
-    S.holy = 0.2 * (1 - seg(t, 3.0, 5.0)) + 0.6 * seg(t, 1.2, 1.8) * (1 - seg(t, 2.5, 3.5));
-    if (t > 7.2 && c.said === 0) { c.said = 1; caption('dark', '코어가 어둠에 잠식되었다', 'SSS로 코어를 정화하세요'); }
-    if (t > 10.5 && c.said === 1) { c.said = 2; caption('', '', ''); }
-    if (t > 11.5) {
-      S.phase = 1; S.pur = 0; S.purShown = 0; S.seep = 0; S.seam = 0; S.seamGlow = 0;
-      endCut();
-    }
+    // 0~2.2 흩어진 조각들이 돌아 맞물림, 모서리가 점점 환해짐
+    // 2.2~2.5 번쩍 (이때 하나의 구슬로 바뀜) + 충격파 → 2.5~3.6 빛이 가라앉음
+    // 3.6~7.2 금 간 틈으로 어둠이 번짐 → 7.4~10.7 글자 → 2회차
+    S.spread = c.spread0 * (1 - seg(t, 0.0, 2.2));
+    S.edge = seg(t, 0.6, 2.2) * 2.0;
+    S.flash = seg(t, 2.0, 2.35) * 0.95 * (1 - seg(t, 2.5, 3.8));
+    if (t > 2.3) S.sphere = 1;
+    S.seamGlow = t > 2.3 ? (1 - seg(t, 2.4, 3.6)) * 1.2 : 0;
+    S.seam = t > 2.3 ? 1 - seg(t, 2.6, 4.0) : 0;
+    S.boost = seg(t, 1.0, 2.2) * 1.0 * (1 - seg(t, 2.5, 3.6));
+    S.shock = t > 2.3 && t < 5.2 ? (t - 2.3) * 4.0 : -1;
+    S.seep = seg(t, 3.6, 7.2);
+    S.dark = seg(t, 3.6, 7.2);
+    S.pur = 0;
+    S.holy = 0.25 * (1 - seg(t, 3.0, 5.0)) + 0.5 * seg(t, 1.6, 2.3) * (1 - seg(t, 2.6, 3.6));
+    if (t > 7.4 && c.said === 0) { c.said = 1; caption('dark', '코어가 어둠에 잠식되었다', 'SSS로 코어를 정화하세요'); }
+    if (t > 10.7 && c.said === 1) { c.said = 2; caption('', '', ''); }
+    if (t > 11.7) { S.phase = 1; S.pur = 0; S.purShown = 0; S.seep = 0; S.seam = 0; S.seamGlow = 0; S.edge = 0; endCut(); }
   } else {
-    // 0~2.5 마지막 얼룩이 걷힘 → 2.5~4 속빛이 부풀어 오름 → 4~4.6 하얗게 + 충격파
-    // 4.6~7 하얀 화면이 걷히며 엔딩 글자 → 12 끝
     S.pur = c.from + (1 - c.from) * seg(t, 0, 2.5);
     S.purShown = S.pur;
     S.boost = seg(t, 2.3, 4.0) * 2.2 * (1 - seg(t, 4.6, 7.5) * 0.95);
@@ -540,6 +672,7 @@ canvas.addEventListener('pointermove', (e) => {
   const k = 3.2 / Math.min(innerWidth, innerHeight);
   vy = dx * k; vp = dy * k;
   yaw += vy; pitch = Math.max(-1.2, Math.min(1.2, pitch + vp));
+  turn = null;
   const tm = performance.now();
   if (tm - lastRipAt > 140) {
     const q = hitCore(e.clientX, e.clientY);
@@ -570,32 +703,35 @@ const fpsEl = $('fps');
 syncUI();
 function frame(tm) {
   const dt = Math.min((tm - prev) / 1000, 0.05); prev = tm;
+  const T = now();
+  let burst = [0, 0, -1], appearId = -1, appearP = 1;
   if (S.cut) runCut();
   else {
     S.purShown += (S.pur - S.purShown) * Math.min(dt * 4, 1);
-    S.seamGlow *= Math.pow(0.05, dt);
-    S.boost *= Math.pow(0.2, dt);
-    S.flash = 0; S.shock = -1;
-    if (S.phase === 0) { S.seam = 1; S.holy += (0.12 + 0.2 * S.count / N - S.holy) * Math.min(dt * 3, 1); S.dark = 0; }
-    else { S.seam = 0; S.holy = smoothstep(0.1, 1.0, S.purShown); S.dark = 1 - S.purShown; }
+    S.seamGlow = 0; S.boost *= Math.pow(0.2, dt);
+    S.flash = 0; S.shock = -1; S.seam = 0;
+    if (S.phase === 0) {
+      S.sphere = 0;
+      S.spread += (spreadFor(S.count) - S.spread) * Math.min(dt * 1.5, 1);
+      S.holy += (0.1 + 0.2 * S.count / N - S.holy) * Math.min(dt * 3, 1); S.dark = 0;
+      S.edge *= Math.pow(0.1, dt);
+    } else { S.sphere = 1; S.holy = smoothstep(0.1, 1.0, S.purShown); S.dark = 1 - S.purShown; }
   }
-  // 날아오는 조각: 1.6초 동안 날아와 딸깍
-  let flyId = -1, flyP = 0;
-  if (S.fly) {
-    flyP = Math.min((now() - S.fly.start) / 1.6, 1);
-    flyId = S.fly.id;
-    if (flyP >= 1) {
-      S.count++; S.fly = null; flyId = -1;
-      S.seamGlow = 0.6; wob = 1;
-      syncUI();
-      if (S.count >= N) setTimeout(() => { if (!S.cut && S.phase === 0 && S.count >= N) startCut('A'); }, 700);
+  // 새 조각: 빛이 모이다가(0~0.65초) 반짝 하며 조각이 생김(0.65~1.4초)
+  if (S.appear) {
+    const a = T - S.appear.start;
+    appearId = S.appear.id;
+    appearP = smoothstep(0.6, 1.3, a);
+    if (a > 1.6) {
+      S.appear = null; appearId = -1; S.count++; syncUI(); S.edge = 1.2;
+      if (S.count >= N) setTimeout(() => { if (!S.cut && S.phase === 0 && S.count >= N) startCut('A'); }, 800);
     }
   }
   if (turn) {
-    const u = smoothstep(0, 0.7, now() - turn.start);
+    const u = smoothstep(0, 0.8, T - turn.start);
     yaw = turn.y0 + (turn.y1 - turn.y0) * u; pitch = turn.p0 + (turn.p1 - turn.p0) * u;
     vy = vp = 0;
-    if (!S.fly) turn = null;
+    if (!S.appear) turn = null;
   } else if (!drag) {
     vy *= Math.pow(0.04, dt); vp *= Math.pow(0.04, dt);
     yaw += vy + dt * 0.12; pitch = Math.max(-1.2, Math.min(1.2, pitch + vp));
@@ -603,34 +739,102 @@ function frame(tm) {
   }
   wob *= Math.pow(0.3, dt);
 
-  const R = rotMat();
-  gl.uniform2f(U.uRes, canvas.width, canvas.height);
-  gl.uniform1f(U.uTime, now());
-  gl.uniformMatrix3fv(U.uRot, false, new Float32Array(R));
-  gl.uniform2fv(U.uOff, offset());
-  gl.uniform4fv(U.uRip, rips);
-  gl.uniform1f(U.uWob, wob);
-  gl.uniform1f(U.uPhase, S.phase);
-  gl.uniform1f(U.uCount, S.count);
-  gl.uniform2f(U.uFly, flyId, flyP);
-  // 조각은 화면 왼쪽 위 앞에서 곡선을 그리며 날아와 제자리에 붙음
-  let fp = [0, 0, 0];
-  if (flyId >= 0) {
-    const k = 1 - flyP, e = k * k * (3 - 2 * k);
-    const start = S.fly.from;
-    fp = [start[0] * e + Math.sin(e * 3) * 0.3 * e, start[1] * e, start[2] * e];
+  const R = rotMat(), G = tr(R);
+  // 조각 자리 계산
+  const items = [];
+  if (!S.sphere) {
+    const visible = S.count + (appearId >= 0 ? 1 : 0);
+    for (let i = 0; i < Math.min(visible, N); i++) {
+      const pc = SH.pieces[i], c = pc.center;
+      const ex = S.spread;
+      const bob = 0.04 * Math.sin(T * 0.9 + i * 1.3) * Math.min(ex * 4, 1);
+      const cl = Math.hypot(...c);
+      const posObj = c.map((x) => x * (1 + ex) + (x / cl) * bob);
+      const Rp = axisAngle(axes[i], Math.min(ex, 1) * 0.9 * Math.sin(T * 0.25 + i * 1.7));
+      const M = mm(G, Rp);
+      const Tw = mv(G, posObj);
+      let sc = 1, glow = 0;
+      if (i === appearId) {
+        const a = T - S.appear.start;
+        sc = appearP < 1 ? appearP * (1 + 0.25 * Math.sin(appearP * Math.PI)) : 1;
+        glow = (1 - smoothstep(0.65, 1.3, a)) * 0.45;
+        burst = [...project(Tw), a];
+      }
+      if (sc > 0.001) items.push({ pc, M, Tw, sc, glow, z: Tw[2] });
+    }
+    items.sort((a, b) => a.z - b.z);
   }
-  gl.uniform3fv(U.uFlyPos, fp);
-  gl.uniform1f(U.uSeam, S.seam);
-  gl.uniform1f(U.uSeamGlow, S.seamGlow);
-  gl.uniform1f(U.uSeep, S.seep);
-  gl.uniform1f(U.uPur, S.cut ? S.pur : S.purShown);
-  gl.uniform1f(U.uHoly, S.holy);
-  gl.uniform1f(U.uDark, S.dark);
-  gl.uniform1f(U.uBoost, S.boost);
-  gl.uniform1f(U.uFlash, S.flash);
-  gl.uniform1f(U.uShock, S.shock);
+  if (S.appear && appearP <= 0) { const c = SH.pieces[appearId].center; burst = [...project(mv(G, c.map((x) => x * (1 + S.spread)))), T - S.appear.start]; }
+
+  // 1) 배경 (+ 합쳐진 구슬)
+  gl.disable(gl.BLEND);
+  gl.useProgram(BG.p);
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  for (const l of mA) if (l >= 0) gl.disableVertexAttribArray(l);
+  gl.enableVertexAttribArray(aBG);
+  gl.vertexAttribPointer(aBG, 2, gl.FLOAT, false, 0, 0);
+  const u = BG.u;
+  gl.uniform2f(u.uRes, canvas.width, canvas.height);
+  gl.uniform1f(u.uTime, T);
+  gl.uniformMatrix3fv(u.uRot, false, new Float32Array(R));
+  gl.uniform2fv(u.uOff, offset());
+  gl.uniform4fv(u.uRip, rips);
+  gl.uniform1f(u.uWob, wob);
+  gl.uniform1f(u.uPhase, S.phase);
+  gl.uniform1f(u.uSphere, S.sphere);
+  gl.uniform1f(u.uHeart, 0.25 + 0.75 * S.count / N + S.boost);
+  gl.uniform3fv(u.uBurst, burst);
+  gl.uniform1f(u.uSeam, S.seam);
+  gl.uniform1f(u.uSeamGlow, S.seamGlow);
+  gl.uniform1f(u.uSeep, S.seep);
+  gl.uniform1f(u.uPur, S.cut ? S.pur : S.purShown);
+  gl.uniform1f(u.uHoly, S.holy);
+  gl.uniform1f(u.uDark, S.dark);
+  gl.uniform1f(u.uBoost, S.boost);
+  gl.uniform1f(u.uFlash, S.sphere ? S.flash : 0);
+  gl.uniform1f(u.uShock, S.shock);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // 2) 유리 조각 (먼 것부터)
+  if (items.length) {
+    gl.disableVertexAttribArray(aBG);
+    gl.useProgram(ME.p);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const v = ME.u;
+    gl.uniform2f(v.uRes, canvas.width, canvas.height);
+    gl.uniform2fv(v.uOff, offset());
+    gl.uniform1f(v.uTime, T);
+    gl.uniform1f(v.uLight, 0.4 + 0.8 * S.count / N + S.boost);
+    gl.uniform1f(v.uEdge, S.edge);
+    gl.uniform1f(v.uAlpha, 1);
+    for (const it of items) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, it.pc.buf);
+      const sizes = [3, 3, 1, 1], offs = [0, 12, 24, 28];
+      mA.forEach((l, k) => { if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, sizes[k], gl.FLOAT, false, 32, offs[k]); } });
+      gl.uniformMatrix3fv(v.uM, false, new Float32Array(it.M));
+      gl.uniform3fv(v.uT, it.Tw);
+      gl.uniform1f(v.uScale, it.sc);
+      gl.uniform1f(v.uGlow, it.glow);
+      gl.drawArrays(gl.TRIANGLES, 0, it.pc.count);
+    }
+    gl.disable(gl.BLEND);
+  }
+
+  // 3) 합체 순간의 하얀 번쩍임은 조각 위에도 (조각이 보일 때)
+  if (!S.sphere && S.flash > 0) {
+    gl.enable(gl.BLEND);
+    gl.blendColor(1, 0.985, 0.95, S.flash);
+    gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+    gl.useProgram(BG.p);
+    for (const l of mA) if (l >= 0) gl.disableVertexAttribArray(l);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.enableVertexAttribArray(aBG);
+    gl.vertexAttribPointer(aBG, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform1f(u.uFlash, 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
+  }
 
   frames++;
   if (tm - fpsT > 1000) {
