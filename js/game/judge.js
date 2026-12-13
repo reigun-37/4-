@@ -168,7 +168,7 @@ export class Judge {
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     // 게이지 (Day 24): 실패한 뒤에는 0%에서 다시 차지 않음
     if (!this.failed) this.gauge = Math.min(100, Math.max(0, this.gauge + w.gauge));
-    if (this.gauge <= 0) this.failed = true;
+    if (this.gauge <= 0 && !this.noFail) this.failed = true; // 튜토리얼(Day 26)은 실패 없음 (noFail)
     if (timing === 'fast') this.fast++;
     if (timing === 'slow') this.slow++;
     if (!quiet) this.last = { name: w.name, timing, at: now };

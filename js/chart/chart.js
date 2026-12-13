@@ -15,6 +15,9 @@
 //  - "end": 끝 박자 (초 단위 채보는 "endTime" 초). 시작보다 뒤여야 함
 //  - "tick": 틱 간격(박자). 없으면 config.longNote.tickBeats(기본 1/4박). 에디터(Day 32)에서 노트마다 정함
 //      초 단위 채보에서는 틱 간격도 초로 적는다
+// 튜토리얼 안내 (Day 26, 없어도 됨):
+//  - "guides": [{ "beat": 4, "text": "안내 글자" }] → 그 박자의 노트가 반쯤 왔을 때 게임을 잠깐 멈추고 안내. "\n"은 줄바꿈
+//  - "endText": 마지막에 보여 줄 안내 글자
 
 const SIDES = ['top', 'bottom', 'left', 'right'];
 const CORNERS = { 1: 'TL', 2: 'TR', 3: 'BL', 4: 'BR' };
@@ -71,7 +74,14 @@ function checkChart(data, defaultTickBeats) {
     return out;
   });
   notes.sort((a, b) => a.time - b.time);
+  const guides = (Array.isArray(data.guides) ? data.guides : []).map((g, i) => {
+    const t = unit === 'beat' ? g.beat : g.time;
+    if (typeof t !== 'number' || typeof g.text !== 'string') throw new Error(`${i + 1}번째 안내: 박자 숫자나 text가 없음`);
+    return { time: (unit === 'beat' ? offset + (t * 60) / data.bpm : t) * 1000, text: g.text };
+  }).sort((a, b) => a.time - b.time);
   return {
+    guides,                                // 튜토리얼 안내 (Day 26)
+    endText: typeof data.endText === 'string' ? data.endText : '',
     title: data.title ?? '',
     name: data.chart ?? '',
     difficulty: data.difficulty ?? null,

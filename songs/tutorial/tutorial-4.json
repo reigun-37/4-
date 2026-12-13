@@ -1,0 +1,59 @@
+{
+  "title": "튜토리얼",
+  "chart": "튜토리얼 · 4면",
+  "difficulty": 1,
+  "unit": "beat",
+  "bpm": 100,
+  "offset": 0,
+  "metronome": true,
+  "guides": [
+    {
+      "beat": 4,
+      "text": "노트가 가운데서 나와 아래 선으로 와요.\n선에 닿을 때 그 칸을 톡 눌러요.\n엄지 두 개로 해요."
+    },
+    {
+      "beat": 16,
+      "text": "긴 노트(롱노트)예요.\n선에 닿을 때 누르고, 끝날 때까지\n누르고 있다가 끝에서 떼요."
+    },
+    {
+      "beat": 33,
+      "text": "이제 노트가 왼쪽 면으로 와요.\n폰을 돌려서 왼쪽 면이\n아래로 오게 잡아요."
+    }
+  ],
+  "endText": "튜토리얼 끝!\n이제 곡 선택에서 시험 곡을 해 보세요.\n\n아이폰은 저전력 모드를 끄면\n화면이 더 부드러워요.",
+  "notes": [
+    {"beat": 4, "side": "bottom", "lane": 1, "type": "tap"},
+    {"beat": 5, "side": "bottom", "lane": 2, "type": "tap"},
+    {"beat": 6, "side": "bottom", "lane": 1, "type": "tap"},
+    {"beat": 7, "side": "bottom", "lane": 2, "type": "tap"},
+    {"beat": 8, "side": "corner", "lane": 3, "type": "tap"},
+    {"beat": 9, "side": "corner", "lane": 4, "type": "tap"},
+    {"beat": 10, "side": "bottom", "lane": 1, "type": "tap"},
+    {"beat": 10, "side": "bottom", "lane": 2, "type": "tap"},
+    {"beat": 11, "side": "bottom", "lane": 1, "type": "tap"},
+    {"beat": 12, "side": "bottom", "lane": 2, "type": "tap"},
+    {"beat": 16, "end": 18, "side": "bottom", "lane": 1, "type": "long"},
+    {"beat": 20, "end": 22, "side": "bottom", "lane": 2, "type": "long"},
+    {"beat": 23, "side": "bottom", "lane": 1, "type": "tap"},
+    {"beat": 24, "side": "corner", "lane": 4, "type": "tap"},
+    {"beat": 25, "end": 27, "side": "corner", "lane": 3, "type": "long"},
+    {"beat": 26, "side": "bottom", "lane": 2, "type": "tap"},
+    {"beat": 27, "side": "corner", "lane": 4, "type": "tap"},
+    {"beat": 28, "side": "bottom", "lane": 1, "type": "tap"},
+    {"beat": 29, "side": "bottom", "lane": 2, "type": "tap"},
+    {"beat": 33, "side": "left", "lane": 1, "type": "tap"},
+    {"beat": 34, "side": "left", "lane": 2, "type": "tap"},
+    {"beat": 35, "side": "left", "lane": 3, "type": "tap"},
+    {"beat": 36, "side": "left", "lane": 4, "type": "tap"},
+    {"beat": 37, "end": 39, "side": "left", "lane": 2, "type": "long"},
+    {"beat": 38, "side": "left", "lane": 4, "type": "tap"},
+    {"beat": 40, "side": "left", "lane": 1, "type": "tap"},
+    {"beat": 41, "side": "left", "lane": 3, "type": "tap"},
+    {"beat": 42, "end": 44, "side": "left", "lane": 1, "type": "long"},
+    {"beat": 43, "side": "left", "lane": 4, "type": "tap"},
+    {"beat": 45, "side": "left", "lane": 2, "type": "tap"},
+    {"beat": 46, "side": "left", "lane": 3, "type": "tap"},
+    {"beat": 47, "side": "left", "lane": 2, "type": "tap"},
+    {"beat": 47, "side": "left", "lane": 3, "type": "tap"}
+  ]
+}

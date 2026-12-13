@@ -64,7 +64,7 @@
 
 ## 파일 구조
 
-현재 (Day 25):
+현재 (Day 26):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -75,6 +75,8 @@ js/game/pause.js      일시정지와 재개 (Day 22): 4면 가운데·6키 모�
 js/game/result.js     결과 화면 (Day 24): 랭크 계산(SSS·S~D, 실패 F), 다시 하기·곡 선택 버튼 위치
 js/game/songs.js      곡 목록 읽기·확인 (Day 25): songs/songs.json, 곡당 채보 최대 10개, 난이도 1~100. 주소 ?song=…&chart=… 로 채보 파일 찾기
 js/game/records.js    최고 기록 (Day 25): 채보마다 최고 점수·랭크·풀콤보를 폰에 저장. 자동 플레이·실패한 판은 안 넣음
+js/game/tutorial.js   튜토리얼 (Day 26): 안내 박자의 노트가 반쯤 오면 멈추고 안내(계속·건너뛰기), 끝 안내(다시 하기·메뉴로). 실패 없음, 기록 안 남김. 메뉴 아래 버튼(?tutorial=1, 6키는 &mode=6)
+songs/tutorial/       튜토리얼 채보 tutorial-4.json(4면: 탭·롱노트·폰 돌려 잡기)·tutorial-6.json(6키: 탭·롱노트). "guides"·"endText" 칸 (Day 26)
 songs/songs.json      곡 목록 (Day 25): 지금은 "시험 곡"(songs/test) 하나에 시험 채보 4개. "suno": true인 곡은 크레딧에 제목과 "Suno 사용"
 js/game/play.js       채보 진행: 채보 읽기·시작·멈춤, 판정 연결, 자동 플레이, 데모 노트 (Day 9 분리)
 js/game/view.js       화면 표시 정보: 노트 진행도, 가운데 글자, 안내 글자, 결과 (Day 9 분리)

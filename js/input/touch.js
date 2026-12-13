@@ -12,7 +12,8 @@ import { hitKey } from '../game/layout.js';
 //  pause: 일시정지 상태 (js/game/pause.js), onPauseButton(id): 일시정지 화면 버튼을 눌렀을 때 (Day 22)
 //  onResultButton(id): 결과 화면 버튼을 눌렀을 때 (Day 24)
 // 돌려주는 값: { heldKeys() 지금 누르고 있는 키 id 목록 (키 불빛 유지용), releaseAll() 모두 뗀 것으로 }
-export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode, pause, onPauseButton, onResultButton, onPauseHold }) {
+//  tutorial, onGuideButton(id): 튜토리얼 안내가 떠 있을 때 그 버튼만 받음 (Day 26)
+export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode, pause, onPauseButton, onResultButton, onPauseHold, tutorial, onGuideButton }) {
   const held = new Map();
 
   // 터치 위치를 배치 좌표로. 가로 6키 모드(Day 12)는 그림을 눕혀 그리므로 좌표도 돌린다
@@ -65,6 +66,12 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const p = localPoint(e);
+    // 튜토리얼 안내 중 (Day 26): 안내 버튼만 받음
+    if (tutorial?.showing) {
+      const b = tutorial.hitButton(state.layout, p.x, p.y);
+      if (b) { audio.unlock().catch(() => {}); hitSound.tap(); onGuideButton(b.id); }
+      return;
+    }
     // 일시정지 중 (Day 22): 일시정지 화면 버튼만 받음. 3·2·1 세는 동안은 아무것도 안 받음
     if (pause.active) {
       if (pause.mode === 'menu') {

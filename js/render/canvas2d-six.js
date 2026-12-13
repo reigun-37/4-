@@ -27,6 +27,7 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     this.drawSixFlashes(layout, color, state);
     this.drawText(layout, state);
     this.drawResult(layout, state);
+    this.drawGuide(layout, state);
     this.drawPause(layout, state);
     ctx.restore();
   }

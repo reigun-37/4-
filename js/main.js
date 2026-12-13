@@ -23,6 +23,7 @@ import { loadTheme } from './game/theme.js';
 import { loadSettings, speedToTravelMs } from './settings.js';
 import { loadSongs, findChart } from './game/songs.js';
 import { recordId, saveRecord } from './game/records.js';
+import { Tutorial } from './game/tutorial.js';
 
 const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
@@ -55,6 +56,8 @@ const opts = {
 // 가로 6키 모드 (Day 12): ?mode=6. Day 13부터 6키 시험 채보로 열림 (&demo=1이면 무작위 데모)
 opts.sixMode = params.get('mode') === '6';
 opts.autoMode = !opts.demoMode && params.get('auto') === '1';
+// 튜토리얼 (Day 26): ?tutorial=1 (6키는 &mode=6). 안내 때 잠깐 멈춤, 실패 없음, 기록 안 남김
+opts.tutorial = !opts.demoMode && params.get('tutorial') === '1';
 const renderer = opts.sixMode ? new Canvas2DSixRenderer(canvas) : new Canvas2DRenderer(canvas);
 // 어떤 채보를 열지 (Day 25): 곡 목록(songs/songs.json)에서 ?song=곡&chart=채보 로 찾음.
 // 없으면 시험 곡(test)의 기본 채보 (4면 beat, 6키 six). 예전 주소 ?chart=long, ?chart=turn 도 그대로 열림
@@ -104,7 +107,8 @@ if (!state.fatal) {
   }
 }
 
-if (!state.fatal && !opts.demoMode) {
+if (opts.tutorial) chartUrl = opts.sixMode ? config.tutorial.six : config.tutorial.four;
+else if (!state.fatal && !opts.demoMode) {
   try {
     const found = findChart(await loadSongs(config.songsFile), songId, chartId);
     if (!found) throw new Error(`곡 ${songId}에 채보 ${chartId}가 없음`);
@@ -132,6 +136,8 @@ if (state.fatal) {
   window.addEventListener('resize', drawError);
 } else {
   const play = new ChartPlay(config, opts, clock, audio, hitSound);
+  play.judge.noFail = opts.tutorial; // 튜토리얼은 실패 없음 (Day 26)
+  const tutorial = opts.tutorial ? new Tutorial(config.tutorial) : null;
 
   function relayout() {
     renderer.resize();
@@ -149,14 +155,14 @@ if (state.fatal) {
   // 일시정지와 재개 (Day 22)
   const pause = new PauseControl(config.pause);
   function doPause() {
-    if (play.status !== 'playing' || pause.active) return;
+    if (play.status !== 'playing' || pause.active || tutorial?.showing) return;
     clock.pause();           // 게임 시각이 마지막 프레임에서 멈춤
     touch.releaseAll();      // 누르고 있던 키는 뗀 것으로 (롱노트는 끝나기 전에 다시 잡으면 이어서 인정)
     pause.open();
   }
   function onPauseButton(id) {
     if (id === 'resume') pause.startCount();
-    else if (id === 'restart') { pause.close(); clock.resume(); play.start(clock.now()); }
+    else if (id === 'restart') { pause.close(); clock.resume(); tutorial?.reset(); play.start(clock.now()); }
     else if (id === 'exit') location.href = './';
   }
   // 결과 화면 버튼 (Day 24): 다시 하기 = 같은 채보 처음부터, 곡 선택 = 메뉴의 곡 선택 화면
@@ -164,11 +170,17 @@ if (state.fatal) {
     if (id === 'retry') play.start(clock.now());
     else if (id === 'songs') { sessionStorage.setItem('tb.menu', 'songs'); location.href = './'; }
   }
+  // 튜토리얼 안내 버튼 (Day 26): 계속 = 3·2·1 뒤 이어서, 건너뛰기·메뉴로 = 메뉴, 다시 하기 = 처음부터
+  function onGuideButton(id) {
+    if (id === 'continue') { tutorial.hide(); pause.startCount(); }
+    else if (id === 'retry') { tutorial.reset(); play.start(clock.now()); }
+    else location.href = './';
+  }
   // 다른 앱으로 가거나 화면이 꺼지면 자동 일시정지
   document.addEventListener('visibilitychange', () => { if (document.hidden) doPause(); });
   window.addEventListener('pagehide', doPause);
 
-  const touch = setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode: opts.autoMode, pause, onPauseButton, onResultButton, onPauseHold: () => { if (pause.holdProgress() >= 1) doPause(); } });
+  const touch = setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode: opts.autoMode, pause, onPauseButton, onResultButton, tutorial, onGuideButton, onPauseHold: () => { if (pause.holdProgress() >= 1) doPause(); } });
 
   // 자동 플레이가 누른 키를 밝게
   const lightKey = (k) => { const key = state.layout.keys[k]; if (key) state.pressed[key.id] = 1; };
@@ -178,7 +190,7 @@ if (state.fatal) {
   function recordResult(res) {
     if (recorded) return;
     recorded = true;
-    if (opts.autoMode || res.failed) return;
+    if (opts.autoMode || opts.tutorial || res.failed) return;
     const j = play.judge;
     saveRecord(recordId(songId, chartId), { score: j.score, rank: res.rank, fullCombo: j.total > 0 && j.maxCombo === j.total });
   }
@@ -205,6 +217,15 @@ if (state.fatal) {
     // 주소로 바로 연 경우처럼 소리가 아직 잠겨 있으면 화면을 한 번 누르면(소리 켜짐) 시작
     if (play.status === 'ready' && audio.ready && !opts.demoMode) play.start(t);
     if (!pause.active) play.update(t, lightKey);
+    // 튜토리얼 (Day 26): 안내 박자의 노트가 반쯤 오면 멈추고 안내 (자동 플레이는 멈추지 않음). 끝나면 마무리 안내
+    if (tutorial) {
+      if (play.status === 'playing' && !pause.active && !opts.autoMode && tutorial.due(play.chart.guides, play.startAt, t, opts.travelMs)) {
+        clock.pause();
+        touch.releaseAll();
+      }
+      if (play.status === 'done') tutorial.showEnd(play.chart.endText);
+      state.guide = tutorial.showing ? { ...tutorial.showing, buttons: tutorial.buttons(state.layout) } : null;
+    }
     updateView(state, play, t, config, opts);
     state.audioState = audio.state;
     state.fps = Math.round((state.fps ?? 60) * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05); // 버벅임 확인용 (Day 20)
@@ -212,7 +233,7 @@ if (state.fatal) {
     state.pause = { mode: pause.mode, count: pause.mode === 'count' ? pause.countLeft() : 0, buttons: pause.mode === 'menu' ? pause.buttons(state.layout) : null };
     state.pauseTarget = play.status === 'playing' && !pause.active ? { ...pause.target(state.layout), p: pause.holdProgress() } : null;
     // 끝나면 결과 화면 (Day 24): 랭크·점수·판정별 개수·버튼
-    state.result = play.status === 'done' ? resultText(play, config, opts) : null;
+    state.result = play.status === 'done' && !tutorial ? resultText(play, config, opts) : null;
     state.resultButtons = state.result ? resultButtons(state.layout) : null;
     if (state.result) recordResult(state.result); else if (play.status === 'playing') recorded = false;
     renderer.draw(state);

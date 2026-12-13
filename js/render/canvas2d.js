@@ -48,6 +48,7 @@ export class Canvas2DRenderer {
     this.drawFlashes(layout, style, state);
     this.drawText(layout, state);
     this.drawResult(layout, state);
+    this.drawGuide(layout, state);
     this.drawPause(layout, state);
   }
 
@@ -524,6 +525,46 @@ export class Canvas2DRenderer {
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
     ctx.font = font(size * 0.025);
     ctx.fillText(state.version, w / 2, h - Math.max(14, size * 0.03) - (state.safe?.bottom ?? 0));
+  }
+
+  // 튜토리얼 안내 (Day 26): 반투명 바탕 위에 안내 글자(\n 줄바꿈)와 버튼 두 개. 멈춘 노트가 비쳐 보이게 바탕은 옅게
+  drawGuide(layout, state) {
+    const g = state.guide;
+    if (!g) return;
+    const { ctx } = this;
+    const w = layout.width, h = layout.height;
+    const size = Math.min(w, h);
+    const wide = w > h;
+    const accent = state.theme?.sides?.bottom ?? '#00f0ff';
+    ctx.fillStyle = g.end ? 'rgba(0,0,0,0.8)' : 'rgba(0,0,0,0.45)';
+    ctx.fillRect(0, 0, w, h);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const lines = g.text.split('\n');
+    const fs = Math.max(16, size * (wide ? 0.05 : 0.045));
+    const lh = fs * 1.45;
+    const y0 = (wide ? h * 0.42 : h * 0.4) - ((lines.length - 1) * lh) / 2;
+    ctx.font = `bold ${Math.round(fs)}px system-ui, sans-serif`;
+    ctx.shadowColor = '#000';
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = '#fff';
+    lines.forEach((ln, i) => ctx.fillText(ln, w / 2, y0 + i * lh));
+    ctx.shadowBlur = 0;
+    for (const [i, b] of g.buttons.entries()) {
+      const main = i === 0;
+      ctx.beginPath();
+      ctx.roundRect(b.x, b.y, b.w, b.h, b.h * 0.3);
+      ctx.fillStyle = main ? hexA(accent, 0.25) : 'rgba(0,0,0,0.5)';
+      ctx.fill();
+      ctx.strokeStyle = main ? accent : 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 2;
+      if (main) { ctx.shadowColor = accent; ctx.shadowBlur = this.glow; }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#fff';
+      ctx.font = `bold ${Math.round(b.h * 0.38)}px system-ui, sans-serif`;
+      ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2);
+    }
   }
 
   // 일시정지 (Day 22): 길게 누르는 표시(원이 차오름), 6키 모서리 버튼, 일시정지 화면, 3·2·1

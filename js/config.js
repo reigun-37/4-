@@ -30,6 +30,8 @@ export const config = {
   // 곡 목록 파일 (Day 25): 곡과 채보 파일은 여기에 적는다. 시험 채보 4개는 "시험 곡"(songs/test)
   //  (예전 longChart·turnChart·sixChart·testChart 칸은 이 파일로 옮김)
   songsFile: 'songs/songs.json',
+  // 튜토리얼 (Day 26): 메뉴 아래 "튜토리얼" 버튼 (?tutorial=1). 안내 박자의 노트가 freezeAt(0.5 = 반쯤) 왔을 때 잠깐 멈춤
+  tutorial: { freezeAt: 0.5, four: 'songs/tutorial/tutorial-4.json', six: 'songs/tutorial/tutorial-6.json' },
   // 화면 테마 파일 (Day 19): 색·빛 번짐·별. 면 색은 layout.json 대신 여기 테마 색을 씀
   themeFile: 'data/themes.json',
   // 메트로놈 클릭 (채보에 "metronome": true일 때). 마디 첫 박(4박마다)은 높은 소리

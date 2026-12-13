@@ -1,0 +1,48 @@
+{
+  "title": "튜토리얼",
+  "chart": "튜토리얼 · 가로 6키",
+  "difficulty": 1,
+  "unit": "beat",
+  "bpm": 100,
+  "offset": 0,
+  "metronome": true,
+  "guides": [
+    {
+      "beat": 4,
+      "text": "노트가 위에서 내려와요.\n아래 선에 닿을 때 그 칸을 톡 눌러요."
+    },
+    {
+      "beat": 16,
+      "text": "긴 노트(롱노트)예요.\n선에 닿을 때 누르고, 끝날 때까지\n누르고 있다가 끝에서 떼요."
+    }
+  ],
+  "endText": "튜토리얼 끝!\n이제 곡 선택에서 시험 곡을 해 보세요.\n\n아이폰은 저전력 모드를 끄면\n화면이 더 부드러워요.",
+  "notes": [
+    {"beat": 4, "side": "six", "lane": 3, "type": "tap"},
+    {"beat": 5, "side": "six", "lane": 4, "type": "tap"},
+    {"beat": 6, "side": "six", "lane": 2, "type": "tap"},
+    {"beat": 7, "side": "six", "lane": 5, "type": "tap"},
+    {"beat": 8, "side": "six", "lane": 1, "type": "tap"},
+    {"beat": 9, "side": "six", "lane": 6, "type": "tap"},
+    {"beat": 10, "side": "six", "lane": 3, "type": "tap"},
+    {"beat": 10, "side": "six", "lane": 4, "type": "tap"},
+    {"beat": 11, "side": "six", "lane": 2, "type": "tap"},
+    {"beat": 12, "side": "six", "lane": 5, "type": "tap"},
+    {"beat": 16, "end": 18, "side": "six", "lane": 3, "type": "long"},
+    {"beat": 20, "end": 22, "side": "six", "lane": 4, "type": "long"},
+    {"beat": 23, "side": "six", "lane": 1, "type": "tap"},
+    {"beat": 24, "side": "six", "lane": 6, "type": "tap"},
+    {"beat": 25, "end": 27, "side": "six", "lane": 2, "type": "long"},
+    {"beat": 26, "side": "six", "lane": 5, "type": "tap"},
+    {"beat": 27, "side": "six", "lane": 6, "type": "tap"},
+    {"beat": 28, "side": "six", "lane": 3, "type": "tap"},
+    {"beat": 29, "side": "six", "lane": 4, "type": "tap"},
+    {"beat": 31, "end": 33, "side": "six", "lane": 5, "type": "long"},
+    {"beat": 32, "side": "six", "lane": 1, "type": "tap"},
+    {"beat": 33, "side": "six", "lane": 2, "type": "tap"},
+    {"beat": 34, "side": "six", "lane": 3, "type": "tap"},
+    {"beat": 35, "side": "six", "lane": 4, "type": "tap"},
+    {"beat": 36, "side": "six", "lane": 1, "type": "tap"},
+    {"beat": 36, "side": "six", "lane": 6, "type": "tap"}
+  ]
+}

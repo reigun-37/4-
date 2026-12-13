@@ -108,10 +108,17 @@ const screens = {
       <button class="btn sub" data-go="settings">설정</button>
       <button class="btn sub" data-calib>소리 지연 보정</button>
       <button class="btn sub" data-go="credits">크레딧</button>
+      <button class="btn sub" data-tutorial>튜토리얼 (${mode === 6 ? '가로 6키' : '4면'})</button>
       ${ver}`);
     on('[data-mode]', (e) => { mode = Number(e.currentTarget.dataset.mode); localStorage.setItem(MODE_KEY, String(mode)); go('start'); });
     on('[data-go]', (e) => go(e.currentTarget.dataset.go));
     on('[data-calib]', () => { location.href = './?calib=1'; });
+    // 튜토리얼 (Day 26, 위치는 임시. 나중 UI 대개편 때 다시 배치): 고른 모드(4면/6키)의 튜토리얼
+    on('[data-tutorial]', () => {
+      const q = new URLSearchParams({ play: '1', tutorial: '1' });
+      if (mode === 6) q.set('mode', '6');
+      startGame(q);
+    });
   },
 
   songs() {
