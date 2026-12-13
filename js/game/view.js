@@ -14,9 +14,20 @@ export function updateView(state, play, now, config, opts) {
   state.notes = [];
   // 남은 스크롤 거리 / 도달 시간 → 0(중앙) ~ 1(판정선), 판정선을 지나면 1보다 큼
   const progress = (time) => 1 - (play.scroll.pos(time) - sNow) / travelMs;
+  // 배니시·어페어 (Day 38): 진행도 p에서 보이는 정도 (0~1). 사라지는 지점 바로 앞 fadeMs만큼 스르륵 사라지고,
+  //  나타나는 지점부터 fadeMs만큼 스르륵 나타남
+  const fw = (config.gimmick?.fadeMs ?? 0) / travelMs;
+  const seen = (sight, p) => {
+    if (!sight) return 1;
+    const v = fw > 0 ? (sight.vanish - p) / fw : p < sight.vanish ? 1 : 0;
+    const a = fw > 0 ? (p - sight.appear) / fw : p >= sight.appear ? 1 : 0;
+    return Math.max(0, Math.min(1, v, a));
+  };
+  const tl = play.timeline;
   for (const n of play.notes) {
     let t = progress(n.time);
     if (t < 0) continue; // 아직 생성 전
+    const sight = tl?.sight(n.time) ?? null;
     if (n.type === 'long') {
       // 롱노트: 시작(머리)~끝(꼬리) 사이를 띠로. 누르는 동안 머리는 판정선에 붙어 있음
       const active = n.hold === 'holding' || n.hold === 'released';
@@ -27,12 +38,20 @@ export function updateView(state, play, now, config, opts) {
       const over = (now - n.endTime) / config.notePassMs;
       let fade = Math.min(1, t * 8);
       if (broken) fade = 0.35 * (over > 0 ? Math.max(0, 1 - over) : 1);
-      state.notes.push({ key: n.key, t, tEnd, fade, long: true, holding: n.hold === 'holding' });
+      const out = { key: n.key, t, tEnd, fade, long: true, holding: n.hold === 'holding' };
+      if (sight) {
+        // 머리·꼬리는 각자 자리에서 스르륵, 몸통은 보이는 범위(나타나는 지점 ~ 사라지는 지점)만 잘라서
+        out.headFade = seen(sight, t);
+        out.tailFade = seen(sight, tEnd);
+        out.bodyT = Math.min(t, sight.vanish);
+        out.bodyTEnd = Math.max(tEnd, sight.appear);
+      }
+      state.notes.push(out);
       continue;
     }
     const over = (now - n.time) / config.notePassMs;
     const fade = over > 0 ? Math.max(0, 1 - over) * 0.6 : Math.min(1, t * 8);
-    state.notes.push({ key: n.key, t, fade });
+    state.notes.push({ key: n.key, t, fade: fade * seen(sight, t) });
   }
   // 먼(작은) 노트부터 그려서 가까운 노트가 위에 오게
   state.notes.sort((a, b) => a.t - b.t);

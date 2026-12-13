@@ -103,7 +103,7 @@ export class Canvas2DRenderer {
       const key = layout.keys[n.key];
       if (!key) continue;
       for (const { side, lane } of key.lanes) {
-        ctx.fillStyle = hexA(style.colors[side], (0.04 + 0.12 * n.t) * n.fade);
+        ctx.fillStyle = hexA(style.colors[side], (0.04 + 0.12 * n.t) * n.fade * (n.headFade ?? 1));
         fillWedge(ctx, layout, side, lane);
       }
     }
@@ -231,9 +231,12 @@ export class Canvas2DRenderer {
     const { ctx } = this;
     const { x: cx, y: cy } = layout.center;
     const D = state.perspectiveDepth;
-    for (const n of state.notes) {
-      const key = layout.keys[n.key];
+    for (const n0 of state.notes) {
+      const key = layout.keys[n0.key];
       if (!key) continue;
+      // 배니시·어페어 (Day 38): 롱노트 머리는 headFade만큼 (0이면 안 그림)
+      const n = n0.headFade == null ? n0 : { ...n0, fade: n0.fade * n0.headFade };
+      if (n.fade <= 0) continue;
       const s = scaleAt(n.t, D);
       const p = (q) => ({ x: cx + (q.x - cx) * s, y: cy + (q.y - cy) * s });
       const th = state.noteThickness * s * (n.size ?? 1);
@@ -294,7 +297,10 @@ export class Canvas2DRenderer {
       if (!n.long) continue;
       const key = layout.keys[n.key];
       if (!key) continue;
-      const sh = scaleAt(n.t, D), st = scaleAt(n.tEnd, D);
+      // 배니시·어페어 (Day 38): 몸통은 보이는 범위(bodyTEnd ~ bodyT)만
+      const bt = n.bodyT ?? n.t, bte = n.bodyTEnd ?? n.tEnd;
+      if (bt <= bte) continue;
+      const sh = scaleAt(bt, D), st = scaleAt(bte, D);
       const p = (q, s) => ({ x: cx + (q.x - cx) * s, y: cy + (q.y - cy) * s });
       const corner = key.lanes.length > 1;
       const cp = corner ? cornerPoint(layout, key.id) : null;
@@ -671,7 +677,7 @@ export function withLongTails(notes) {
   const out = [];
   for (const n of notes) {
     out.push(n);
-    if (n.long && n.tEnd > 0) out.push({ key: n.key, t: n.tEnd, fade: n.fade * 0.9, size: 0.45 });
+    if (n.long && n.tEnd > 0 && (n.tailFade ?? 1) > 0) out.push({ key: n.key, t: n.tEnd, fade: n.fade * 0.9 * (n.tailFade ?? 1), size: 0.45 });
   }
   return out.sort((a, b) => a.t - b.t);
 }

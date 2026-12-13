@@ -75,7 +75,8 @@ export const config = {
   // 그다음 박자(다른 소리 targetFreq, 똑똑똑띡)에 탭. 사이에 restBeats박 쉼. tapWindowMs 안의 탭만 인정. 평균을 보정값으로
   // 기믹 (Day 36, js/game/timeline.js): 변속이 시작·끝날 때 이 시간(ms) 동안 자연스럽게 바뀜(0이면 뚝. Day 37에 0.5초 → 1.5초),
   //  바뀌는 동안 스크롤 맵에 점을 찍는 간격(ms). 정지·워프는 뚝 (Day 37)
-  gimmick: { rampMs: 1500, sampleMs: 50 },
+  //  배니시·어페어(Day 38)가 사라지고 나타나는 데 걸리는 시간(ms, 노트가 이만큼 날아가는 동안 스르륵)
+  gimmick: { rampMs: 1500, sampleMs: 50, fadeMs: 100 },
   // 일시정지 (Day 22): holdMs 동안 길게 눌러야 멈춤(0이면 누르는 순간 바로, Day 22 보완), 이어하기 전 countdownSec초 세기,
   // gapMs 넘게 화면이 멈췄다 돌아오면 자동 일시정지
   pause: { holdMs: 0, countdownSec: 3, gapMs: 500 },

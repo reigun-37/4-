@@ -93,9 +93,12 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
   // 노트: 판정선 위 레인 구간을 소실점 쪽으로 줄여 그린 납작한 막대 (4면과 같은 원근)
   drawSixNotes(layout, color, state) {
     const { ctx } = this;
-    for (const n of state.notes) {
-      const key = layout.keys[n.key];
+    for (const n0 of state.notes) {
+      const key = layout.keys[n0.key];
       if (!key) continue;
+      // 배니시·어페어 (Day 38): 롱노트 머리는 headFade만큼 (0이면 안 그림)
+      const n = n0.headFade == null ? n0 : { ...n0, fade: n0.fade * n0.headFade };
+      if (n.fade <= 0) continue;
       const s = scaleAt(n.t, layout.perspective);
       const th = state.noteThickness * s * (n.size ?? 1);
       const gap = 3 * s;
@@ -123,7 +126,10 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
       if (!n.long) continue;
       const key = layout.keys[n.key];
       if (!key) continue;
-      const sh = scaleAt(n.t, layout.perspective), st = scaleAt(n.tEnd, layout.perspective);
+      // 배니시·어페어 (Day 38): 몸통은 보이는 범위(bodyTEnd ~ bodyT)만
+      const bt = n.bodyT ?? n.t, bte = n.bodyTEnd ?? n.tEnd;
+      if (bt <= bte) continue;
+      const sh = scaleAt(bt, layout.perspective), st = scaleAt(bte, layout.perspective);
       const A = { x: key.x, y: layout.judgeY }, B = { x: key.x + key.w, y: layout.judgeY };
       const h1 = proj(layout, A, sh), h2 = proj(layout, B, sh), t2 = proj(layout, B, st), t1 = proj(layout, A, st);
       ctx.fillStyle = hexA(laneColor(state.style, n.key, color), state.longBodyAlpha * n.fade * (n.holding ? 1.5 : 1));

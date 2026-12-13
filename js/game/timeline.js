@@ -7,7 +7,8 @@
 //  - 변속 speed (Day 36): 구간이 시작되면 rampMs(1.5초) 동안 그 배속으로 자연스럽게 바뀌고, 끝나면 다시 rampMs 동안 보통 속도로
 //  - 정지 stop (Day 37): 구간 동안 배속 0 (뚝 멈추고 뚝 다시 흐름). 구간 안에 있는 노트는 판정선에 멈춰 있게 되므로 채보에서는 피함
 //  - 워프 warp (Day 37): 칸(grid비트)마다 처음 hold%는 멈춰 있다가, 멈춘 만큼 순간이동한 뒤 나머지는 보통으로 흐름
-// 나머지(배니시·어페어·원근 변화·레인 교환)는 Day 38~40에 여기에 하나씩 붙인다.
+//  - 배니시 vanish·어페어 appear (Day 38): 판정 시각이 구간 안인 노트가 오는 길의 at% 지점에서 스르륵 사라짐·나타남 (sight, 그리기는 view.js)
+// 나머지(원근 변화·레인 교환)는 Day 39~40에 여기에 하나씩 붙인다.
 
 import { ScrollMap } from './scrollmap.js';
 
@@ -47,6 +48,19 @@ export class GimmickTimeline {
       if (t < a + ((b - a) * g.hold) / 100) t = a;
     }
     return t;
+  }
+
+  // 배니시·어페어 (Day 38): 판정 시각이 구간 안에 있는 노트에 걸림. 오는 길(진행도 0 = 중앙, 1 = 판정선)의 몇 지점에서
+  //  사라지는지(vanish)·나타나는지(appear). 여러 개가 겹치면 가장 먼저 사라지는 곳·가장 늦게 나타나는 곳
+  //  둘 다 없으면 null
+  sight(noteTime) {
+    let vanish = Infinity, appear = -Infinity;
+    for (const g of this.list) {
+      if (noteTime < g.time || noteTime >= g.endTime) continue;
+      if (g.type === 'vanish') vanish = Math.min(vanish, g.at / 100);
+      else if (g.type === 'appear') appear = Math.max(appear, g.at / 100);
+    }
+    return vanish === Infinity && appear === -Infinity ? null : { vanish, appear };
   }
 
   // 지금 걸려 있는 기믹 목록 (Day 38~ 다른 기믹이 쓸 것). level: 0(안 걸림)~1(완전히 걸림)
