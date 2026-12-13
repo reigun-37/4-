@@ -798,7 +798,7 @@ $('delChart').addEventListener('click', () => {
 
 // ---- 기믹 분류 (Day 33): 종류 고르기 → 여기서 시작 → 여기서 끝. 구간을 톡 하면 선택해서 강도 바꾸기·지우기 ----
 const GIM = E.gimmicks;
-const SWAP_KO = { all: '전체', bottom: '하단', top: '상단', left: '좌측', right: '우측' };
+const SWAP_KO = { all: '전체', bottom: '하단', top: '상단', left: '좌측', right: '우측', flip: '뒤집기', random: '무작위' }; // 레인 교환 면·방법(Day 40)
 let gimType = 'speed';
 let gimSel = null;      // 고른 기믹 (doc.gimmicks 안의 객체)
 let gimPending = null;  // "여기서 시작"을 누른 박자
@@ -811,7 +811,7 @@ function gimDefaults(type) {
 }
 function gimLabel(g) {
   const def = GIM[g.type];
-  const parts = def.params.map((p) => (p.key === 'side' ? SWAP_KO[g[p.key]] ?? g[p.key] : `${g[p.key]}${p.unit.split(' ')[0]}`));
+  const parts = def.params.map((p) => (p.key === 'side' || p.key === 'how' ? SWAP_KO[g[p.key] ?? p.def] ?? g[p.key] : `${g[p.key]}${p.unit.split(' ')[0]}`));
   return [def.ko, ...parts].join(' ');
 }
 // y 위치(화면)의 박자를 포함하는 기믹 (여러 개면 가장 짧은 것)
@@ -843,10 +843,10 @@ function refreshGim() {
   if (target) {
     GIM[target.type].params.forEach((p, i) => {
       for (const v of p.opts) {
-        const label = p.key === 'side' ? SWAP_KO[v] : `${v}${p.unit}`;
+        const label = p.key === 'side' || p.key === 'how' ? SWAP_KO[v] : `${v}${p.unit}`;
         chip(rows[i], label, target[p.key] === v, () => {
           if (gimSel) { remember(); target[p.key] = v; changed(false); } else { target[p.key] = v; refreshGim(); }
-        }, p.key === 'side' && doc.mode === 6 && v !== 'all');
+        }, (p.key === 'side' && doc.mode === 6 && v !== 'all') || (p.key === 'how' && doc.mode === 6 && v !== 'flip')); // 가로 6키는 전체 뒤집기만
       }
     });
     $('gimInfo').textContent = gimSel ? `${gimLabel(target)} · ${barText(target.beat)} ~ ${barText(target.end)}` : '';

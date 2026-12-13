@@ -33,7 +33,9 @@ export class Canvas2DRenderer {
     }
     this.glow = state.theme && state.glowOn ? state.theme.glow : 0; // 빛 번짐 (Day 19 테마)
     // 원근 변화 (Day 39): 노트·원근선·가운데 원은 옮긴 소실점(state.vp)으로. 판정선·누르는 칸·글자는 그대로
-    const fl = state.vp ? { ...layout, center: { ...layout.center, x: state.vp.x, y: state.vp.y } } : layout;
+    // 레인 교환 (Day 40): 키·노트는 옮긴 배치(state.swapLayout)로
+    const sw = state.swapLayout ?? layout;
+    const fl = state.vp ? { ...sw, center: { ...sw.center, x: state.vp.x, y: state.vp.y } } : sw;
 
     if (state.theme) this.drawBackground(state.theme, w, h, fl.center);
     if (state.theme?.rings) this.drawRings(fl, state);
@@ -41,7 +43,7 @@ export class Canvas2DRenderer {
     if (state.laneStripes) this.drawLaneStripes(fl);
     if (state.laneLights) this.drawLaneLights(fl, style, state.notes);
     this.drawGuides(fl, style);
-    this.drawKeys(layout, state.pressed);
+    this.drawKeys(sw, state.pressed);
     this.drawLaneTicks(layout);
     this.drawJudgeLines(layout, style);
     this.drawSpawn(fl, state.pulse, state.theme?.center);
@@ -694,8 +696,12 @@ const JUDGE_COLORS = {
 };
 
 // 판정선 위에서 한 레인이 차지하는 구간 (양 끝점). 모서리 레인은 판정선 끝(교차점)까지로 자름
+//  레인 번호가 소수면(레인 교환으로 미끄러지는 중, Day 40) 격자 사이를 곧게 나눈 자리
 function laneSegment(layout, side, lane) {
-  const { xs, ys } = layout.grid;
+  const g = layout.grid;
+  const at = (arr, f) => { const i = Math.max(0, Math.min(arr.length - 2, Math.floor(f))); return arr[i] + (arr[i + 1] - arr[i]) * (f - i); };
+  const xs = { [lane]: at(g.xs, lane), [lane + 1]: at(g.xs, lane + 1) };
+  const ys = { [lane]: at(g.ys, lane), [lane + 1]: at(g.ys, lane + 1) };
   const ln = layout.lines[side];
   const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
   if (side === 'top' || side === 'bottom') {

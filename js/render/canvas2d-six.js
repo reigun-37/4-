@@ -19,10 +19,12 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     if (state.theme) this.drawBackground(state.theme, layout.width, layout.height, layout.center);
     this.drawSixEdge(layout, style);
     // 원근 변화 (Day 39): 레인 사다리꼴·노트는 옮긴 소실점(state.vp)으로. 판정선·누르는 칸·가운데 원·글자는 그대로
-    const fl = state.vp ? { ...layout, vanish: state.vp } : layout;
-    this.drawSixField(fl, color);
-    this.drawSixKeys(layout, state.pressed);
-    this.drawSixJudgeBoxes(layout, style, state);
+    // 레인 교환 (Day 40): 키·판정 칸·노트는 옮긴 배치(state.swapLayout)로. 레인 선은 그대로
+    const sw = state.swapLayout ?? layout;
+    const fl = state.vp ? { ...sw, vanish: state.vp } : sw;
+    this.drawSixField(state.vp ? { ...layout, vanish: state.vp } : layout, color);
+    this.drawSixKeys(sw, state.pressed);
+    this.drawSixJudgeBoxes(sw, style, state);
     this.drawSpawn(layout, state.pulse, state.theme?.center);
     this.drawSixLongBodies(fl, color, state);
     this.drawSixNotes(fl, color, { ...state, notes: withLongTails(state.notes) });

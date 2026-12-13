@@ -1,4 +1,5 @@
 import { rankOf } from './result.js';
+import { swapLayout } from './swap.js';
 
 // 화면 표시 정보 만들기 (Day 9에 main.js에서 분리).
 // 게임 상태(ChartPlay)를 읽어서 렌더러가 그릴 값(state)으로 바꾼다. 판정·점수는 바꾸지 않는다.
@@ -28,6 +29,12 @@ export function updateView(state, play, now, config, opts) {
   //  4면: 가운데 점이 위 판정선 쪽으로, 가로 6키: 소실점이 판정선에서 멀어지는 쪽으로 (기울기 × tiltScale × 판정선까지 거리)
   const tilt = tl?.tiltAt(now) ?? 0;
   state.vp = null;
+  // 레인 교환 (Day 40): 키(누르는 칸·노트 레인)를 옮긴 배치. 그리기와 터치가 같이 씀. 안 걸려 있으면 null
+  state.swapLayout = null;
+  if (tl && state.layout) {
+    const L2 = swapLayout(state.layout, tl.swapsAt(now));
+    if (L2 !== state.layout) state.swapLayout = L2;
+  }
   if (tilt && state.layout) {
     const L = state.layout, k = tilt * (config.gimmick?.tiltScale ?? 0.6);
     if (L.six) state.vp = { x: L.vanish.x, y: L.vanish.y - k * (L.judgeY - L.vanish.y) };

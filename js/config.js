@@ -77,7 +77,8 @@ export const config = {
   //  바뀌는 동안 스크롤 맵에 점을 찍는 간격(ms). 정지·워프는 뚝 (Day 37)
   //  배니시·어페어(Day 38)가 사라지고 나타나는 데 걸리는 시간(ms, 노트가 이만큼 날아가는 동안 스르륵)
   //  원근 변화(Day 39) 기울기 100%일 때 소실점이 판정선 쪽으로 옮겨 가는 비율 (4면: 가운데 → 위 판정선 거리, 6키: 소실점 → 판정선 거리)
-  gimmick: { rampMs: 1500, sampleMs: 50, fadeMs: 100, tiltScale: 0.6 },
+  //  레인 교환(Day 40)이 미끄러지듯 바뀌는 시간(ms)
+  gimmick: { rampMs: 1500, sampleMs: 50, fadeMs: 100, tiltScale: 0.6, swapMs: 500 },
   // 일시정지 (Day 22): holdMs 동안 길게 눌러야 멈춤(0이면 누르는 순간 바로, Day 22 보완), 이어하기 전 countdownSec초 세기,
   // gapMs 넘게 화면이 멈췄다 돌아오면 자동 일시정지
   pause: { holdMs: 0, countdownSec: 3, gapMs: 500 },
@@ -117,7 +118,7 @@ export const config = {
       vanish:      { ko: '배니시', color: '#ff5c7a', params: [{ key: 'at', opts: [10, 20, 30, 40, 50, 60, 70, 80, 90], unit: '% 지점에서 사라짐', def: 50 }] },
       appear:      { ko: '어페어', color: '#39ff88', params: [{ key: 'at', opts: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95], unit: '% 지점에서 나타남', def: 50 }] },
       perspective: { ko: '원근 변화', color: '#ffe600', params: [{ key: 'tilt', opts: [-50, -25, 25, 50], unit: '% 기울기', def: 25 }] },
-      swap:        { ko: '레인 교환', color: '#ff2bd6', params: [{ key: 'side', opts: ['all', 'bottom', 'top', 'left', 'right'], unit: '', def: 'all' }] },
+      swap:        { ko: '레인 교환', color: '#ff2bd6', params: [{ key: 'side', opts: ['all', 'bottom', 'top', 'left', 'right'], unit: '', def: 'all' }, { key: 'how', opts: ['flip', 'random'], unit: '', def: 'flip' }] },
     },
   },
   calib: { rounds: 4, clicks: 3, intervalMs: 500, restBeats: 3, leadMs: 1500, tapWindowMs: 300, freq: 1000, targetFreq: 2000, durationSec: 0.05, volume: 0.35 },

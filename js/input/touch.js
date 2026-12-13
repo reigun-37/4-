@@ -49,7 +49,7 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
     const k = state.layout.keys.findIndex((key) => key.id === id);
     if (!play.isHolding(k)) return;
     const p = localPoint(e);
-    const hit = hitKey(state.layout, p.x, p.y);
+    const hit = hitKey(state.swapLayout ?? state.layout, p.x, p.y); // 레인 교환(Day 40) 중이면 옮겨진 칸
     if (!hit || hit.id !== id) releasePointer(e.pointerId);
   });
   window.addEventListener('pointercancel', release);
@@ -95,7 +95,7 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
       onPauseHold(); // 바로 멈추는 설정이면 여기서 멈춤 (Day 22 보완)
       return;
     }
-    const hit = hitKey(state.layout, p.x, p.y);
+    const hit = hitKey(state.swapLayout ?? state.layout, p.x, p.y); // 레인 교환(Day 40) 중이면 옮겨진 칸
     if (hit) {
       state.pressed[hit.id] = 1;
       held.set(e.pointerId, hit.id);

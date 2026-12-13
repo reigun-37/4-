@@ -9,7 +9,7 @@
 //  - 워프 warp (Day 37): 칸(grid비트)마다 처음 hold%는 멈춰 있다가, 멈춘 만큼 순간이동한 뒤 나머지는 보통으로 흐름
 //  - 배니시 vanish·어페어 appear (Day 38): 판정 시각이 구간 안인 노트가 오는 길의 at% 지점에서 스르륵 사라짐·나타남 (sight, 그리기는 view.js)
 //  - 원근 변화 perspective (Day 39): 소실점을 위아래로 옮김 (tiltAt, 1.5초 동안 자연스럽게. 소실점 좌표는 view.js)
-// 나머지(레인 교환)는 Day 40에 여기에 붙인다.
+//  - 레인 교환 swap (Day 40): 각 면 안쪽 칸을 뒤집거나 무작위로 섞음, 누르는 칸도 같이 (swapsAt, 0.5초 동안 미끄러지듯. 배치는 swap.js)
 
 import { ScrollMap } from './scrollmap.js';
 
@@ -22,6 +22,7 @@ export class GimmickTimeline {
     this.cfg = cfg;
     this.list = gimmicks.map((g) => ({
       ...g,
+      chartTime: g.time,                 // 채보 기준 시각 (레인 교환 무작위 섞임을 매번 같게, Day 40)
       time: startAt + g.time,
       endTime: startAt + g.endTime,
       ...(g.cells && { cells: g.cells.map((t) => startAt + t) }),
@@ -72,7 +73,7 @@ export class GimmickTimeline {
   // 구간 g가 시각 t에 얼마나 걸려 있는지 (0~1). 변속은 시작 뒤 rampMs 동안 0→1, 끝난 뒤 rampMs 동안 1→0, 나머지는 뚝
   // 구간이 rampMs보다 짧으면 끝까지 다 오르지 못한 채로 내려온다
   level(g, t) {
-    const r = g.type === 'speed' || g.type === 'perspective' ? this.cfg.rampMs ?? 0 : 0;
+    const r = g.type === 'speed' || g.type === 'perspective' ? this.cfg.rampMs ?? 0 : g.type === 'swap' ? this.cfg.swapMs ?? 0 : 0;
     const up = r > 0 ? (t - g.time) / r : t >= g.time ? 1 : 0;
     const down = r > 0 ? 1 - (t - g.endTime) / r : t < g.endTime ? 1 : 0;
     return Math.max(0, Math.min(1, up, down));
@@ -84,6 +85,11 @@ export class GimmickTimeline {
     let s = 0;
     for (const g of this.list) if (g.type === 'perspective') s += (g.tilt / 100) * this.level(g, t);
     return s;
+  }
+
+  // 레인 교환 (Day 40): 지금 걸린 것 [{ g, level }] (시작 순서). 옮겨진 배치는 js/game/swap.js
+  swapsAt(t) {
+    return this.list.filter((g) => g.type === 'swap').map((g) => ({ g, level: this.level(g, t) })).filter((a) => a.level > 0);
   }
 
   // 시각 t의 배속: 변속은 1 → x로 바뀌는 값을 곱하고, 정지 중이면 0
