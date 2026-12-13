@@ -63,7 +63,7 @@ export function statusText(play, opts, soundReady = true) {
     case 'loading': return '채보 불러오는 중…';
     case 'error': return `채보 오류: ${play.chartError}`;
     case 'ready': return soundReady ? `${auto}${name}` : `${auto}${name} · 화면을 누르면 시작`;
-    case 'playing': return `${auto}${name} · ${opts.sixMode ? '오른쪽 위 버튼' : '가운데'} 길게 누르면 일시정지`;
+    case 'playing': return `${auto}${name} · ${opts.sixMode ? '오른쪽 위 버튼' : '가운데'} 누르면 일시정지`;
     case 'done': {
       const j = play.judge;
       return `${auto}끝! 최대 콤보 ${j.maxCombo} · 가운데 누르면 다시`;

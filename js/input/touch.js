@@ -10,7 +10,7 @@ import { hitKey } from '../game/layout.js';
 // deps: { canvas, state(layout·pressed·pulse), play, clock, hitSound, audio, autoMode, pause, onPauseButton }
 //  pause: 일시정지 상태 (js/game/pause.js), onPauseButton(id): 일시정지 화면 버튼을 눌렀을 때 (Day 22)
 // 돌려주는 값: { heldKeys() 지금 누르고 있는 키 id 목록 (키 불빛 유지용), releaseAll() 모두 뗀 것으로 }
-export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode, pause, onPauseButton }) {
+export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode, pause, onPauseButton, onPauseHold }) {
   const held = new Map();
 
   // 터치 위치를 배치 좌표로. 가로 6키 모드(Day 12)는 그림을 눕혀 그리므로 좌표도 돌린다
@@ -75,6 +75,7 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
     if (play.status === 'playing' && pause.isOnTarget(state.layout, p.x, p.y)) {
       pause.startHold(e.pointerId);
       state.pulse = 1;
+      onPauseHold(); // 바로 멈추는 설정이면 여기서 멈춤 (Day 22 보완)
       return;
     }
     const hit = hitKey(state.layout, p.x, p.y);

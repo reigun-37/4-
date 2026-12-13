@@ -121,7 +121,7 @@ const screens = {
       <div class="note">아직 곡이 없어서 시험 채보만 있어요. 곡이 들어오면 여기에 곡과 채보(최대 10개)가 나와요.</div>
       ${list}
       <div class="row"><span>자동 플레이로 보기</span><div class="ctl"><button class="sm ${auto ? 'on' : ''}" data-auto>${auto ? '켜짐' : '꺼짐'}</button></div></div>
-      <div class="note">곡을 누르면 2초 뒤 시작해요. 게임 중 일시정지는 4면은 가운데 원, 6키는 오른쪽 위 버튼을 길게 눌러요.</div>
+      <div class="note">곡을 누르면 2초 뒤 시작해요. 게임 중 일시정지는 4면은 가운데 원, 6키는 오른쪽 위 버튼을 눌러요.</div>
       ${ver}`);
     on('[data-go]', (e) => go(e.currentTarget.dataset.go));
     on('[data-auto]', () => { auto = !auto; go('songs'); });

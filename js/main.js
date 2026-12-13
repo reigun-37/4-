@@ -142,7 +142,7 @@ if (state.fatal) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) doPause(); });
   window.addEventListener('pagehide', doPause);
 
-  const touch = setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode: opts.autoMode, pause, onPauseButton });
+  const touch = setupTouch({ canvas, state, play, clock, hitSound, audio, autoMode: opts.autoMode, pause, onPauseButton, onPauseHold: () => { if (pause.holdProgress() >= 1) doPause(); } });
 
   // 자동 플레이가 누른 키를 밝게
   const lightKey = (k) => { const key = state.layout.keys[k]; if (key) state.pressed[key.id] = 1; };
