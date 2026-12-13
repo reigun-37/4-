@@ -34,7 +34,7 @@
     <button id="songs">곡 선택</button>
     <button id="anim">0→100% 자동</button>
   </div>
-  <div class="hint">끌어서 돌리기 · 톡 = 물결 · 두 번 톡 = 곡 선택(시험이라 이동은 안 해요)</div>
+  <div class="hint">끌어서 돌리기 · 톡 = 빛 물결 · 두 번 톡 = 곡 선택(시험이라 이동은 안 해요)</div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -55,9 +55,15 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform float uPur;      // 정화 0~1
 uniform mat3 uRot;       // 코어 회전
-uniform vec4 uRip[6];    // 물결: xyz = 코어 위 방향(코어 기준), w = 시작 시각 (<0 이면 없음)
-uniform float uWob;      // 터치로 생긴 전체 출렁임 세기
+uniform vec4 uRip[6];    // 빛 물결: xyz = 코어 위 방향(코어 기준), w = 시작 시각 (<0 이면 없음)
+uniform float uWob;      // 누를 때 잠깐 밝아지는 정도
 uniform vec2 uOff;       // 코어 자리 (가로 화면은 왼쪽, 세로 화면은 조금 위)
+
+const float CAM = 4.3;
+const float FOCAL = 1.45;
+const float CR = 0.355;  // 화면에서 코어 반지름 (대략 1 / sqrt(CAM^2-1) * FOCAL)
+const vec3 GOLD = vec3(1.0, 0.9, 0.68);
+const vec3 WHITE = vec3(1.0, 0.98, 0.94);
 
 // ---------- 노이즈 ----------
 float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -68,160 +74,175 @@ float noise(vec3 x){
 }
 float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * noise(p); p = p * 2.03 + 11.7; a *= 0.5; } return v; }
 
-// 잠식 정도 (1 = 다크 에너지로 덮임, 0 = 크롬). 코어 기준 좌표라 돌리면 같이 돌아감
+// 잠식 정도 (1 = 다크 에너지, 0 = 유리). 코어 기준 좌표라 돌리면 같이 돌아감
 float corrupt(vec3 q){
   float n = fbm(q * 1.6 + vec3(0.0, 0.0, uTime * 0.03));
   float th = mix(-0.08, 1.02, uPur);
   return smoothstep(th - 0.05, th + 0.05, n);
 }
 
-// 표면 높낮이: 살아난(크롬) 부분만 찰랑거림 + 물결
-float disp(vec3 q, float c){
-  vec3 d = normalize(q);
-  float live = 1.0 - c;
-  float w = (noise(d * 2.2 + vec3(uTime * 0.35, uTime * 0.27, -uTime * 0.31)) - 0.5) * (0.075 + 0.06 * uWob);
-  float r = 0.0;
-  for (int i = 0; i < 6; i++){
-    vec4 R = uRip[i];
-    if (R.w >= 0.0){
-      float age = uTime - R.w;
-      if (age < 3.0){
-        float ang = acos(clamp(dot(d, R.xyz), -1.0, 1.0));
-        float front = age * 1.6;
-        r += 0.05 * exp(-age * 1.4) * sin((ang - front) * 14.0) * exp(-abs(ang - front) * 3.0);
-      }
-    }
-  }
-  // 잠식된 곳은 굳어서 거의 안 움직이고 살짝 울퉁불퉁
-  float rough = (noise(d * 9.0) - 0.5) * 0.02;
-  return live * (w + r) + c * rough;
-}
-
-float sdf(vec3 p){
-  vec3 q = uRot * p;
-  float c = corrupt(q);
-  return (length(p) - 1.0 - disp(q, c)) * 0.7;
-}
-
-vec3 normalAt(vec3 p){
-  const vec2 e = vec2(0.0025, -0.0025);
-  return normalize(e.xyy * sdf(p + e.xyy) + e.yyx * sdf(p + e.yyx) + e.yxy * sdf(p + e.yxy) + e.xxx * sdf(p + e.xxx));
-}
-
-// 주변 환경 (크롬에 비치는 것): 위 밝은 조명, 아래 어두운 바닥, 옆 보라빛
+// 유리에 비치는 주변: 위에서 내려오는 하얀 빛, 나머지는 어둡게
 vec3 env(vec3 r){
-  float y = r.y;
-  vec3 col = mix(vec3(0.03, 0.03, 0.06), vec3(0.20, 0.19, 0.30), smoothstep(-0.6, 0.2, y));
-  col += vec3(1.0) * smoothstep(0.55, 0.95, y) * 1.4;                           // 위 큰 조명
-  col += vec3(0.95) * smoothstep(0.02, 0.0, abs(y - 0.12 + 0.05 * r.x)) * 1.2;     // 가로 띠 조명 (구슬 허리의 밝은 선)
-  col += vec3(0.75, 0.70, 1.0) * pow(max(dot(r, normalize(vec3(-0.8, 0.3, 0.5))), 0.0), 18.0) * 1.5; // 왼쪽 위 조명
-  col += vec3(0.45, 0.35, 0.9) * pow(max(dot(r, normalize(vec3(0.9, -0.1, 0.2))), 0.0), 3.0) * 0.6;  // 오른쪽 보라
-  col += vec3(0.9) * smoothstep(-0.25, -0.6, y) * smoothstep(-1.0, -0.6, y) * 0.9; // 아래 반사판
+  vec3 col = mix(vec3(0.02, 0.02, 0.05), vec3(0.10, 0.10, 0.18), smoothstep(-0.5, 0.5, r.y));
+  col += WHITE * smoothstep(0.75, 0.97, r.y) * 1.6;
+  col += WHITE * pow(max(dot(r, normalize(vec3(-0.55, 0.65, 0.5))), 0.0), 120.0) * 4.0;
+  col += vec3(0.8, 0.85, 1.0) * pow(max(dot(r, normalize(vec3(0.7, -0.35, 0.6))), 0.0), 30.0) * 0.6;
   return col;
 }
-
-// 무지갯빛 (얇은 막 반사)
 vec3 irid(float t){ return 0.5 + 0.5 * cos(6.2831 * (t + vec3(0.0, 0.33, 0.67))); }
 
-// 유리 속 빛: 굴절된 시선이 가운데 빛 덩어리에 얼마나 가까이 지나가는지 (색마다 굴절이 달라 무지갯빛 테두리)
+// 가운데 빛 덩어리: 굴절된 시선이 가운데에 얼마나 가까이 지나가는지
 float innerLight(vec3 p, vec3 rd, vec3 n, float ior){
   vec3 rr = refract(rd, n, 1.0 / ior);
-  vec3 c = p - dot(p, rr) * rr;                 // 가운데에서 그 시선까지 가장 가까운 점
+  vec3 c = p - dot(p, rr) * rr;
   float d2 = dot(c, c);
-  return exp(-d2 * 3.0) * 0.6 + exp(-d2 * 18.0) * 0.8 + exp(-d2 * 80.0) * 1.4;
+  return exp(-d2 * 3.0) * 0.5 + exp(-d2 * 18.0) * 0.8 + exp(-d2 * 90.0) * 1.6;
 }
 
-// 구슬 뒤로 비치는 배경 (후광 없이 바탕과 반짝이만)
+// 유리 속을 떠다니는 빛 알갱이 (시선을 따라 몇 군데 들여다봄)
+vec3 innerMotes(vec3 p, vec3 rr){
+  vec3 acc = vec3(0.0);
+  for (int i = 1; i <= 5; i++){
+    vec3 x = uRot * (p + rr * (float(i) * 0.32));
+    x += vec3(0.0, uTime * 0.05, 0.0);
+    vec3 g = x * 7.0, gi = floor(g);
+    float h = hash(gi);
+    if (h > 0.86){
+      vec3 c = gi + 0.5 + 0.3 * sin(vec3(h * 50.0, h * 70.0, h * 90.0) + uTime * 0.4);
+      float d = length(g - c);
+      float tw = 0.55 + 0.45 * sin(uTime * (1.0 + h * 2.5) + h * 30.0);
+      acc += GOLD * smoothstep(0.22, 0.0, d) * tw;
+    }
+  }
+  return acc;
+}
+
+// 구슬 뒤로 비치는 배경
 vec3 behind(vec2 uv){
   float g = exp(-dot(uv, uv) * 1.6);
-  vec3 col = mix(vec3(0.028, 0.024, 0.075), vec3(0.09, 0.075, 0.19), g);
-  vec2 gp = uv * 16.0, gi = floor(gp);
-  float hs = hash(vec3(gi, 3.0));
-  if (hs > 0.9) col += vec3(0.9, 0.9, 1.0) * smoothstep(0.2, 0.0, length(gp - gi - 0.5)) * (0.5 + 0.5 * sin(uTime * 2.0 + hs * 40.0)) * uPur;
+  return mix(vec3(0.02, 0.022, 0.06), vec3(0.08, 0.08, 0.17), g);
+}
+
+// 배경: 잠식 = 보라 어둠, 정화 = 깊은 남색에 금빛
+vec3 background(vec2 uv){
+  float holy = smoothstep(0.1, 1.0, uPur);
+  float g = exp(-dot(uv, uv) * 1.6);
+  vec3 col = mix(vec3(0.03, 0.02, 0.06), vec3(0.02, 0.025, 0.07), holy);
+  col += mix(vec3(0.13, 0.03, 0.18), vec3(0.08, 0.09, 0.2), holy) * g;
+  float r = length(uv) / CR;
+  float out1 = max(r - 1.0, 0.0);
+
+  // 후광 (따뜻한 빛 번짐)
+  col += GOLD * exp(-out1 * 3.0) * 0.6 * holy;
+  col += vec3(0.7, 0.78, 1.0) * exp(-out1 * 0.8) * 0.12 * holy;
+
+  // 위에서 내려오는 빛기둥
+  float beam = exp(-abs(uv.x) * 3.2) * smoothstep(-0.2, 0.9, uv.y);
+  float streak = 0.6 + 0.4 * noise(vec3(uv.x * 14.0, uTime * 0.15, 0.0));
+  col += WHITE * beam * streak * 0.22 * holy * holy * step(1.0, r);
+
+  // 천천히 도는 빛줄기
+  float a = atan(uv.y, uv.x);
+  float rays = pow(0.5 + 0.5 * sin(a * 8.0 + uTime * 0.1), 10.0) + 0.5 * pow(0.5 + 0.5 * sin(a * 13.0 - uTime * 0.14 + 1.7), 12.0);
+  col += GOLD * rays * exp(-out1 * 1.3) * 0.25 * holy * holy * step(1.0, r);
+
+  // 후광 고리 2개 (가는 금빛 원 + 눈금), 서로 반대로 천천히 돎
+  float ring1 = smoothstep(0.012, 0.0, abs(r - 1.32)) ;
+  float ticks = step(0.5, fract((a + uTime * 0.05) * 36.0 / 6.2831)) * smoothstep(0.05, 0.0, abs(r - 1.42));
+  float ring2 = smoothstep(0.008, 0.0, abs(r - 1.55)) * (0.5 + 0.5 * step(0.15, fract((a - uTime * 0.03) * 6.0 / 6.2831)));
+  col += GOLD * (ring1 * 0.55 + ticks * 0.18 + ring2 * 0.35) * holy * holy;
+
+  // 위로 떠오르는 빛가루
+  vec2 mp = vec2(uv.x * 10.0, uv.y * 10.0 - uTime * 0.25);
+  vec2 mi = floor(mp);
+  float mh = hash(vec3(mi, 1.0));
+  if (mh > 0.88){
+    vec2 c = mi + 0.5 + 0.35 * vec2(sin(mh * 40.0 + uTime * 0.5), cos(mh * 27.0));
+    float tw = 0.5 + 0.5 * sin(uTime * (1.5 + mh * 2.0) + mh * 60.0);
+    col += GOLD * smoothstep(0.12, 0.0, length(mp - c)) * tw * holy * (0.6 + exp(-out1 * 0.6));
+  }
   return col;
 }
 
-vec3 background(vec2 uv){
-  float g = exp(-dot(uv, uv) * 1.6);
-  vec3 col = mix(vec3(0.028, 0.024, 0.075), vec3(0.075, 0.06, 0.16), g);
-  col += vec3(0.25, 0.22, 0.55) * g * 0.35 * uPur;          // 정화될수록 뒤 빛이 밝아짐
-  col += vec3(0.20, 0.02, 0.25) * g * 0.25 * (1.0 - uPur);  // 잠식 중엔 붉은 보라 기운
-  // 정화될수록: 코어 둘레 후광 + 천천히 도는 빛줄기 + 반짝이
-  float r = length(uv) / 0.355;                             // 코어 테두리 = 1
-  float holy = smoothstep(0.15, 1.0, uPur);
-  vec3 warm = vec3(1.0, 0.93, 0.78);
-  col += warm * exp(-max(r - 1.0, 0.0) * 3.2) * 0.55 * holy;
-  col += vec3(0.75, 0.8, 1.0) * exp(-max(r - 1.0, 0.0) * 0.9) * 0.12 * holy;
-  float a = atan(uv.y, uv.x);
-  float rays = pow(0.5 + 0.5 * sin(a * 9.0 + uTime * 0.15), 6.0) + 0.6 * pow(0.5 + 0.5 * sin(a * 14.0 - uTime * 0.22 + 1.7), 8.0);
-  col += warm * rays * exp(-max(r - 1.0, 0.0) * 1.1) * 0.22 * holy * holy * step(1.0, r);
-  vec2 gp = uv * 22.0, gi = floor(gp);
-  float hs = hash(vec3(gi, 7.0));
-  if (hs > 0.93){
-    vec2 sp = gi + 0.5 + 0.3 * vec2(sin(hs * 40.0 + uTime * 0.3), cos(hs * 31.0 + uTime * 0.25));
-    float tw = 0.5 + 0.5 * sin(uTime * (1.5 + hs * 3.0) + hs * 50.0);
-    float dd = length(gp - sp);
-    col += warm * smoothstep(0.18, 0.0, dd) * tw * holy * exp(-max(r - 1.0, 0.0) * 0.5) * 1.3;
-  }
-  return col;
+// 십자 반짝임 (빛 별)
+vec3 starGlint(vec2 d, float size, float k){
+  float crs = exp(-abs(d.x) * 140.0 / size) * exp(-abs(d.y) * 6.0 / size) + exp(-abs(d.y) * 140.0 / size) * exp(-abs(d.x) * 6.0 / size);
+  vec2 e = vec2(d.x + d.y, d.x - d.y) * 0.7071;
+  float diag = exp(-abs(e.x) * 160.0 / size) * exp(-abs(e.y) * 14.0 / size) + exp(-abs(e.y) * 160.0 / size) * exp(-abs(e.x) * 14.0 / size);
+  float core = exp(-dot(d, d) * 900.0 / (size * size));
+  return WHITE * (crs + diag * 0.4 + core) * k;
 }
 
 void main(){
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
   uv -= uOff;
   vec3 col = background(uv);
-  vec3 ro = vec3(0.0, 0.0, 4.3);
-  vec3 rd = normalize(vec3(uv, -1.45));
+  float holy = smoothstep(0.1, 1.0, uPur);
 
-  // 감싸는 공과 먼저 부딪혀 보고, 부딪히면 그 안에서만 따라감
-  float b = dot(ro, rd), cc = dot(ro, ro) - 1.25 * 1.25, h = b * b - cc;
+  vec3 ro = vec3(0.0, 0.0, CAM);
+  vec3 rd = normalize(vec3(uv, -FOCAL));
+  float b = dot(ro, rd), h = b * b - (dot(ro, ro) - 1.0);
   if (h > 0.0){
     float t = -b - sqrt(h);
-    bool hit = false;
-    for (int i = 0; i < 72; i++){
-      vec3 p = ro + rd * t;
-      float d = sdf(p);
-      if (d < 0.0012){ hit = true; break; }
-      t += d;
-      if (t > 7.0) break;
+    vec3 p = ro + rd * t;
+    vec3 n = normalize(p);
+    vec3 q = uRot * p;
+    float c = corrupt(q);
+    // 잠식된 곳만 표면이 울퉁불퉁 (유리 부분은 매끈)
+    vec3 bump = vec3(noise(q * 9.0), noise(q * 9.0 + 5.1), noise(q * 9.0 + 9.7)) - 0.5;
+    n = normalize(n + bump * 0.35 * c);
+    float cosv = max(dot(n, -rd), 0.0);
+    vec3 r = reflect(rd, n);
+    vec3 rr = refract(rd, n, 1.0 / 1.45);
+
+    // 맑은 유리
+    float gf = 0.04 + 0.96 * pow(1.0 - cosv, 5.0);
+    float beat = 0.88 + 0.12 * sin(uTime * 1.3);
+    vec3 inner = vec3(innerLight(p, rd, n, 1.40), innerLight(p, rd, n, 1.45), innerLight(p, rd, n, 1.51));
+    vec3 glass = behind(-rr.xy * 0.6) * 1.3;
+    glass += inner * mix(GOLD, WHITE, 0.5) * beat * (0.3 + 0.8 * uPur) * (1.0 + uWob * 0.5);
+    glass += innerMotes(p, rr) * (0.3 + 0.7 * holy);
+    glass += mix(GOLD, WHITE, 0.6) * pow(1.0 - cosv, 3.0) * 0.25 * holy;          // 테두리 안쪽에 맺힌 빛
+    glass = mix(glass, env(r), gf * 0.8);
+    glass += irid(cosv * 2.0 + q.y * 0.3 - uTime * 0.03) * pow(1.0 - cosv, 3.0) * 0.35;
+
+    // 누른 자리에서 퍼지는 빛 고리 (모양은 안 바뀌고 빛만)
+    for (int i = 0; i < 6; i++){
+      vec4 R = uRip[i];
+      if (R.w >= 0.0){
+        float age = uTime - R.w;
+        if (age < 2.5){
+          float ang = acos(clamp(dot(normalize(q), R.xyz), -1.0, 1.0));
+          float front = age * 1.3;
+          glass += mix(GOLD, WHITE, 0.4) * exp(-pow((ang - front) * 9.0, 2.0)) * exp(-age * 1.6) * 0.9 * (1.0 - c);
+        }
+      }
     }
-    if (hit){
-      vec3 p = ro + rd * t;
-      vec3 n = normalAt(p);
-      vec3 q = uRot * p;
-      float c = corrupt(q);
-      float fres = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
-      vec3 r = reflect(rd, n);
 
-      // 맑은 유리 구슬 (금속 느낌은 거의 없음)
-      float cosv = max(dot(n, -rd), 0.0);
-      float gf = 0.04 + 0.96 * pow(1.0 - cosv, 5.0);              // 유리 반사: 가운데는 거의 투명, 가장자리만 반사
-      float beat = 0.85 + 0.15 * sin(uTime * 1.6);
-      float flick = 0.8 + 0.4 * fbm(q * 3.0 + vec3(0.0, uTime * 0.4, 0.0));
-      vec3 inner = vec3(innerLight(p, rd, n, 1.40), innerLight(p, rd, n, 1.45), innerLight(p, rd, n, 1.51));
-      vec3 glass = inner * vec3(1.0, 0.95, 0.85) * beat * flick * (0.25 + 0.55 * uPur);
-      vec3 rr = refract(rd, n, 1.0 / 1.45);
-      glass += behind(-rr.xy * 0.6) * 1.2;                  // 뒤 배경이 뒤집혀 비침 (유리구슬처럼)
-      glass += vec3(0.75, 0.82, 1.0) * 0.05;                     // 아주 옅은 푸른 유리 빛
-      vec3 refl = env(r) * vec3(0.9, 0.93, 1.0);
-      glass = mix(glass, refl, gf * 0.85);
-      glass += irid(cosv * 2.2 - uTime * 0.04 + q.y * 0.3) * pow(1.0 - cosv, 2.5) * 0.45;  // 가장자리 무지갯빛
-      glass += vec3(1.0, 0.97, 0.9) * pow(max(dot(r, normalize(vec3(-0.5, 0.7, 0.5))), 0.0), 90.0) * 2.2; // 작은 반짝 하이라이트
-      glass += vec3(0.9, 0.95, 1.0) * pow(max(dot(r, normalize(vec3(0.6, -0.4, 0.6))), 0.0), 40.0) * 0.5;
-      vec3 chrome = glass;
+    // 다크 에너지 (무광 검정 + 꿈틀대는 보라 핏줄)
+    float vein = abs(fbm(q * 4.0 + vec3(uTime * 0.12)) - 0.5);
+    float glow = smoothstep(0.06, 0.0, vein) * (0.55 + 0.45 * sin(uTime * 2.0 + q.x * 3.0));
+    vec3 dark = vec3(0.03, 0.022, 0.045) + env(r) * 0.08 + vec3(0.5, 0.12, 0.9) * glow * 0.6;
+    dark += vec3(0.45, 0.2, 0.8) * pow(1.0 - cosv, 3.0) * 0.45;
 
-      // 다크 에너지 (무광 검정 + 꿈틀대는 보라 핏줄)
-      float vein = abs(fbm(q * 4.0 + vec3(uTime * 0.12)) - 0.5);
-      float glow = smoothstep(0.06, 0.0, vein) * (0.55 + 0.45 * sin(uTime * 2.0 + q.x * 3.0));
-      vec3 dark = vec3(0.03, 0.022, 0.045) + env(r) * 0.11 + vec3(0.5, 0.12, 0.9) * glow * 0.6;
-      dark += vec3(0.45, 0.2, 0.8) * fres * 0.45;
-
-      // 걷히는 경계는 하얗게 반짝
-      float edge = c * (1.0 - c) * 4.0;
-      col = mix(chrome, dark, c) + vec3(1.0, 0.9, 0.7) * edge * 0.6;
-    }
+    float edge = c * (1.0 - c) * 4.0;
+    vec3 sphereCol = mix(glass, dark, c) + GOLD * edge * 0.7;
+    // 테두리를 부드럽게 (계단 줄이기)
+    float aa = smoothstep(0.0, 0.004, h);
+    col = mix(col, sphereCol, aa);
   }
-  col = col / (1.0 + col * 0.15);
+
+  // 반짝 하이라이트 자리에 십자 빛 (정화될수록)
+  vec3 L = normalize(vec3(-0.55, 0.65, 0.5));
+  vec3 hn = normalize(L + vec3(0.0, 0.0, 1.0));
+  vec3 hp = hn;                                   // 구슬 위 점
+  vec2 hs = hp.xy * FOCAL / (CAM - hp.z);
+  float tw = 0.75 + 0.25 * sin(uTime * 2.3);
+  col += starGlint(uv - hs, 1.0, 0.55 * holy * tw);
+  // 가운데 빛에도 큰 십자 빛 (100%에 가까울수록)
+  col += starGlint(uv, 2.6, 0.35 * smoothstep(0.6, 1.0, uPur) * (0.85 + 0.15 * sin(uTime * 1.3)));
+
+  col = col / (1.0 + col * 0.12);
   col = pow(col, vec3(0.92));
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -308,7 +329,7 @@ function addRipple(q, strength = 1) {
   rips[ripIdx * 4] = q[0]; rips[ripIdx * 4 + 1] = q[1]; rips[ripIdx * 4 + 2] = q[2];
   rips[ripIdx * 4 + 3] = now();
   ripIdx = (ripIdx + 1) % 6;
-  wob = Math.min(wob + 0.6 * strength, 1.5);
+  wob = Math.min(wob + 0.8 * strength, 1.5);
 }
 
 // ---------- 터치 ----------
