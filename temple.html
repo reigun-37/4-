@@ -13,27 +13,31 @@
      끌어서 돌리기, 톡 = 빛 물결, 두 번 톡 = 곡 선택(시험) -->
 <style>
   html, body { margin: 0; height: 100%; background: #05050f; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .ui { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 7px; color: #e8ebf3; font-family: system-ui, -apple-system, sans-serif; font-size: 14px; transition: opacity .6s; }
   .ui.hide { opacity: 0; pointer-events: none; }
   .row { white-space: nowrap; max-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 10px; background: rgba(16, 16, 36, .6); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 6px 8px 6px 16px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   .row.on { border-color: rgba(255, 226, 170, .7); }
-  input[type=range] { flex: 1; min-width: 100px; width: min(40vw, 240px); accent-color: #e9dcc0; }
+  input[type=range] { flex: 1; min-width: 100px; width: min(28vmax, 240px); accent-color: #e9dcc0; }
   .num { width: 48px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
   button { font: inherit; color: #15161c; font-weight: 700; border: 0; border-radius: 999px; padding: 8px 14px; background: linear-gradient(180deg, #fff, #eceef2 45%, #c9cdd6 55%, #f4f5f8); }
   .hint { font-size: 11px; opacity: .5; text-align: center; padding: 0 16px; }
   .top { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; color: #fff; font-family: system-ui, sans-serif; font-size: 11px; opacity: .4; letter-spacing: 3px; pointer-events: none; }
   .toast { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); background: rgba(10, 10, 30, .85); color: #fff; padding: 12px 18px; border-radius: 12px; font-family: system-ui, sans-serif; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; text-align: center; }
   .cine { position: fixed; left: 0; right: 0; bottom: 16%; text-align: center; color: #fff; font-family: system-ui, sans-serif; pointer-events: none; opacity: 0; transition: opacity 1.2s; text-shadow: 0 0 18px rgba(0,0,0,.6); }
-  .cine b { display: block; font-size: clamp(20px, 4.5vw, 34px); letter-spacing: .12em; font-weight: 800; }
+  .cine b { display: block; font-size: clamp(20px, 4.5vmax, 34px); letter-spacing: .12em; font-weight: 800; }
   .cine span { display: block; margin-top: 8px; font-size: 14px; letter-spacing: .3em; opacity: .75; }
   .cine.dark b { color: #d9c2ff; }
   .cine.gold b { color: #fff4dc; text-shadow: 0 0 24px rgba(255, 220, 150, .9); }
   .err { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-family: system-ui, sans-serif; padding: 24px; text-align: center; }
-  @media (orientation: landscape) { .ui { left: auto; right: calc(16px + env(safe-area-inset-right)); bottom: 50%; transform: translateY(50%); width: 46vw; } .cine { right: 46vw; } }
+  /* 늘 가로 화면: 폰이 세로면 #stage를 통째로 눕힘 (전원 버튼 위, 6키 모드와 같은 방향) */
+  #stage { position: fixed; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
+  .ui { left: auto; right: 16px; bottom: 50%; transform: translateY(50%); width: 46%; }
+  .cine { right: 46%; }
 </style>
 </head>
 <body>
+<div id="stage">
 <canvas id="c"></canvas>
 <div class="top">TURNBEAT · TEMPLE TEST · <span id="fps"></span></div>
 <div class="cine" id="cine"><b></b><span></span></div>
@@ -57,6 +61,7 @@
   <div class="hint">끌어서 돌리기 · 톡 = 빛 물결 · 두 번 톡 = 곡 선택(시험)</div>
 </div>
 <div class="toast" id="toast"></div>
+</div>
 
 <script>
 'use strict';
@@ -545,11 +550,22 @@ function makeTex(name, file) {
 gl.useProgram(BG.p);
 gl.uniform3fv(BG.u.uSeeds, seedArr);
 
+// 화면 크기 (눕힌 화면 기준)
+const ROT = () => innerHeight > innerWidth;
+const VW = () => (ROT() ? innerHeight : innerWidth), VH = () => (ROT() ? innerWidth : innerHeight);
+// 손가락 자리 → 눕힌 화면 자리
+const local = (e) => (ROT() ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
+const stageEl = document.getElementById('stage');
+function placeStage() {
+  stageEl.style.width = VW() + 'px'; stageEl.style.height = VH() + 'px';
+  stageEl.style.transform = ROT() ? `translateX(${innerWidth}px) rotate(90deg)` : 'none';
+}
 let scale = 1;
 function resize() {
+  placeStage();
   const dpr = Math.min(window.devicePixelRatio || 1, 2) * scale;
-  canvas.width = Math.round(innerWidth * dpr);
-  canvas.height = Math.round(innerHeight * dpr);
+  canvas.width = Math.round(VW() * dpr);
+  canvas.height = Math.round(VH() * dpr);
   gl.viewport(0, 0, canvas.width, canvas.height);
 }
 addEventListener('resize', resize);
@@ -582,7 +598,7 @@ function axisAngle(ax, an) {
 const IMG = { w: 1340, h: 640, orb: [560, 338], orbR: 85 };
 const LAY = { zoom: 1, off: [0, 0], map: [1, 1, 0, 0] };
 function layout(k = 1) {
-  const W = innerWidth, H = innerHeight, m = Math.min(W, H);
+  const W = VW(), H = VH(), m = Math.min(W, H);
   const sc0 = Math.max(W / IMG.w, H / IMG.h), dw0 = IMG.w * sc0, dh0 = IMG.h * sc0;
   const ox0 = Math.min(0, Math.max(W - dw0, W / 2 - IMG.orb[0] * sc0)), oy0 = (H - dh0) / 2;
   const cx = ox0 + IMG.orb[0] * sc0, cy = oy0 + IMG.orb[1] * sc0;   // 구슬 화면 자리
@@ -604,8 +620,8 @@ let ripIdx = 0, wob = 0;
 const t0 = performance.now();
 const now = () => (performance.now() - t0) / 1000;
 function hitCore(x, y) {
-  const m = Math.min(innerWidth, innerHeight), o = offset();
-  const u = ((x - innerWidth / 2) / m - o[0]) * LAY.zoom, v = (-(y - innerHeight / 2) / m - o[1]) * LAY.zoom;
+  const m = Math.min(VW(), VH()), o = offset();
+  const u = ((x - VW() / 2) / m - o[0]) * LAY.zoom, v = (-(y - VH() / 2) / m - o[1]) * LAY.zoom;
   let rd = [u, v, -1.45];
   const l = Math.hypot(...rd); rd = rd.map((a) => a / l);
   const b = 4.3 * rd[2];
@@ -763,24 +779,26 @@ function setPurScene(p) {
 let drag = null, lastTap = 0, lastRipAt = 0, camX = 0; // camX = 끌 때 겹 그림이 살짝 움직임
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
-  drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false };
+  const L = local(e);
+  drag = { x: L.x, y: L.y, sx: L.x, sy: L.y, t: performance.now(), moved: false };
   vy = vp = 0;
-  const q = hitCore(e.clientX, e.clientY);
+  const q = hitCore(L.x, L.y);
   if (q) addRipple(q);
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!drag) return;
-  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-  drag.x = e.clientX; drag.y = e.clientY;
-  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
-  const k = 3.2 / Math.min(innerWidth, innerHeight);
+  const L = local(e);
+  const dx = L.x - drag.x, dy = L.y - drag.y;
+  drag.x = L.x; drag.y = L.y;
+  if (Math.hypot(L.x - drag.sx, L.y - drag.sy) > 8) drag.moved = true;
+  const k = 3.2 / Math.min(VW(), VH());
   vy = dx * k; vp = dy * k;
   yaw += vy; pitch = Math.max(-1.2, Math.min(1.2, pitch + vp));
   turn = null;
   camX = Math.max(-0.01, Math.min(0.01, camX - dx * 0.00004));
   const tm = performance.now();
   if (tm - lastRipAt > 140) {
-    const q = hitCore(e.clientX, e.clientY);
+    const q = hitCore(L.x, L.y);
     if (q) { addRipple(q, 0.35); lastRipAt = tm; }
   }
 });
@@ -788,7 +806,8 @@ canvas.addEventListener('pointerup', (e) => {
   if (!drag) return;
   const tap = !drag.moved && performance.now() - drag.t < 300;
   drag = null;
-  if (tap && hitCore(e.clientX, e.clientY) && !S.cut) {
+  const L = local(e);
+  if (tap && hitCore(L.x, L.y) && !S.cut) {
     const tm = performance.now();
     if (tm - lastTap < 350) { toast('곡 선택으로 이동해요 (시험 페이지라 실제로는 안 가요)'); lastTap = 0; } else lastTap = tm;
   }
