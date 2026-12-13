@@ -79,7 +79,7 @@ export function drawTimeline(cv, st) {
   g.lineWidth = 2;
   g.beginPath(); g.moveTo(0, py); g.lineTo(w, py); g.stroke();
 
-  if (!wave) {
+  if (!st.loaded) {
     g.fillStyle = '#6f7ea8';
     g.textAlign = 'center';
     g.font = '14px sans-serif';

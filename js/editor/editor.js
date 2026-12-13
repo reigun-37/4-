@@ -1,6 +1,6 @@
 // 채보 에디터 (Day 29: 에디터 1). editor.html에서 연다.
-// 지금 할 수 있는 것: 음악 파일 열기(이 기기 안에서만, 어디에도 올라가지 않음)·시험 비트, 재생·멈춤·느리게,
-// 파형과 박자선·마디선 보기, BPM·오프셋 맞추기, 박자 두드리기로 BPM 재기, 메트로놈, 곡 중간 BPM 바꾸기.
+// 지금 할 수 있는 것: 음악 파일 열기(이 기기 안에서만, 어디에도 올라가지 않음)·시험 비트, 재생·멈춤·느리게(음 높이 유지),
+// 파형(켜기/끄기, 기본 꺼짐)과 박자선·마디선 보기, BPM·오프셋 맞추기, 메트로놈, 곡 중간 BPM 바꾸기.
 // 노트 놓기·저장은 Day 30부터.
 
 import { config, VERSION } from '../config.js';
@@ -22,8 +22,7 @@ let wave = null;
 let zoom = E.zoom.default;
 let metro = false;
 let rateIdx = 0;
-let taps = [];
-let tapBpm = null;
+let showWave = E.showWave;
 
 $('ver').textContent = `TURNBEAT 채보 에디터 · ${VERSION}`;
 
@@ -46,7 +45,7 @@ $('fileIn').addEventListener('change', async (ev) => {
   try {
     const data = await f.arrayBuffer();
     const buf = await new Promise((ok, no) => audio.ctx.decodeAudioData(data, ok, no));
-    loadBuffer(buf, f.name);
+    loadBuffer(buf, f.name, f);
     $('hint').textContent = HINT;
   } catch (e) {
     info('이 파일은 열 수 없어요 (mp3·wav·m4a 파일인지 확인)');
@@ -60,8 +59,8 @@ $('testBtn').addEventListener('click', async () => {
   $('hint').textContent = `정답: BPM ${E.testBeat.bpm}, 오프셋 ${Math.round(E.testBeat.offsetSec * 1000)}ms`;
 });
 
-function loadBuffer(buf, name) {
-  player.setBuffer(buf);
+function loadBuffer(buf, name, blob = null) {
+  player.setBuffer(buf, blob);
   wave = makePeaks(buf, E.waveBlockSec);
   tempo = new Tempo(0, E.defaultBpm);
   info(`${name} · ${fmtTime(buf.duration)}`);
@@ -72,7 +71,7 @@ function loadBuffer(buf, name) {
 function info(t) { $('info').textContent = t; }
 const HINT = $('hint').textContent;
 
-// ---- 아래 탭 (BPM·오프셋 / 두드리기 / BPM 바꾸기) ----
+// ---- 아래 탭 (BPM·오프셋 / BPM 바꾸기). 나중에 분류 버튼(박자 맞추기·노트·기믹 등)으로 넓힘 ----
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('hide', p.id !== t.dataset.tab));
@@ -104,6 +103,12 @@ $('metroBtn').addEventListener('click', async () => {
   metro = !metro;
   $('metroBtn').classList.toggle('on', metro);
   resetMetro();
+});
+// 파형 켜기/끄기 (Day 29 보완, 기본 꺼짐)
+$('waveBtn').classList.toggle('on', showWave);
+$('waveBtn').addEventListener('click', () => {
+  showWave = !showWave;
+  $('waveBtn').classList.toggle('on', showWave);
 });
 function updatePlayBtn() {
   $('playBtn').textContent = player?.playing ? '❚❚' : '▶';
@@ -232,23 +237,6 @@ $('delPt').addEventListener('click', () => {
   syncInputs();
 });
 
-// ---- 박자 두드리기 ----
-$('tapBtn').addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  const now = performance.now() / 1000;
-  if (taps.length && now - taps[taps.length - 1] > E.tapResetSec) taps = [];
-  taps.push(now);
-  if (taps.length > E.tapMax) taps.shift();
-  if (taps.length >= 2) {
-    tapBpm = (60 * (taps.length - 1)) / (taps[taps.length - 1] - taps[0]);
-    $('tapText').textContent = `${tapBpm.toFixed(2)}  (${taps.length})`;
-    $('tapUse').disabled = false;
-  } else {
-    $('tapText').textContent = '…';
-  }
-});
-$('tapUse').addEventListener('click', () => { if (tapBpm) setBpm(tapBpm); });
-
 // ---- 메트로놈 (박자선마다 클릭, 마디 첫 박은 높은 소리) ----
 let nextBeat = 0;
 let clicks = [];
@@ -288,7 +276,7 @@ setInterval(() => {
 function frame() {
   const pos = player ? player.pos : 0;
   const dur = player ? player.duration : 0;
-  drawTimeline(cv, { pos, zoom, tempo, wave, duration: dur, playheadAt: E.playheadAt, beatsPerBar: BPB });
+  drawTimeline(cv, { pos, zoom, tempo, wave: showWave ? wave : null, loaded: !!wave, duration: dur, playheadAt: E.playheadAt, beatsPerBar: BPB });
   if (player?.buffer) {
     const b = tempo.secToBeat(pos);
     const fb = Math.floor(b + 1e-6);

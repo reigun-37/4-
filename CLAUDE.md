@@ -115,10 +115,10 @@ docs/versions.md      Day별 버전 목록 (Day 끝날 때 한 줄 추가)
 docs/issues.md        불편한 점 목록 (점검일·플레이 테스트에서 나온 것, 나중에 고칠 것) (Day 14)
 editor.html           채보 에디터 (Day 29~, 주소 /editor.html로만 엶). 새 버전 자동 불러오기는 이 파일 안 FILES 목록 (에디터 파일을 만들면 추가)
 css/editor.css        에디터 화면 (폰 세로: 위 타임라인·아래 조절판, 가로: 왼쪽·오른쪽)
-js/editor/editor.js   에디터 본체 (Day 29): 음악 열기·시험 비트, 재생·느리게, 끌어서 이동·두 손가락 확대, 아래 탭 3개(BPM·오프셋/두드리기/BPM 바꾸기), BPM·오프셋, 박자 두드리기, 메트로놈, 곡 중간 BPM 바꾸기
+js/editor/editor.js   에디터 본체 (Day 29): 음악 열기·시험 비트, 재생·느리게(음 높이 유지), 파형 켜기/끄기(기본 꺼짐), 끌어서 이동·두 손가락 확대, 아래 탭(BPM·오프셋/BPM 바꾸기), 메트로놈, 곡 중간 BPM 바꾸기
 js/editor/tempo.js    박자↔초 (offset + BPM 바뀌는 점 목록 bpms). Day 30에 게임 채보 읽기도 함께 씀
 js/editor/wave.js     파형 미리 계산
-js/editor/player.js   곡 재생 (오디오 시계 기준 위치, 속도)
+js/editor/player.js   곡 재생 (1배는 오디오 시계 기준, 느리게는 음 높이 유지하는 오디오 요소)
 js/editor/testbeat.js 시험 비트 만들기 (config.editor.testBeat의 정답 BPM·오프셋)
 js/editor/draw.js     에디터 타임라인 그리기 (아래→위로 흐름, 파형·박자선·마디선·BPM 바뀌는 점)
 fonts/                영문·숫자 글꼴 Orbitron(Day 21, OFL 라이선스 파일 포함). css의 TBDisplay 이름으로 로고·판정 글자·콤보·점수에만. 한글은 기본 글꼴

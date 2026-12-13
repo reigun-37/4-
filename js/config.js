@@ -77,14 +77,14 @@ export const config = {
   // gapMs 넘게 화면이 멈췄다 돌아오면 자동 일시정지
   pause: { holdMs: 0, countdownSec: 3, gapMs: 500 },
   // 채보 에디터 (Day 29, editor.html): 화면 1초당 px(zoom, 손가락 두 개 대신 ± 버튼으로 바꿈), 재생 위치 줄 높이(아래에서 비율),
-  //  느리게 재생 배율, 메트로놈 미리 예약 시간(초), 박자 두드리기(마지막 tapMax번 평균, tapResetSec초 쉬면 새로 셈),
+  //  느리게 재생 배율, 메트로놈 미리 예약 시간(초), 파형 처음에 보이기(showWave, 기본 꺼짐, ♩ 옆 〰 버튼),
   //  시험 비트(정답 BPM·오프셋을 일부러 기본값 120·0과 다르게), 파형 계산 칸 크기(초)
   editor: {
     zoom: { default: 220, min: 40, max: 1200, step: 1.4 },
     playheadAt: 0.22,
     rates: [1, 0.75, 0.5],
     metroLeadSec: 0.15,
-    tapMax: 16, tapResetSec: 2,
+    showWave: false,
     defaultBpm: 120,
     testBeat: { bpm: 128, offsetSec: 0.37, lengthSec: 40 },
     waveBlockSec: 0.004,
