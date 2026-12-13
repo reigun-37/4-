@@ -18,7 +18,7 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     this.drawSixEdge(layout, style);
     this.drawSixField(layout, color);
     this.drawSixKeys(layout, state.pressed);
-    this.drawSixJudgeLine(layout, style);
+    this.drawSixJudgeBoxes(layout, style, state);
     this.drawSpawn(layout, state.pulse);
     this.drawSixLongBodies(layout, color, state);
     this.drawSixNotes(layout, color, { ...state, notes: withLongTails(state.notes) });
@@ -65,15 +65,19 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     }
   }
 
-  drawSixJudgeLine(layout, style) {
+  // 판정 칸 (Day 13 보완): 선 하나 대신 레인마다 노트 크기에 맞춘 긴 네모 칸. 노트가 이 칸에 딱 겹칠 때 누르면 됨
+  //  칸 높이 = 노트 두께 × judgeBoxScale (data/layout6.json)
+  drawSixJudgeBoxes(layout, style, state) {
     const { ctx } = this;
-    const l = layout.lines.bottom;
-    ctx.lineWidth = style.lineWidth;
-    ctx.strokeStyle = style.color;
-    ctx.beginPath();
-    ctx.moveTo(l.x1, l.y1);
-    ctx.lineTo(l.x2, l.y2);
-    ctx.stroke();
+    const h = state.noteThickness * style.judgeBoxScale;
+    ctx.lineWidth = style.lineWidth * 0.7;
+    for (const k of layout.keys) {
+      const x = k.x + 3, w = k.w - 6, y = layout.judgeY - h / 2;
+      ctx.fillStyle = hexA(style.color, 0.12);
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = style.color;
+      ctx.strokeRect(x, y, w, h);
+    }
   }
 
   // 노트: 판정선 위 레인 구간을 소실점 쪽으로 줄여 그린 납작한 막대 (4면과 같은 원근)

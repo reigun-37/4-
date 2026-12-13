@@ -10,5 +10,6 @@
   "lineWidth": 3,
   "edgeMargin": 16,
   "spawnRadius": 0.06,
-  "edgeBar": 6
+  "edgeBar": 6,
+  "judgeBoxScale": 1.6
 }
