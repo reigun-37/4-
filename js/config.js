@@ -111,7 +111,7 @@ export const config = {
     gimmicks: {
       speed:       { ko: '변속', color: '#ffa53c', params: [{ key: 'x', opts: [0.25, 0.5, 0.75, 1.5, 2, 3, 4], unit: '배', def: 2 }] },
       stop:        { ko: '정지', color: '#7fd8ff', params: [] },
-      warp:        { ko: '워프', color: '#c77dff', params: [{ key: 'grid', opts: [4, 8, 12, 16], unit: '비트마다', def: 8 }, { key: 'hold', opts: [50, 70, 90], unit: '% 멈춤', def: 70 }] },
+      warp:        { ko: '워프', color: '#c77dff', params: [{ key: 'grid', opts: [4, 8, 12, 16], unit: '비트마다', def: 8 }, { key: 'hold', opts: [10, 20, 30, 40, 50, 60, 70, 80, 90], unit: '% 멈춤', def: 70 }] },
       vanish:      { ko: '배니시', color: '#ff5c7a', params: [{ key: 'at', opts: [25, 50, 75], unit: '% 지점에서 사라짐', def: 50 }] },
       appear:      { ko: '어페어', color: '#39ff88', params: [{ key: 'at', opts: [25, 50, 75], unit: '% 지점에서 나타남', def: 50 }] },
       perspective: { ko: '원근 변화', color: '#ffe600', params: [{ key: 'tilt', opts: [-50, -25, 25, 50], unit: '% 기울기', def: 25 }] },
