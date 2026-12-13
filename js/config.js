@@ -112,12 +112,12 @@ export const config = {
     //  정지는 마디마다 첫 박에서 stopBeats박 멈춤 (Day 37)
     gimTest: { bpm: 120, bars: 16, from: 5, to: 12, step: 0.5, stopBeats: 1 },
     gimmicks: {
-      speed:       { ko: '변속', color: '#ffa53c', params: [{ key: 'x', opts: [0.25, 0.5, 0.75, 1.5, 2, 3, 4], unit: '배', def: 2 }] },
+      speed:       { ko: '변속', color: '#ffa53c', params: [{ key: 'x', opts: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3.0, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 4.0], unit: '배', def: 2 }] },
       stop:        { ko: '정지', color: '#7fd8ff', params: [] },
       warp:        { ko: '워프', color: '#c77dff', params: [{ key: 'grid', opts: [4, 8, 12, 16], unit: '비트마다', def: 8 }, { key: 'hold', opts: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], unit: '% 멈춤', def: 70 }] },
       vanish:      { ko: '배니시', color: '#ff5c7a', params: [{ key: 'at', opts: [10, 20, 30, 40, 50, 60, 70, 80, 90], unit: '% 지점에서 사라짐', def: 50 }] },
       appear:      { ko: '어페어', color: '#39ff88', params: [{ key: 'at', opts: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95], unit: '% 지점에서 나타남', def: 50 }] },
-      perspective: { ko: '원근 변화', color: '#ffe600', params: [{ key: 'tilt', opts: [-50, -25, 25, 50], unit: '% 기울기', def: 25 }] },
+      perspective: { ko: '원근 변화', color: '#ffe600', params: [{ key: 'tilt', opts: [-100, -90, -80, -70, -60, -50, -40, -30, -20, -10, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100], unit: '% 기울기', def: 30 }] },
       swap:        { ko: '레인 교환', color: '#ff2bd6', params: [{ key: 'side', opts: ['all', 'bottom', 'top', 'left', 'right'], unit: '', def: 'all' }, { key: 'how', opts: ['flip', 'random'], unit: '', def: 'flip' }] },
     },
   },
