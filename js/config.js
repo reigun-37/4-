@@ -39,8 +39,13 @@ export const config = {
   // 연습 모드 (Day 27): 구간은 마디 단위 (1마디 = beatsPerBar박). 구간 고르기 « » 버튼은 bigStep마디씩
   practice: { beatsPerBar: 4, bigStep: 4 },
   tutorial: { freezeAt: 0.5, four: 'songs/tutorial/tutorial-4.json', six: 'songs/tutorial/tutorial-6.json' },
-  // 화면 테마 파일 (Day 19): 색·빛 번짐·별. 면 색은 layout.json 대신 여기 테마 색을 씀
-  themeFile: 'data/themes.json',
+  // 화면 색 (Day 53): 테마 3개(data/themes.json)를 없애고 하나로. 4면은 유리 그림(js/render/glass.js)이라 면 색을 안 씀
+  //  glow: 빛 번짐 크기(px, 설정에서 끄면 0) / 아래는 가로 6키(Day 54에 새 그림으로 바꾸기 전까지)와 에디터가 쓰는 옛 색(예전 테마 a)
+  look: {
+    id: 'temple', glow: 16, background: ['#05010d', '#0a0420'], stars: 0, sun: null, center: '#00f0ff',
+    sides: { top: '#ff2bd6', bottom: '#00f0ff', left: '#ffe600', right: '#39ff88' },
+    six: ['#00f0ff', '#ff2bd6'],
+  },
   // 메트로놈 클릭 (채보에 "metronome": true일 때). 마디 첫 박(4박마다)은 높은 소리
   metronome: { freq: 1200, accentFreq: 1800, durationSec: 0.03, volume: 0.15, beatsPerBar: 4 },
   // 점수 만점. 점수 = 만점 × (판정 비율의 합 ÷ 전체 노트 수), 마지막에 반올림 → 전부 Perfect면 정확히 만점

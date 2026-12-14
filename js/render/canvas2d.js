@@ -1,5 +1,8 @@
 // Canvas 2D 렌더러. 화면 그리기만 담당하고 게임 로직은 모른다.
 // 나중에 WebGL로 바꿀 때는 같은 메서드를 가진 다른 렌더러를 만들어 바꿔 끼운다.
+// Day 53: 4면은 「무너진 신전의 신성한 구」 그림 (하얀 유리 판정선, 금빛 유리 노트, 가운데 구). 유리 그리기 도구는 glass.js
+//  (가로 6키는 canvas2d-six.js가 따로 그림. Day 54에 바꿈)
+import { glassBar, longTube, laserBand, judgeTube, hitGlow } from './glass.js';
 
 export class Canvas2DRenderer {
   constructor(canvas) {
@@ -25,28 +28,25 @@ export class Canvas2DRenderer {
   draw(state) {
     const { ctx, width: w, height: h } = this;
     const { layout, style } = state;
-    ctx.fillStyle = '#0b0d14';
+    ctx.fillStyle = '#04040c'; // 밤하늘보다 어두운 바탕 (Day 53)
     ctx.fillRect(0, 0, w, h);
     if (!layout) {
       if (state.fatal) this.drawFatal(state.fatal, state.version, w, h);
       return;
     }
-    this.glow = state.theme && state.glowOn ? state.theme.glow : 0; // 빛 번짐 (Day 19 테마)
+    this.glow = state.look && state.glowOn ? state.look.glow : 0; // 빛 번짐 (설정)
+    this.time = performance.now() / 1000; // 유리 속 물결 빛이 일렁이는 시각
     // 원근 변화 (Day 39): 노트·원근선·가운데 원은 옮긴 소실점(state.vp)으로. 판정선·누르는 칸·글자는 그대로
     // 레인 교환 (Day 40): 키·노트는 옮긴 배치(state.swapLayout)로
     const sw = state.swapLayout ?? layout;
     const fl = state.vp ? { ...sw, center: { ...sw.center, x: state.vp.x, y: state.vp.y } } : sw;
 
-    if (state.theme) this.drawBackground(state.theme, w, h, fl.center);
-    if (state.theme?.rings) this.drawRings(fl, state);
-    this.drawEdgeBars(style, w, h);
     if (state.laneStripes) this.drawLaneStripes(fl);
     if (state.laneLights) this.drawLaneLights(fl, style, state.notes);
     this.drawGuides(fl, style);
     this.drawKeys(sw, state.pressed);
-    this.drawLaneTicks(layout);
     this.drawJudgeLines(layout, style);
-    this.drawSpawn(fl, state.pulse, state.theme?.center);
+    this.drawOrb(fl, state);
     this.drawLongBodies(fl, style, state);
     this.drawNotes(fl, style, { ...state, notes: withLongTails(state.notes) });
     this.drawLasers(fl, style, state);
@@ -71,29 +71,10 @@ export class Canvas2DRenderer {
     ctx.fillText(version, w / 2, h / 2 + size * 0.07);
   }
 
-  // 화면 가장자리 색 띠: 각 면이 모서리까지 닿고, 모서리는 대각선으로 나눈다
-  drawEdgeBars(style, w, h) {
-    const { ctx } = this;
-    const t = style.edgeBar;
-    const c = style.colors;
-    const poly = (color, pts) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(pts[0], pts[1]);
-      for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
-      ctx.closePath();
-      ctx.fill();
-    };
-    poly(c.top,    [0, 0, w, 0, w - t, t, t, t]);
-    poly(c.bottom, [0, h, w, h, w - t, h - t, t, h - t]);
-    poly(c.left,   [0, 0, t, t, t, h - t, 0, h]);
-    poly(c.right,  [w, 0, w - t, t, w - t, h - t, w, h]);
-  }
-
   // 바닥 줄무늬 (설정): 레인을 하나 걸러 아주 연하게 칠함
   drawLaneStripes(layout) {
     const { ctx } = this;
-    ctx.fillStyle = 'rgba(255,255,255,0.045)';
+    ctx.fillStyle = 'rgba(255,214,150,0.05)'; // 금빛 (Day 50 결정)
     for (const side of Object.keys(layout.lanes)) {
       layout.lanes[side].forEach((_, i) => {
         if (i % 2 === 1) fillWedge(ctx, layout, side, i);
@@ -101,38 +82,29 @@ export class Canvas2DRenderer {
     }
   }
 
-  // 노트 레인 빛 (설정): 노트가 날아가는 레인을 그 면 색으로 은은하게 밝힘 (가까워질수록 진하게)
+  // 노트 레인 빛 (설정): 노트가 날아가는 레인을 금빛으로 은은하게 밝힘 (가까워질수록 진하게). 모서리·함정 노트는 뺌
   drawLaneLights(layout, style, notes) {
     const { ctx } = this;
     for (const n of notes) {
       const key = layout.keys[n.key];
-      if (!key) continue;
+      if (!key || key.lanes.length > 1 || n.trap) continue;
       for (const { side, lane } of key.lanes) {
-        ctx.fillStyle = hexA(style.colors[side], (0.04 + 0.12 * n.t) * n.fade * (n.headFade ?? 1));
+        ctx.fillStyle = `rgba(255,214,150,${(0.04 + 0.12 * Math.min(1, n.t)) * n.fade * (n.headFade ?? 1)})`;
         fillWedge(ctx, layout, side, lane);
       }
     }
   }
 
-  // 원근선: 중앙에서 각 면 판정선 위의 레인 경계로 뻗는 연한 선 (맨 끝 두 줄은 모서리에서 겹쳐 보기 힘들어 뺌)
-  drawGuides(layout, style) {
+  // 원근선 (Day 53): 가운데에서 네 모서리로 아주 연한 선 4개 (깊이감만)
+  drawGuides(layout) {
     const { ctx } = this;
     const { x: cx, y: cy } = layout.center;
-    const { xs, ys } = layout.grid;
     const ln = layout.lines;
-    const ends = {
-      top: xs.slice(1, -1).map((x) => [x, ln.top.y1]),
-      bottom: xs.slice(1, -1).map((x) => [x, ln.bottom.y1]),
-      left: ys.slice(1, -1).map((y) => [ln.left.x1, y]),
-      right: ys.slice(1, -1).map((y) => [ln.right.x1, y]),
-    };
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
     ctx.lineWidth = 1;
-    for (const side of Object.keys(ends)) {
-      ctx.strokeStyle = hexA(style.colors[side], 0.22);
-      ctx.beginPath();
-      for (const [x, y] of ends[side]) { ctx.moveTo(cx, cy); ctx.lineTo(x, y); }
-      ctx.stroke();
-    }
+    ctx.beginPath();
+    for (const [x, y] of [[ln.left.x1, ln.top.y1], [ln.right.x1, ln.top.y1], [ln.left.x1, ln.bottom.y1], [ln.right.x1, ln.bottom.y1]]) { ctx.moveTo(cx, cy); ctx.lineTo(x, y); }
+    ctx.stroke();
   }
 
   // 키(터치 칸): 평소엔 보이지 않고, 누를 때만 잠깐 밝아짐
@@ -148,36 +120,57 @@ export class Canvas2DRenderer {
     }
   }
 
-  // 레인 구분: 판정선 바깥쪽 키 줄 안에 짧고 연한 선
-  drawLaneTicks(layout) {
+  // 판정선 굵기 (Day 53): 짧은 변의 2%, 최소 7
+  tubeTh(layout) { return Math.max(7, Math.min(layout.width, layout.height) * 0.02); }
+
+  // 판정선 4개 (Day 53): 하얀 유리 관. 서로 만나는 점(모서리 교차점)까지. 레인 경계는 작은 점
+  drawJudgeLines(layout) {
     const { ctx } = this;
-    const { L, T, R, B } = layout.frame;
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    const { xs, ys } = layout.grid;
-    const d = layout.lanes.bottom[1].h; // 누르는 칸 깊이
-    for (const x of xs.slice(1, -1)) { ctx.moveTo(x, B - d); ctx.lineTo(x, B); ctx.moveTo(x, T); ctx.lineTo(x, T + d); }
-    for (const y of ys.slice(1, -1)) { ctx.moveTo(L, y); ctx.lineTo(L + d, y); ctx.moveTo(R - d, y); ctx.lineTo(R, y); }
-    ctx.stroke();
+    const th = this.tubeTh(layout);
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      const l = layout.lines[side];
+      judgeTube(ctx, { x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }, th);
+    }
+    const { xs, ys } = layout.grid, ln = layout.lines;
+    ctx.fillStyle = 'rgba(255,255,255,.35)';
+    const dot = (x, y) => { ctx.beginPath(); ctx.arc(x, y, th * 0.16, 0, Math.PI * 2); ctx.fill(); };
+    for (const x of xs.slice(1, -1)) if (x > ln.top.x1 && x < ln.top.x2) { dot(x, ln.top.y1); dot(x, ln.bottom.y1); }
+    for (const y of ys.slice(1, -1)) if (y > ln.left.y1 && y < ln.left.y2) { dot(ln.left.x1, y); dot(ln.right.x1, y); }
   }
 
-  // 판정선 4개: 서로 만나는 점(모서리 교차점)까지만 그림
-  drawJudgeLines(layout, style) {
+  // 가운데 구 (Day 53): 지금 진행 상태의 구 그림(state.orb = assets/orb의 이름, 없으면 빛만). 일시정지 버튼 자리
+  //  반지름 = 짧은 변 × 0.036 (최소 15, Day 50 시험과 같음). 누르면(pulse) 빛 고리가 퍼짐
+  drawOrb(layout, state) {
     const { ctx } = this;
-    ctx.lineWidth = style.lineWidth;
-    ctx.lineCap = 'butt';
-    for (const side of ['left', 'right', 'top', 'bottom']) {
-      const l = layout.lines[side];
-      ctx.strokeStyle = style.colors[side];
-      ctx.shadowColor = style.colors[side];
-      ctx.shadowBlur = this.glow;
+    const { x, y } = layout.center;
+    const r = Math.max(15, Math.min(layout.width, layout.height) * 0.036);
+    // 뒤에 은은한 금빛
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
+    g.addColorStop(0, `rgba(255,232,190,${state.orb ? 0.22 : 0.5})`); g.addColorStop(1, 'rgba(255,214,150,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = g; ctx.fillRect(x - r * 3, y - r * 3, r * 6, r * 6);
+    if (!state.orb) { // 조각이 아직 0~1개: 구 없이 빛 한 점
+      const c = ctx.createRadialGradient(x, y, 0, x, y, r * 0.8);
+      c.addColorStop(0, 'rgba(255,252,240,.95)'); c.addColorStop(1, 'rgba(255,230,180,0)');
+      ctx.fillStyle = c; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    ctx.restore();
+    if (state.orb) {
+      const im = this.orbImage(state.orb);
+      if (im.complete && im.naturalWidth) { const S = r / 0.3; ctx.drawImage(im, x - S, y - S, S * 2, S * 2); } // 그림 속 구 반지름 = 그림의 0.3
+    }
+    if (state.pulse > 0) {
+      ctx.strokeStyle = `rgba(255,236,190,${state.pulse * 0.7})`;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(l.x1, l.y1);
-      ctx.lineTo(l.x2, l.y2);
+      ctx.arc(x, y, r * (1 + (1 - state.pulse) * 2), 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.shadowBlur = 0;
+  }
+  orbImage(name) {
+    this.orbs ??= {};
+    if (!this.orbs[name]) { const im = new Image(); im.src = `assets/orb/${name}.png`; this.orbs[name] = im; }
+    return this.orbs[name];
   }
 
   // 테마 바탕 (Day 19): 그라데이션 + 별 + 가운데 은은한 빛. 크기나 테마가 바뀔 때만 다시 만들어 두고 매 프레임 붙여 넣음
@@ -216,99 +209,41 @@ export class Canvas2DRenderer {
     this.ctx.drawImage(this.bgCanvas, 0, 0, w, h);
   }
 
-  // 원근 네모 줄 (Day 19 테마 rings): 판정선 네모를 가운데 쪽으로 줄인 연한 네모 몇 개 (깊이감)
-  drawRings(layout, state) {
-    const { ctx } = this;
+  // 노트의 막대 점들 (Day 53): 판정선 위 레인 구간을 중앙(소실점) 쪽으로 원근 축소. 진행도 t에서 크기 비율 s = scaleAt(t)
+  //  보통 노트는 양 끝을 레인 폭의 14%씩 띄운 막대, 모서리 키 노트는 두 면 끝 레인을 이은 ㄱ·ㄴ 꺾인 막대 하나
+  notePts(layout, key, s, gap = 0.14) {
     const { x: cx, y: cy } = layout.center;
-    const { L, T, R, B } = { L: layout.lines.left.x1, T: layout.lines.top.y1, R: layout.lines.right.x1, B: layout.lines.bottom.y1 };
-    ctx.strokeStyle = hexA(state.theme.center, state.theme.rings);
-    ctx.lineWidth = 1;
-    for (let k = 1; k < 6; k++) {
-      const s = scaleAt(k / 6, state.perspectiveDepth);
-      ctx.strokeRect(cx + (L - cx) * s, cy + (T - cy) * s, (R - L) * s, (B - T) * s);
+    const p = (q) => ({ x: cx + (q.x - cx) * s, y: cy + (q.y - cy) * s });
+    if (key.lanes.length > 1) {
+      const cp = cornerPoint(layout, key.id);
+      const far = ({ side, lane }) => { const { a, b } = laneSegment(layout, side, lane); return Math.hypot(a.x - cp.x, a.y - cp.y) > Math.hypot(b.x - cp.x, b.y - cp.y) ? a : b; };
+      return [p(far(key.lanes[0])), p(cp), p(far(key.lanes[1]))];
     }
+    const { side, lane } = key.lanes[0];
+    const { a, b } = laneSegment(layout, side, lane);
+    const g = gap; // 이웃 노트와 틈 + 둥근 끝 자리
+    return [p({ x: a.x + (b.x - a.x) * g, y: a.y + (b.y - a.y) * g }), p({ x: b.x - (b.x - a.x) * g, y: b.y - (b.y - a.y) * g })];
   }
 
-  // 노트: 레인의 판정선 구간을 중앙(소실점) 쪽으로 원근 축소해서 그린다.
-  // 진행도 t에서 크기 비율 s = 1 / (1 + D·(1-t)) (D = 원근 깊이). 중앙에서 작게 → 판정선에서 원래 크기.
-  // 모서리 키 노트는 두 면의 끝 레인을 이어 ㄱ·ㄴ 모양 하나로 그린다.
+  // 노트 (Day 53): 금빛이 비치는 하얀 유리 막대. 함정은 보랏빛 어두운 유리. 롱노트 꼬리(size < 1)는 0.7배 막대
   drawNotes(layout, style, state) {
     const { ctx } = this;
-    const { x: cx, y: cy } = layout.center;
     const D = state.perspectiveDepth;
-    for (const n0 of state.notes) {
-      const key = layout.keys[n0.key];
+    for (const n of state.notes) {
+      const key = layout.keys[n.key];
       if (!key) continue;
       // 배니시·어페어 (Day 38): 롱노트 머리는 headFade만큼 (0이면 안 그림)
-      const n = n0.headFade == null ? n0 : { ...n0, fade: n0.fade * n0.headFade };
-      if (n.fade <= 0) continue;
+      const fade = n.fade * (n.headFade ?? 1);
+      if (fade <= 0) continue;
       const s = scaleAt(n.t, D);
-      const p = (q) => ({ x: cx + (q.x - cx) * s, y: cy + (q.y - cy) * s });
-      const th = state.noteThickness * s * (n.size ?? 1);
-      const gap = 3 * s; // 이웃 레인과 살짝 띄우기
-      const corner = key.lanes.length > 1;
-      const center = []; // 흰 중심선용 점들
-      for (const { side, lane } of key.lanes) {
-        let { a, b } = laneSegment(layout, side, lane);
-        // 모서리 노트: 교차점 쪽 끝은 두께 절반만큼 늘려 ㄱ·ㄴ 꺾임을 메우고, 반대쪽 끝만 띄움
-        const along = side === 'top' || side === 'bottom' ? [1, 0] : [0, 1];
-        const cornerPt = corner ? cornerPoint(layout, key.id) : null;
-        a = p(a); b = p(b);
-        const ext = (pt, sign) => ({ x: pt.x + along[0] * sign, y: pt.y + along[1] * sign });
-        const aIsCorner = cornerPt && Math.hypot(a.x - p(cornerPt).x, a.y - p(cornerPt).y) < 0.5;
-        const bIsCorner = cornerPt && !aIsCorner;
-        a = ext(a, aIsCorner ? -th / 2 : gap);
-        b = ext(b, bIsCorner ? th / 2 : -gap);
-        const out = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[side];
-        const h = th / 2;
-        const col = n.trap ?? style.colors[side]; // 함정(Day 41)은 함정 색
-        ctx.fillStyle = hexA(col, 0.95 * n.fade);
-        ctx.shadowColor = col;
-        ctx.shadowBlur = this.glow * s * n.fade;
-        ctx.beginPath();
-        ctx.moveTo(a.x - out[0] * h, a.y - out[1] * h);
-        ctx.lineTo(b.x - out[0] * h, b.y - out[1] * h);
-        ctx.lineTo(b.x + out[0] * h, b.y + out[1] * h);
-        ctx.lineTo(a.x + out[0] * h, a.y + out[1] * h);
-        ctx.closePath();
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        // 레이저 노트 (Day 43): 하얀 빛 테두리
-        if (n.laser) {
-          ctx.strokeStyle = `rgba(255,255,255,${0.95 * n.fade})`;
-          ctx.lineWidth = Math.max(1.5, 2.5 * s);
-          ctx.shadowColor = '#ffffff';
-          ctx.shadowBlur = Math.max(4, this.glow) * s * n.fade;
-          ctx.stroke();
-          ctx.shadowBlur = 0;
-        }
-        center.push([a, b]);
-      }
-      // 흰 중심선 (모서리 노트는 꺾인 한 줄로 이어져 하나의 노트로 보이게)
-      ctx.strokeStyle = `rgba(255,255,255,${0.85 * n.fade})`;
-      ctx.lineWidth = Math.max(1, 2 * s);
-      ctx.lineJoin = 'miter';
-      ctx.beginPath();
-      if (corner) {
-        const cp = p(cornerPoint(layout, key.id));
-        const far = (seg) => (Math.hypot(seg[0].x - cp.x, seg[0].y - cp.y) > Math.hypot(seg[1].x - cp.x, seg[1].y - cp.y) ? seg[0] : seg[1]);
-        const f1 = far(center[0]), f2 = far(center[1]);
-        ctx.moveTo(f1.x, f1.y); ctx.lineTo(cp.x, cp.y); ctx.lineTo(f2.x, f2.y);
-      } else {
-        ctx.moveTo(center[0][0].x, center[0][0].y); ctx.lineTo(center[0][1].x, center[0][1].y);
-      }
-      ctx.stroke();
-      // 함정 (Day 41): 가운데에 흰 X (모서리 노트는 꺾이는 점에)
-      if (n.trap) {
-        const m = corner ? p(cornerPoint(layout, key.id)) : { x: (center[0][0].x + center[0][1].x) / 2, y: (center[0][0].y + center[0][1].y) / 2 };
-        drawX(ctx, m, Math.max(5, th * 0.9), Math.max(1.5, 2.5 * s), n.fade);
-      }
+      const tail = (n.size ?? 1) < 1;
+      const th = state.noteThickness * s * (tail ? 0.7 : 1);
+      glassBar(ctx, this.notePts(layout, key, s), th, n.trap ? 'trap' : 'tap', fade * (tail ? 0.85 : 1), this.time);
     }
   }
 
-  // 롱노트 몸통 (Day 8): 머리(t)와 꼬리(tEnd) 사이를 레인 모양 그대로 반투명 띠로 칠한다.
-  // 원근 때문에 중앙 쪽(꼬리)은 좁고 판정선 쪽(머리)은 넓은 사다리꼴이 된다.
-  // 모서리 롱노트는 두 면의 사다리꼴이 대각선에서 만나 ㄱ·ㄴ 모양 띠가 된다.
+  // 롱노트 몸통 (Day 53): 머리(t)와 꼬리(tEnd) 사이를 속에 빛이 흐르는 유리 관으로 (원근 때문에 꼬리 쪽이 좁은 사다리꼴)
+  //  모서리 롱노트는 두 면 끝 레인에 관 두 개가 꼭짓점에서 만나 ㄱ·ㄴ 모양
   drawLongBodies(layout, style, state) {
     const { ctx } = this;
     const { x: cx, y: cy } = layout.center;
@@ -322,72 +257,39 @@ export class Canvas2DRenderer {
       if (bt <= bte) continue;
       const sh = scaleAt(bt, D), st = scaleAt(bte, D);
       const p = (q, s) => ({ x: cx + (q.x - cx) * s, y: cy + (q.y - cy) * s });
-      const corner = key.lanes.length > 1;
-      const cp = corner ? cornerPoint(layout, key.id) : null;
-      const alpha = state.longBodyAlpha * n.fade * (n.holding ? 1.5 : 1);
       for (const { side, lane } of key.lanes) {
         const { a, b } = laneSegment(layout, side, lane);
-        const along = side === 'top' || side === 'bottom' ? [1, 0] : [0, 1];
-        // 이웃 레인과 살짝 띄우기 (모서리 노트의 교차점 쪽은 띄우지 않음)
-        const isCp = (q) => cp && Math.hypot(q.x - cp.x, q.y - cp.y) < 0.5;
-        const inset = (q, sign, s) => (isCp(q) ? p(q, s) : { x: p(q, s).x + along[0] * sign * 3 * s, y: p(q, s).y + along[1] * sign * 3 * s });
-        ctx.fillStyle = hexA(style.colors[side], alpha);
-        ctx.beginPath();
-        const h1 = inset(a, 1, sh), h2 = inset(b, -1, sh), t2 = inset(b, -1, st), t1 = inset(a, 1, st);
-        ctx.moveTo(h1.x, h1.y); ctx.lineTo(h2.x, h2.y); ctx.lineTo(t2.x, t2.y); ctx.lineTo(t1.x, t1.y);
-        ctx.closePath();
-        ctx.fill();
+        longTube(ctx, p(a, sh), p(b, sh), p(b, st), p(a, st), !!n.holding, this.time, n.fade);
       }
     }
   }
 
-  // 레이저 발사 (Day 43): 맞힌 레인의 판정선에서 반대편(상↔하, 좌↔우) 같은 번호 레인의 판정선까지 곧은 빛줄기
+  // 레이저 발사 (Day 43, Day 53 유리): 맞힌 레인의 판정선에서 반대편(상↔하, 좌↔우) 같은 번호 레인의 판정선까지
+  //  롱노트와 같은 모양(머리 막대 + 빛이 흐르는 관 + 꼬리 막대)이 진한 빛 바탕 위에
   drawLasers(layout, style, state) {
     if (!state.lasers?.length) return;
-    const { ctx } = this;
     const opp = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
     for (const l of state.lasers) {
       const key = layout.keys[l.key];
       if (!key || key.lanes.length !== 1) continue;
       const { side, lane } = key.lanes[0];
       const s1 = laneSegment(layout, side, lane), s2 = laneSegment(layout, opp[side], lane);
-      const col = style.colors[side];
-      ctx.fillStyle = hexA(col, l.a);
-      ctx.shadowColor = col;
-      ctx.shadowBlur = Math.max(8, this.glow * 2) * l.a;
-      ctx.beginPath();
-      ctx.moveTo(s1.a.x, s1.a.y); ctx.lineTo(s1.b.x, s1.b.y); ctx.lineTo(s2.b.x, s2.b.y); ctx.lineTo(s2.a.x, s2.a.y);
-      ctx.closePath();
-      ctx.fill();
-      // 가운데 흰 심
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = `rgba(255,255,255,${l.a})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo((s1.a.x + s1.b.x) / 2, (s1.a.y + s1.b.y) / 2);
-      ctx.lineTo((s2.a.x + s2.b.x) / 2, (s2.a.y + s2.b.y) / 2);
-      ctx.stroke();
+      laserBand(this.ctx, s1.a, s1.b, s2.a, s2.b, state.noteThickness, l.a, this.time);
     }
-    ctx.restore();
   }
 
-  // 맞힌 노트 번쩍임: 판정선 위에 그 노트 모양을 면 색으로 두껍게 그렸다가 빠르게 사라짐
+  // 맞힌 노트 (Day 53): 판정선 유리 속이 그 노트 모양으로 환하게 차올랐다가 사라짐
   drawFlashes(layout, style, state) {
     if (!state.flashes || !state.flashes.length) return;
-    const { ctx } = this;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    const th = this.tubeTh(layout);
     for (const f of state.flashes) {
-      const grow = 1 + (1 - f.a) * 1.5; // 사라지면서 조금 두꺼워짐
-      this.drawNotes(layout, style, {
-        ...state,
-        notes: [{ key: f.key, t: 1, fade: f.a * 0.9 }],
-        noteThickness: state.noteThickness * 1.6 * grow,
-      });
+      const key = layout.keys[f.key];
+      if (!key) continue;
+      const pts = this.notePts(layout, key, 1, 0);
+      const segs = [];
+      for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i], pts[i + 1]]);
+      hitGlow(this.ctx, segs, th, f.a);
     }
-    ctx.restore();
   }
 
   // 중앙 생성 영역 (터치하면 퍼지는 원)
@@ -494,8 +396,8 @@ export class Canvas2DRenderer {
     const w = layout.width, h = layout.height;
     const size = Math.min(w, h);
     const wide = w > h;
-    const accent = state.theme?.sides?.bottom ?? '#00f0ff';
-    const accent2 = state.theme?.sides?.top ?? '#ff2bd6';
+    const accent = state.look?.sides?.bottom ?? '#00f0ff';
+    const accent2 = state.look?.sides?.top ?? '#ff2bd6';
     const font = (px, bold = false, disp = false) => `${bold ? 'bold ' : ''}${Math.round(px)}px ${disp ? "'TBDisplay', " : ''}system-ui, sans-serif`;
     const FAIL = '#ff5a6e';
     ctx.fillStyle = 'rgba(0,0,0,0.8)';
@@ -605,7 +507,7 @@ export class Canvas2DRenderer {
     const w = layout.width, h = layout.height;
     const size = Math.min(w, h);
     const wide = w > h;
-    const accent = state.theme?.sides?.bottom ?? '#00f0ff';
+    const accent = state.look?.sides?.bottom ?? '#00f0ff';
     ctx.fillStyle = g.end ? 'rgba(0,0,0,0.8)' : 'rgba(0,0,0,0.45)';
     ctx.fillRect(0, 0, w, h);
     ctx.textAlign = 'center';
@@ -641,7 +543,7 @@ export class Canvas2DRenderer {
   drawPause(layout, state) {
     const { ctx } = this;
     const size = Math.min(layout.width, layout.height);
-    const accent = state.theme?.sides?.bottom ?? '#00f0ff';
+    const accent = state.look?.sides?.bottom ?? '#00f0ff';
     const tg = state.pauseTarget;
     if (tg) {
       if (tg.button) {

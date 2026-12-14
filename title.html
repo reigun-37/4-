@@ -82,8 +82,11 @@ const ORB = new Image();
   const ph = Q.get('phase'), pur = +Q.get('pur') || 0;
   let n;
   if (ph === '1') n = pur >= 1 ? 'full' : 'pur-' + String(Math.min(90, Math.floor(pur * 10) * 10)).padStart(3, '0');
-  else n = 'shard-' + String(Math.min(20, Math.max(2, Math.round((Q.has('count') ? +Q.get('count') : 6) / 2) * 2))).padStart(2, '0');
-  ORB.src = 'assets/orb/' + n + '.png';
+  else {
+    const c = Q.has('count') ? +Q.get('count') : 6;
+    n = c < 2 ? null : 'shard-' + String(Math.min(20, Math.floor(c / 2) * 2)).padStart(2, '0'); // 조각 0~1개면 구 없이 빛만 (Day 53)
+  }
+  if (n) ORB.src = 'assets/orb/' + n + '.png';
 }
 let go = null, prev = performance.now();
 function frame(now) {

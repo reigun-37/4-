@@ -92,12 +92,9 @@ function colorOf(n, ci) {
     const lay6 = await readJson(layoutFiles.six);
     if (Number.isInteger(lay6.lanes)) sixLanes = lay6.lanes;
   } catch (e) { /* 기본값 */ }
-  try {
-    const th = await readJson(config.themeFile);
-    const t = th.themes?.a;
-    if (t?.sides) sideColor = t.sides;
-    if (t?.six) sixColors = t.six;
-  } catch (e) { /* 기본값 */ }
+  // 면 색 (Day 53: 테마 파일 대신 config.look)
+  sideColor = config.look.sides;
+  sixColors = config.look.six;
   const had = loadDraft();
   refreshAll();
   // 마지막에 연 음악도 폰 안 저장소에서 다시 꺼냄 (Day 31)

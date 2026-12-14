@@ -19,7 +19,7 @@ import { setupTouch } from './input/touch.js';
 import { PauseControl } from './game/pause.js';
 import { resultButtons, RESULT_ITEMS, PRACTICE_ITEMS } from './game/result.js';
 import { loadLatency } from './game/latency.js';
-import { loadTheme } from './game/theme.js';
+import { loadProgress } from './game/progress.js';
 import { loadSettings, speedToTravelMs } from './settings.js';
 import { loadSongs, findChart } from './game/songs.js';
 import { MusicTrack, loadEditorMusic, decodeMusic } from './audio/music.js';
@@ -103,17 +103,19 @@ try {
 } catch (e) {
   state.fatal = `배치 설정 오류: ${e.message}`;
 }
-// 화면 테마 (Day 19): 기본 a(네온 사이버). ?theme=b, ?theme=d 로 미리 보기. 면 색은 테마 색을 씀
-// ?glow=0 이면 빛 번짐 끄기 (폰이 무거울 때 비교용)
+// 화면 색 (Day 53): 테마 3개를 없애고 하나(config.look). 4면은 유리 그림. ?glow=0 이면 빛 번짐 끄기 (폰이 무거울 때 비교용)
+state.look = config.look;
+state.glowOn = params.has('glow') ? params.get('glow') !== '0' : settings.glow;
 if (!state.fatal) {
-  try {
-    state.theme = await loadTheme(config.themeFile, params.get('theme') ?? settings.theme);
-    state.glowOn = params.has('glow') ? params.get('glow') !== '0' : settings.glow;
-    if (opts.sixMode) { state.style.color = state.theme.six[0]; state.style.laneColors = state.theme.six; }
-    else state.style.colors = { ...state.theme.sides };
-  } catch (e) {
-    state.fatal = `테마 설정 오류: ${e.message}`;
-  }
+  if (opts.sixMode) { state.style.color = state.look.six[0]; state.style.laneColors = state.look.six; }
+  else state.style.colors = { ...state.look.sides };
+}
+// 가운데 구 (Day 53): 폰에 저장된 진행 상황대로 assets/orb 그림 (조각 2개마다·정화 10%마다 바뀜). 조각 0~1개면 그림 없이 빛만
+state.orb = orbName(loadProgress(config.progress));
+function orbName(p) {
+  if (p.ended || (p.phase === 1 && p.pur >= 100)) return 'full';
+  if (p.phase === 1) return 'pur-' + String(Math.min(90, Math.floor(p.pur / 10) * 10)).padStart(3, '0');
+  return p.shards < 2 ? null : 'shard-' + String(Math.min(20, Math.floor(p.shards / 2) * 2)).padStart(2, '0');
 }
 
 if (opts.tutorial) chartUrl = opts.sixMode ? config.tutorial.six : config.tutorial.four;

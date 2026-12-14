@@ -15,8 +15,8 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     // 눕힌 화면 좌표 (x, y) → 세로 화면 (세로 폭 - y, x): 폰을 전원 버튼이 위로 오게 눕혔을 때 바로 보임
     if (layout.rotated) ctx.transform(0, 1, -1, 0, layout.pw, 0);
     const color = style.color;
-    this.glow = state.theme && state.glowOn ? state.theme.glow : 0; // 빛 번짐 (Day 19 테마)
-    if (state.theme) this.drawBackground(state.theme, layout.width, layout.height, layout.center);
+    this.glow = state.look && state.glowOn ? state.look.glow : 0; // 빛 번짐 (설정)
+    if (state.look) this.drawBackground(state.look, layout.width, layout.height, layout.center);
     this.drawSixEdge(layout, style);
     // 원근 변화 (Day 39): 레인 사다리꼴·노트는 옮긴 소실점(state.vp)으로. 판정선·누르는 칸·가운데 원·글자는 그대로
     // 레인 교환 (Day 40): 키·판정 칸·노트는 옮긴 배치(state.swapLayout)로. 레인 선은 그대로
@@ -25,7 +25,7 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     this.drawSixField(state.vp ? { ...layout, vanish: state.vp } : layout, color);
     this.drawSixKeys(sw, state.pressed);
     this.drawSixJudgeBoxes(sw, style, state);
-    this.drawSpawn(layout, state.pulse, state.theme?.center);
+    this.drawSpawn(layout, state.pulse, state.look?.center);
     this.drawSixLongBodies(fl, color, state);
     this.drawSixNotes(fl, color, { ...state, notes: withLongTails(state.notes) });
     this.drawSixLasers(fl, color, state);
