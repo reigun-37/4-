@@ -15,6 +15,8 @@
   let dev = false;
   try { dev = localStorage.getItem(DEV_KEY) === '1'; } catch (e) { /* 정식 */ }
   window.TB_DEV = dev;
+  // 인터넷 없이 실행·최신 파일 먼저 받기 (sw.js, Day 58 보완): 첫 화면이 타이틀이라 여기서도 등록
+  try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) { /* 없음 */ }
   let p = {};
   try { p = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}') || {}; } catch (e) { p = {}; }
   p = { phase: 0, ended: false, lights: 0, shards: 0, pur: 0, fall: 0, volSongs: {}, volShown: {}, ...p };
