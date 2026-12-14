@@ -82,13 +82,13 @@ function glassBar(pts, th, col, kind, a = 1, t = 0) {
   ctx.globalAlpha = a;
   // 1) 바깥 은은한 빛
   glassPath(pts);
-  ctx.shadowColor = dark ? 'rgba(150,90,255,.9)' : 'rgba(255,255,255,.8)'; ctx.shadowBlur = th * 1.1;
-  ctx.strokeStyle = dark ? 'rgba(120,60,200,.25)' : 'rgba(255,255,255,.14)'; ctx.lineWidth = th * 1.05; ctx.stroke();
+  ctx.shadowColor = dark ? 'rgba(150,90,255,.9)' : 'rgba(255,210,140,.95)'; ctx.shadowBlur = th * 1.5;
+  ctx.strokeStyle = dark ? 'rgba(120,60,200,.25)' : 'rgba(255,214,150,.22)'; ctx.lineWidth = th * 1.1; ctx.stroke();
   ctx.shadowBlur = 0;
   // 2) 몸통: 단면 방향으로 밝은 테두리 → 거의 투명한 속 → 반대쪽 테두리
   const stops = dark
     ? [[0, 'rgba(210,180,255,.9)'], [0.16, 'rgba(60,20,100,.55)'], [0.5, 'rgba(15,4,30,.75)'], [0.84, 'rgba(60,20,100,.55)'], [1, 'rgba(180,130,255,.8)']]
-    : [[0, 'rgba(255,255,255,.95)'], [0.16, 'rgba(255,255,255,.38)'], [0.5, 'rgba(225,235,255,.08)'], [0.82, 'rgba(240,245,255,.3)'], [1, 'rgba(255,255,255,.85)']];
+    : [[0, 'rgba(255,252,244,.95)'], [0.16, 'rgba(255,240,210,.5)'], [0.5, 'rgba(255,232,190,.2)'], [0.82, 'rgba(255,236,200,.42)'], [1, 'rgba(255,246,222,.9)']];
   const segs = segsOf(pts);
   if (segs.length === 1) {
     const [p, q] = segs[0], n = lightN(p, q), mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, h = th / 2;
@@ -104,6 +104,8 @@ function glassBar(pts, th, col, kind, a = 1, t = 0) {
     glassPath(pts); ctx.strokeStyle = stops[2][1]; ctx.lineWidth = th * 0.74; ctx.stroke();
   }
   ctx.globalCompositeOperation = 'lighter';
+  // 속에서 은은히 비치는 금빛 (탁해 보이지 않게 더하기로)
+  if (!dark) { glassPath(pts); ctx.strokeStyle = 'rgba(255,205,130,.22)'; ctx.lineWidth = th * 0.55; ctx.stroke(); }
   // 3) 속에서 일렁이는 물결 빛 (두 줄이 서로 다른 박자로)
   for (const [p, q] of segs) {
     const L = Math.hypot(q.x - p.x, q.y - p.y), ux = (q.x - p.x) / L, uy = (q.y - p.y) / L, nx = -uy, ny = ux;
@@ -115,7 +117,7 @@ function glassBar(pts, th, col, kind, a = 1, t = 0) {
         const x = p.x + ux * L * u + nx * d, y = p.y + uy * L * u + ny * d;
         i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
       }
-      ctx.strokeStyle = dark ? `rgba(190,120,255,${w ? 0.35 : 0.6})` : `rgba(255,255,255,${w ? 0.22 : 0.4})`;
+      ctx.strokeStyle = dark ? `rgba(190,120,255,${w ? 0.35 : 0.6})` : `rgba(255,226,170,${w ? 0.3 : 0.55})`;
       ctx.lineWidth = Math.max(1, th * (w ? 0.06 : 0.09)); ctx.stroke();
     }
   }
@@ -193,6 +195,8 @@ function cornerPts(c, s) {
     bl: [{ x: B.l + wH, y: B.b }, { x: B.l, y: B.b }, { x: B.l, y: B.b - hV }], br: [{ x: B.r - wH, y: B.b }, { x: B.r, y: B.b }, { x: B.r, y: B.b - hV }] }[c];
   return P.map((p) => toward(p, s));
 }
+// 노트의 신성한 빛 색 (구의 금빛 속빛과 같은 따뜻한 빛, 완전 흰색은 아님)
+const HOLY = '#ffe2b0';
 const CORNER_COL = { tl: '#ffffff', tr: '#ffffff', bl: '#ffffff', br: '#ffffff' };
 function notePts(n, s) {
   if (n.corner) return cornerPts(n.corner, s);
@@ -224,13 +228,13 @@ function tubeStops(g, col, k) {
 }
 // 롱노트 몸통 = 속에 빛이 흐르는 유리 관. h1,h2 = 머리 쪽 양 끝, t1,t2 = 꼬리 쪽 양 끝 (레이저도 이걸 그대로 씀)
 function longTube(h1, h2, t2, t1, hold, t, k = 1) {
-  const col = '#ffffff';
+  const col = HOLY;
   ctx.save(); ctx.globalAlpha = k;
   ctx.beginPath(); ctx.moveTo(h1.x, h1.y); ctx.lineTo(h2.x, h2.y); ctx.lineTo(t2.x, t2.y); ctx.lineTo(t1.x, t1.y); ctx.closePath();
-  { const g = ctx.createLinearGradient(h1.x, h1.y, h2.x, h2.y); tubeStops(g, col, hold ? 1.6 : 1); ctx.fillStyle = g; ctx.fill(); }
   ctx.clip();
   // 흐르는 빛 (꼬리 → 머리 쪽으로)
   ctx.globalCompositeOperation = 'lighter';
+  { const g = ctx.createLinearGradient(h1.x, h1.y, h2.x, h2.y); tubeStops(g, col, hold ? 1.6 : 1); ctx.fillStyle = g; ctx.fill(); }
   const hm = { x: (h1.x + h2.x) / 2, y: (h1.y + h2.y) / 2 }, tm = { x: (t1.x + t2.x) / 2, y: (t1.y + t2.y) / 2 };
   const hw = Math.hypot(h2.x - h1.x, h2.y - h1.y), tw = Math.hypot(t2.x - t1.x, t2.y - t1.y);
   for (let j = 0; j < 3; j++) {
@@ -327,10 +331,10 @@ function drawGallery(t) {
   label('롱노트', x0 + cw * 0.3, y); label('레이저: 치면 0.2초 롱노트로', x0 + cw * 0.78, y); y += 22;
   const lh = Math.min(H - y - 150, 260), lx1 = x0 + cw * 0.12, lx2 = x0 + cw * 0.48;
   {
-    const col = COL.right, top = y + 10, bot = y + lh;
+    const col = HOLY, top = y + 10, bot = y + lh;
     ctx.save();
     ctx.beginPath(); ctx.moveTo(lx1 + 6, bot); ctx.lineTo(lx2 - 6, bot); ctx.lineTo(lx2 - 6, top); ctx.lineTo(lx1 + 6, top); ctx.closePath();
-    { const g = ctx.createLinearGradient(lx1, 0, lx2, 0); tubeStops(g, col, 1); ctx.fillStyle = g; ctx.fill(); } ctx.clip();
+    ctx.clip(); ctx.globalCompositeOperation = 'lighter'; { const g = ctx.createLinearGradient(lx1, 0, lx2, 0); tubeStops(g, col, 1); ctx.fillStyle = g; ctx.fill(); }
     ctx.globalCompositeOperation = 'lighter';
     for (let k = 0; k < 3; k++) {
       const u = (t * 0.6 + k / 3) % 1, cy = top + (bot - top) * u, R = (lx2 - lx1) * 0.7;
