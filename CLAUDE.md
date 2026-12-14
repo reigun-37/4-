@@ -140,7 +140,7 @@ js/editor/draw.js     에디터 타임라인 그리기 (아래→위로 흐름, 
 fonts/                영문·숫자 글꼴 Orbitron(Day 21, OFL 라이선스 파일 포함). css의 TBDisplay 이름으로 로고·판정 글자·콤보·점수에만. 한글은 기본 글꼴
 manifest.webmanifest  앱처럼 설치 (Day 46 PWA): 이름 TURNBEAT, 전체 화면, 가로 고정(Day 58, 화면이 가로면 4면 판은 눕혀 그림: main.js relayout screenRot), 아이콘
 sw.js                 서비스 워커 (Day 46): 인터넷이 되면 최신 파일 먼저(보관본도 바꿈), 안 되면 보관본. 처음 설치 때 CORE 목록을 받아 둠 (Day 58부터 그림 assets 약 12MB 포함)
-icons/                앱 아이콘 (Day 46, Day 58 새 그림): 192·512·maskable 512·apple-touch-icon 180. 가운데 유리 구, 금빛 빛줄기, 하얀 유리 판정선 네모
+icons/                앱 아이콘 (Day 46, Day 58 새 그림): 192·512·maskable 512·apple-touch-icon 180. 밤의 무너진 신전 제단 위에서 빛나는 구와 하늘로 솟는 빛기둥 (시안 A, 홍섬 님 선택)
 .nojekyll             GitHub Pages가 파일을 그대로 배포하도록
 ```
 
