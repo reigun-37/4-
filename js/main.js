@@ -138,6 +138,7 @@ else if (opts.editorTest) {
     chartUrl = found.url;
     songMeta = { song: found.song.title, chart: found.chart.name, lv: found.chart.level, vol: found.song.vol ?? null };
     if (found.song.music) songMeta.music = `${found.song.folder}/${found.song.music}`; // 진짜 곡 음악 (Day 69)
+    if (typeof found.song.lead === 'number') songMeta.lead = found.song.lead; // 곡 첫 소리 시각 (Day 69 보완)
   } catch (e) {
     state.fatal = `곡 목록 오류: ${e.message}`;
   }
@@ -153,8 +154,24 @@ if (opts.editorTest && chartUrl?.data?.music) {
 } else if (songMeta.music && !opts.demoMode) {
   // 진짜 곡 (Day 69): 곡 폴더의 음악 파일. 다 받아서 풀 때까지 시작을 기다림 (못 받으면 음악 없이)
   music = new MusicTrack(audio, clock, settings.musicVolume / 100);
-  fetch(songMeta.music).then((r) => { if (!r.ok) throw new Error(); return r.blob(); }).then(decodeMusic).then((buf) => { music.buffer = buf; })
+  fetch(songMeta.music).then((r) => { if (!r.ok) throw new Error(); return r.blob(); }).then(decodeMusic).then((buf) => {
+    music.buffer = buf;
+    // 폰마다 음악 파일을 풀 때 앞에 붙는 빈 소리 길이가 다를 수 있음 (Day 69 보완): 채보를 만든 때의 첫 소리 시각(lead)과
+    //  이 폰에서 푼 첫 소리 시각의 차이만큼 음악을 옮겨서 박자를 맞춤 (±0.2초 안만)
+    if (songMeta.lead != null) { const d = firstSoundSec(buf) - songMeta.lead; if (Math.abs(d) < 0.2) music.decodeShift = d; }
+  })
     .catch(() => { /* 음악 없이 진행 */ }).finally(() => { music.ready = true; });
+}
+
+// 음악의 첫 소리 시각(초): 가장 큰 소리의 1%를 처음 넘는 곳 (Day 69 보완, songs.json "lead"와 같은 방법)
+function firstSoundSec(buf) {
+  const d = buf.getChannelData(0);
+  let m = 0;
+  for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > m) m = v; }
+  const th = m * 0.01;
+  let k = 0;
+  while (k < d.length && Math.abs(d[k]) <= th) k++;
+  return k / buf.sampleRate;
 }
 
 // CSS의 env(safe-area-inset-*) 값을 읽어 온다 (노치·홈 바 영역)
@@ -179,7 +196,7 @@ if (state.fatal) {
   const play = new ChartPlay(config, opts, clock, audio, hitSound);
   play.onStart = (startAt, now) => {
     if (!music) return;
-    if (songMeta.music) music.shiftSec = play.cutShiftSec || 0; // 연습 모드는 구간 시작 지점부터 (Day 69)
+    if (songMeta.music) music.shiftSec = (play.cutShiftSec || 0) + (music.decodeShift || 0); // 연습 모드는 구간 시작 지점부터 (Day 69)
     music.start(startAt, now);
   };
   play.judge.noFail = opts.tutorial || !!opts.practice; // 튜토리얼(Day 26)·연습 모드(Day 27)는 실패 없음
