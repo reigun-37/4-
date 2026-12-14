@@ -289,7 +289,14 @@ function hit(n, t) {
 // 레이저 발사: 레이저 노트를 판정선에서 치면, 그 레인 판정선 → 반대편 같은 번호 레인 판정선까지 곧은 빛줄기
 // 레이저 = 누른 순간 아주 잠깐 롱노트로 바뀜: 롱노트와 똑같은 모양(머리 막대 + 빛이 흐르는 유리 관 + 꼬리 막대)이
 // 친 판정선에서 반대편 같은 번호 레인 판정선까지. a1,b1 = 친 쪽 레인 양 끝, a2,b2 = 반대편
+const LASER_SOLID = 0.82; // 레이저 진하기 (뒤 노트를 가리는 정도, 0~1)
 function laserBand(a1, b1, a2, b2, k, t) {
+  // 진한 바탕: 롱노트와 같은 모양 아래에 불투명한 빛을 깔아 뒤 노트를 가림
+  ctx.save(); ctx.globalAlpha = k * LASER_SOLID;
+  ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(a2.x, a2.y); ctx.closePath();
+  { const g = ctx.createLinearGradient(a1.x, a1.y, b1.x, b1.y);
+    g.addColorStop(0, '#f3d49a'); g.addColorStop(0.5, '#fff1d6'); g.addColorStop(1, '#f3d49a'); ctx.fillStyle = g; ctx.fill(); }
+  ctx.restore();
   longTube(a1, b1, b2, a2, true, t, k);
   const th = Math.max(10, Math.min(W, H) * 0.032), wid = Math.hypot(b1.x - a1.x, b1.y - a1.y), along = [(b1.x - a1.x) / wid, (b1.y - a1.y) / wid], g = wid * 0.14;
   const cap = (p, q) => [{ x: p.x + along[0] * g, y: p.y + along[1] * g }, { x: q.x - along[0] * g, y: q.y - along[1] * g }];
