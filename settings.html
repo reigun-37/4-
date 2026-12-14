@@ -56,6 +56,7 @@
   .toast { position: absolute; top: 45%; left: 55%; transform: translate(-50%, -50%); background: rgba(10,10,30,.88); color: #fff; padding: 10px 16px; border-radius: 12px; font-family: system-ui, sans-serif; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #fade { position: fixed; inset: 0; background: #05050f; opacity: 1; pointer-events: none; transition: opacity .5s; z-index: 9; }
 </style>
+<script src="tb.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -87,7 +88,7 @@
       <div class="pg" id="p-info">
         <div class="cred">
           <div class="h">TURNBEAT</div>
-          <div>버전 <b id="ver">Day 50 시험</b></div>
+          <div>버전 <b id="ver" data-build></b></div>
           <div class="h">MUSIC</div>
           <div>곡은 모두 <b>Suno</b>로 만든 오리지널 곡이에요</div>
           <div class="h">ART</div>

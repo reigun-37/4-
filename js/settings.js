@@ -1,4 +1,4 @@
-// 설정 저장·읽기 (Day 20, 임시). 이 폰(브라우저)에 저장된다. 설정 화면은 메뉴(js/menu.js) 안에 있다.
+// 설정 저장·읽기 (Day 20, 임시). 이 폰(브라우저)에 저장된다. 설정 화면은 settings.html (Day 52, 옛 메뉴 js/menu.js는 없앰).
 // Day 23 설정 화면에서 더 깔끔하게 다시 만든다. 지연 보정값은 따로 js/game/latency.js에 저장.
 //  - theme: 'a' | 'b' | 'd' (data/themes.json)
 //  - glow: 빛 번짐 켜기

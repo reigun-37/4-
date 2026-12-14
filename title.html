@@ -36,6 +36,7 @@
   #white { position: fixed; inset: 0; background: #fffaf0; opacity: 0; pointer-events: none; z-index: 9; transition: opacity .9s; }
   #black { position: fixed; inset: 0; background: #000; opacity: 1; pointer-events: none; z-index: 10; transition: opacity 1.6s; }
 </style>
+<script src="tb.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -44,7 +45,7 @@
   <canvas id="fx"></canvas>
   <div class="logo"><h1>TURNBEAT</h1><div class="line"></div></div>
   <div class="touch"><b>TOUCH TO START</b><span>화면을 눌러 시작하세요</span></div>
-  <div class="ver">Day 50 시험</div>
+  <div class="ver" data-build></div>
 </div>
 <div id="white"></div>
 <div id="black"></div>
@@ -81,7 +82,7 @@ const ORB = new Image();
   const ph = Q.get('phase'), pur = +Q.get('pur') || 0;
   let n;
   if (ph === '1') n = pur >= 1 ? 'full' : 'pur-' + String(Math.min(90, Math.floor(pur * 10) * 10)).padStart(3, '0');
-  else n = 'shard-' + String(Math.min(20, Math.max(2, Math.round((+Q.get('count') || 6) / 2) * 2))).padStart(2, '0');
+  else n = 'shard-' + String(Math.min(20, Math.max(2, Math.round((Q.has('count') ? +Q.get('count') : 6) / 2) * 2))).padStart(2, '0');
   ORB.src = 'assets/orb/' + n + '.png';
 }
 let go = null, prev = performance.now();

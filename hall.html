@@ -34,6 +34,7 @@
   #fx { position: absolute; left: 0; top: 0; width: 844px; height: 390px; pointer-events: none; }
   #fade { position: fixed; inset: 0; background: #05050f; opacity: 1; pointer-events: none; transition: opacity .5s; z-index: 9; }
 </style>
+<script src="tb.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -51,8 +52,9 @@
 </div>
 <div id="fade"></div>
 <script src="vols.js"></script>
-<script>
-'use strict';
+<script type="module">
+// Day 52: 곡 데이터(vols.js)를 다 읽은 뒤 시작
+await window.TB_READY;
 {
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -75,7 +77,15 @@ const GLOW = getComputedStyle(document.body).getPropertyValue('--glow').trim();
 
 // ---------- 새로 깬 곡 반영 (Day 50 시험): 게임에서 깬 곡 수를 Vol에 더하고, 조각이 늘었으면 연출 순서에 넣음 ----------
 const NEWP = [];   // [{ v, from, to }]
-{
+if (!window.TB_DEV) {
+  // 정식 (Day 52): 진행 상황에서 아직 안 보여 준 조각(shownFrom → pieces)을 연출하고, 보여 줬다고 저장
+  for (const v of window.VOLS) if (v.pieces > v.shownFrom) { NEWP.push({ v, from: v.shownFrom, to: v.pieces }); v.shown = v.shownFrom; }
+  if (NEWP.length) {
+    const [{ loadProgress, saveProgress, markVolShown }, { config }] = await Promise.all([import('./js/game/progress.js'), import('./js/config.js')]);
+    const vols = await (await fetch(config.progress.vols, { cache: 'no-cache' })).json();
+    const p = loadProgress(config.progress); markVolShown(vols, p); saveProgress(config.progress, p);
+  }
+} else {
   const pend = window.volStore.get('volPend'), saved = window.volStore.get('volCleared');
   for (const v of window.VOLS) {
     const n = pend[v.id] || 0; if (!n) continue;
@@ -276,6 +286,7 @@ async function playNew() {
 }
 if (NEWP.length) setTimeout(playNew, 600);
 // 시험 버튼: 지금 벽화에 조각 하나가 생길 만큼 깬 곡을 더하고 다시 열기
+if (!window.TB_DEV) $('tPiece').style.display = 'none'; // 시험 버튼은 개발자 모드에서만 (Day 52)
 $('tPiece').onclick = () => {
   const v = V[Math.round(pos)]; if (!v || v.lv) return;
   if (v.pieces >= 10) { v.cleared = 0; const sv = window.volStore.get('volCleared'); sv[v.id] = 0; window.volStore.set('volCleared', sv); location.reload(); return; }

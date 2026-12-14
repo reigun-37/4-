@@ -34,6 +34,7 @@
   .mural.empty img { filter: grayscale(.7) brightness(.55); }
   #fade { position: fixed; inset: 0; background: #05050f; opacity: 1; pointer-events: none; transition: opacity .5s; z-index: 9; }
 </style>
+<script src="tb.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -51,13 +52,14 @@
 </div>
 <div id="fade"></div>
 <script src="vols.js"></script>
-<script>
-'use strict';
+<script type="module">
+// Day 52: 곡 데이터(vols.js)를 다 읽은 뒤 시작
+await window.TB_READY;
 {
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 // 숫자 칸 0~10과 칸마다 채보 수 (4면 + 6키, 모든 Vol. 곡은 아직 예시)
-const ALL = window.VOLS.flatMap((v) => window.volSongs(v));
+const ALL = window.allSongs();
 const folder = (lv) => (lv >= 100 ? 10 : Math.floor(lv / 10));
 const V = Array.from({ length: 11 }, (_, n) => ({ n, c4: 0, c6: 0 }));
 for (const s of ALL) { for (const c of s.c4) V[folder(c[0])].c4++; for (const c of s.c6) V[folder(c[0])].c6++; }

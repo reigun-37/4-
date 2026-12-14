@@ -1,6 +1,8 @@
-// 곡 묶음 Vol = 모자이크 벽화 (Day 50 시험 데이터). 회랑(hall.html)과 곡 선택(select.html)이 같이 씀
+// 곡 묶음 Vol = 모자이크 벽화. 회랑(hall.html)·난이도의 방(levels.html)·곡 선택(select.html)이 같이 씀. tb.js 다음에 읽음
 // 규칙: Vol 하나 = 조각 10개. Vol.1은 50곡 중 5곡 깰 때마다 1조각, Vol.2~6은 30곡 중 3곡마다 1조각 (채보 난이도 상관없음)
-// 곡과 기록은 아직 예시(가짜). free = 무료로 풀지(true) 팔지(false) 나중에 정함
+// Day 52: 정식 화면은 진짜 데이터(data/vols.json, songs/songs.json, 진행 상황, 최고 기록). 다 읽으면 window.TB_READY가 끝남
+//  개발자 모드(tb.js)는 예전 시험 데이터(가짜 곡) 그대로 + Vol마다 진짜 곡을 맨 앞에
+//  곡 하나 = { id, vol, t(제목), a, bpm, len, c4·c6: 채보 [난이도, 이름, 최고 점수, 랭크, 채보 id, 풀콤보], real(진짜 곡) }
 'use strict';
 window.VOLS = [
   { id: 1, name: '수녀의 기도', en: 'THE PRAYER', songs: 50, per: 5, cleared: 21, free: true },
@@ -22,7 +24,7 @@ window.volStore = {
 for (const v of window.VOLS) v.pieces = Math.min(10, Math.floor(v.cleared / v.per));
 
 // 예시 곡 이름 만들기 (Vol마다 늘 같은 목록)
-window.volSongs = function (vol) {
+window.fakeVolSongs = function (vol) {
   const A = ['새벽의', '무너진', '빛의', '별이 내리는', '잠든', '잊힌', '고요한', '타오르는', '은빛', '부서진', '맑은', '깊은 밤의', '바람의', '마지막', '첫'];
   const B = ['기도', '제단', '잔향', '회랑', '종소리', '성가', '등불', '순례', '맹세', '찬가', '기둥', '창', '물결', '날개', '노래'];
   let s = vol.id * 9973;
@@ -43,3 +45,38 @@ window.volSongs = function (vol) {
   }
   return list;
 };
+
+// ---------- 진짜 곡 (Day 52) ----------
+window.TB_READY = (async () => {
+  let vols = null, songs = [], recs = {};
+  try { recs = JSON.parse(localStorage.getItem('rhythm4.records') || '{}') || {}; } catch (e) { recs = {}; }
+  try {
+    const get = (u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
+    [vols, { songs }] = await Promise.all([get('data/vols.json'), get('songs/songs.json')]);
+  } catch (e) { window.TB_LOAD_ERROR = '곡 목록을 못 읽었어요'; }
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+  const ch = (s, c) => { const r = recs[`${s.id}/${c.id}`]; return [c.level, c.name, r ? r.score : 0, r ? r.rank : '', c.id, !!(r && r.fc)]; };
+  window.REAL_SONGS = (songs || []).map((s) => ({
+    id: s.id, vol: s.vol ?? null, t: s.title, a: s.suno ? 'Suno' : 'TURNBEAT', real: true,
+    files: Object.fromEntries(s.charts.map((c) => [c.id, `${s.folder}/${c.file}`])), // 연습 모드 마디 세기용
+    bpm: s.charts[0]?.bpm ?? '–', len: mmss(Math.max(0, ...s.charts.map((c) => c.sec || 0))),
+    c4: s.charts.filter((c) => c.mode === 4).map((c) => ch(s, c)),
+    c6: s.charts.filter((c) => c.mode === 6).map((c) => ch(s, c)),
+  }));
+  const realFor = (vol) => window.REAL_SONGS.filter((s) => s.vol === vol.id);
+  if (window.TB_DEV) {
+    window.volSongs = (vol) => [...realFor(vol), ...window.fakeVolSongs(vol)];
+  } else {
+    // 정식: Vol 정보는 data/vols.json, 깬 곡 수는 진행 상황(Vol마다 깬 서로 다른 곡), shownFrom = 회랑이 이미 보여 준 조각 수
+    const P = window.TB_PROGRESS || { volSongs: {}, volShown: {} }, max = vols?.pieces ?? 10;
+    if (vols) {
+      window.VOLS = vols.vols.map((v) => {
+        const cleared = (P.volSongs[v.id] || []).length;
+        return { ...v, cleared, pieces: Math.min(max, Math.floor(cleared / v.per)), shownFrom: P.volShown[v.id] || 0 };
+      });
+    }
+    window.volSongs = realFor;
+  }
+  // 난이도의 방: 모든 곡 (정식은 Vol이 없는 곡도)
+  window.allSongs = () => (window.TB_DEV ? window.VOLS.flatMap((v) => window.volSongs(v)) : window.REAL_SONGS);
+})();

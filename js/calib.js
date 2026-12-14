@@ -39,7 +39,7 @@ root.innerHTML = `
     <button id="plus" style="${btn}">+5</button>
   </div>
   <div style="font-size:13px;opacity:.6;line-height:1.6">+는 "소리가 늦게 들림", −는 "소리가 일찍 들림"이에요.<br>값은 이 폰에 저장되고 게임에 바로 적용돼요.</div>
-  <div style="display:flex;gap:18px;font-size:15px"><a href="./" style="color:#4fd1ff">메뉴로</a></div>
+  <div style="display:flex;gap:18px;font-size:15px"><a href="settings.html" style="color:#4fd1ff">설정으로</a></div>
   <div style="font-size:12px;opacity:.35">${VERSION}</div>`;
 document.body.appendChild(root);
 

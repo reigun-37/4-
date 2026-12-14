@@ -25,7 +25,7 @@ const CORE = [
   'songs/test/chart-six.json',
   'songs/tutorial/tutorial-4.json',
   'songs/tutorial/tutorial-6.json',
-  'js/main.js', 'js/menu.js', 'js/config.js', 'js/settings.js', 'js/calib.js',
+  'js/main.js', 'js/config.js', 'js/settings.js', 'js/calib.js',
   'js/audio/audio.js', 'js/audio/hitsound.js', 'js/audio/music.js',
   'js/render/canvas2d.js', 'js/render/canvas2d-six.js',
   'js/input/touch.js',
@@ -34,6 +34,8 @@ const CORE = [
   'js/game/clock.js', 'js/game/demo.js', 'js/game/judge.js', 'js/game/autoplay.js', 'js/game/play.js', 'js/game/view.js',
   'js/game/latency.js', 'js/game/theme.js', 'js/game/pause.js', 'js/game/result.js', 'js/game/songs.js',
   'js/game/records.js', 'js/game/tutorial.js', 'js/game/practice.js', 'js/game/progress.js',
+  // 새 화면 (Day 52). 그림(assets)은 Day 58에 넣음
+  'title.html', 'temple.html', 'hall.html', 'levels.html', 'select.html', 'settings.html', 'tb.js', 'vols.js',
 ];
 
 self.addEventListener('install', (e) => {

@@ -93,9 +93,21 @@
   .pre .btns { display: flex; gap: 10px; }
   .pre .btn { flex: 1; text-align: center; padding: 10px; border-radius: 12px; font-size: 14px; font-weight: 700; letter-spacing: 3px; cursor: pointer; }
   .pre .btn.main { flex: 1.6; background: linear-gradient(180deg, rgba(var(--soft),.6), rgba(var(--glow),.28)); box-shadow: 0 0 18px rgba(var(--glow),.5), inset 0 1px 0 rgba(255,255,255,.6); text-shadow: 0 0 8px rgba(var(--glow),.9); border: 1px solid rgba(var(--soft),.8); letter-spacing: 6px; }
+  /* 연습 모드 (Day 52): 시작·끝 마디 고르기. 연습을 누르면 속도 자리에 나옴 */
+  .pre .btn.pr { flex: .8; }
+  .pre .prac { display: none; margin: 16px 0 14px; }
+  .pre.practice .prac { display: block; }
+  .pre.practice .sp { display: none; }
+  .pre .prac .row { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 6px 0; }
+  .pre .prac .row .lab { width: 120px; text-align: left; }
+  .pre .prac .row i { font-style: normal; font-family: 'Cinzel', serif; font-size: 12px; min-width: 44px; padding: 7px 0; text-align: center; border-radius: 10px; border: 1px solid rgba(var(--soft),.3); background: rgba(255,255,255,.05); cursor: pointer; }
+  .pre .prac .row i:active { background: rgba(var(--soft),.3); }
+  .pre .prac .row b { font-family: 'Cinzel', serif; font-size: 24px; min-width: 64px; text-align: center; text-shadow: 0 0 12px rgba(var(--glow),.6); }
+  .pre .prac .info { text-align: center; font-size: 11px; opacity: .75; margin-top: 8px; }
   .pre .hint { text-align: center; font-size: 9px; opacity: .45; margin-top: 8px; font-family: system-ui, sans-serif; }
   #fade { position: fixed; inset: 0; background: #05050f; opacity: 1; pointer-events: none; transition: opacity .5s; z-index: 9; }
 </style>
+<script src="tb.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -112,7 +124,7 @@
       <div class="charts" id="charts"></div>
       <div class="start" id="start">시 작</div>
     </div>
-    <div class="note">곡 목록은 예시예요</div>
+    <div class="note" id="noteL"></div>
     <div class="toast" id="toast"></div>
     <div class="pre" id="pre"><div class="card glass">
       <div class="tt" id="pT"></div><div class="sub" id="pS"></div>
@@ -121,15 +133,24 @@
           <div class="steps"><i class="big" data-d="-1">−1</i><i data-d="-0.1">−0.1</i><i data-d="-0.01">−0.01</i><span class="gap"></span><i data-d="0.01">+0.01</i><i data-d="0.1">+0.1</i><i class="big" data-d="1">+1</i></div></div>
         <div class="pv"><div class="nt" id="pN"></div><div class="ln"></div></div>
       </div>
-      <div class="btns"><div class="btn glass" id="pNo">돌아가기</div><div class="btn main" id="pGo">시 작</div></div>
-      <div class="hint">설정에서도 바꿀 수 있어요</div>
+      <div class="prac">
+        <div class="lab" style="margin-bottom:6px">PRACTICE · 연습 모드</div>
+        <div class="row"><span class="lab">시작 마디</span><i data-p="from" data-d="-big">−4</i><i data-p="from" data-d="-1">−1</i><b id="prF">1</b><i data-p="from" data-d="1">+1</i><i data-p="from" data-d="big">+4</i></div>
+        <div class="row"><span class="lab">끝 마디</span><i data-p="to" data-d="-big">−4</i><i data-p="to" data-d="-1">−1</i><b id="prT">1</b><i data-p="to" data-d="1">+1</i><i data-p="to" data-d="big">+4</i></div>
+        <div class="info" id="prI"></div>
+      </div>
+      <div class="btns"><div class="btn glass" id="pNo">돌아가기</div><div class="btn glass pr" id="pPr">연습</div><div class="btn main" id="pGo">시 작</div></div>
+      <div class="hint" id="pH">설정에서도 바꿀 수 있어요</div>
     </div></div>
   </div>
 </div>
 <div id="fade"></div>
 <script src="vols.js"></script>
-<script>
-'use strict';
+<script type="module">
+// Day 52: 곡 데이터(vols.js)를 다 읽은 뒤 시작. 연습 모드 마디 세기는 실제 게임 코드(js/game/practice.js)를 그대로 씀
+import { barInfo } from './js/game/practice.js';
+import { config } from './js/config.js';
+await window.TB_READY;
 {
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -149,8 +170,8 @@ let cur = -1, mode = Q.get('mode') === '6' ? '6' : '4', chart = 1;
 const LVF = Q.has('lvf') ? Math.max(0, Math.min(10, +Q.get('lvf') || 0)) : null;
 const fmt = (lv) => (lv / 10).toFixed(1);
 const inLv = (lv) => (LVF === 0 ? lv <= 9 : LVF === 10 ? lv >= 100 : lv >= LVF * 10 && lv <= LVF * 10 + 9);
-const ALL = LVF === null ? [] : window.VOLS.flatMap((v) => window.volSongs(v));
-const pool = () => (LVF === null ? (VOL ? window.volSongs(VOL) : SONGS_DEMO) : ALL.filter((s) => s['c' + mode].some((c) => inLv(c[0]))));
+const ALL = LVF === null ? [] : window.allSongs();
+const pool = () => (LVF === null ? (VOL ? window.volSongs(VOL) : window.TB_DEV ? SONGS_DEMO : window.REAL_SONGS) : ALL.filter((s) => s['c' + mode].some((c) => inLv(c[0]))));
 let SONGS = pool();
 const best = (s) => { const all = [...s.c4, ...s.c6].filter((c) => c[3]); const order = ['SSS', 'S', 'A', 'B', 'C', 'D']; all.sort((x, y) => order.indexOf(x[3]) - order.indexOf(y[3])); return all[0]?.[3] || '–'; };
 
@@ -253,16 +274,72 @@ document.querySelectorAll('#pre [data-d]').forEach((b) => (b.onclick = () => {
   else n.style.opacity = 0;
   requestAnimationFrame(pvAnim);
 })(0);
-$('pNo').onclick = () => $('pre').classList.remove('on');
+$('pNo').onclick = () => { if ($('pre').classList.contains('practice')) { $('pre').classList.remove('practice'); showPracHint(); return; } $('pre').classList.remove('on'); };
+// ---------- 연습 모드 (Day 52): 시작 전 확인의 "연습" → 시작·끝 마디 고르기 (1마디 = 4박) → 연습 시작 ----------
+// 실패 없음, 기록 안 남음. 진짜 곡만 (개발자 모드의 예시 곡은 없음)
+const { beatsPerBar, bigStep } = config.practice;
+document.querySelectorAll('.prac [data-d]').forEach((b) => {
+  if (b.dataset.d.endsWith('big')) { const n = b.dataset.d.startsWith('-') ? -bigStep : bigStep; b.dataset.d = n; b.textContent = (n < 0 ? '−' : '+') + bigStep; }
+});
+let prac = null; // { raw, bars, from, to }
+const tm = (x) => `${Math.floor(Math.max(0, x) / 60)}:${String(Math.floor(Math.max(0, x) % 60)).padStart(2, '0')}`;
+function showPracHint() {
+  const on = $('pre').classList.contains('practice');
+  $('pPr').style.display = on ? 'none' : '';
+  $('pNo').textContent = on ? '속도로' : '돌아가기';
+  $('pGo').textContent = on ? '연습 시작' : '시 작';
+  $('pGo').style.letterSpacing = on ? '3px' : '';
+  $('pH').textContent = on ? `−1·+1 = 1마디, −${bigStep}·+${bigStep} = ${bigStep}마디 · 1마디 = ${beatsPerBar}박 · 실패 없음, 기록 안 남음` : '설정에서도 바꿀 수 있어요';
+}
+function drawPractice() {
+  const info = barInfo(prac.raw, prac.from, prac.to, beatsPerBar);
+  $('prF').textContent = prac.from; $('prT').textContent = prac.to;
+  $('prI').textContent = `전체 ${prac.bars}마디 · ${prac.from}~${prac.to}마디 · ${tm(info.startSec)}~${tm(info.endSec)} · 노트 ${info.count}개` + (info.count ? '' : ' (이 구간엔 노트가 없어요)');
+  prac.count = info.count;
+  $('pGo').style.opacity = info.count ? '' : '.4';
+}
+async function openPractice(from, to) {
+  const s = SONGS[cur], c = s && (s['c' + mode] || [])[chart];
+  if (!s || !s.real || !c) { toast('이 곡은 연습 모드를 쓸 수 없어요'); return; }
+  let raw = null;
+  try { raw = await (await fetch(s.files[c[4]], { cache: 'no-cache' })).json(); } catch (e) { raw = null; }
+  if (!raw || !(raw.bpm > 0)) { toast('이 채보는 연습 모드를 쓸 수 없어요'); return; }
+  const bars = barInfo(raw, 1, 1, beatsPerBar).bars;
+  const f = Math.min(bars, Math.max(1, from || 1));
+  prac = { raw, bars, from: f, to: Math.min(bars, Math.max(f, to || bars)) };
+  $('pre').classList.add('practice'); showPracHint(); drawPractice();
+}
+$('pPr').onclick = () => openPractice();
+document.querySelectorAll('.prac [data-p]').forEach((b) => (b.onclick = () => {
+  if (!prac) return;
+  const d = +b.dataset.d;
+  if (b.dataset.p === 'from') { prac.from = Math.min(prac.bars, Math.max(1, prac.from + d)); prac.to = Math.max(prac.to, prac.from); }
+  else { prac.to = Math.min(prac.bars, Math.max(1, prac.to + d)); prac.from = Math.min(prac.from, prac.to); }
+  drawPractice();
+}));
 $('start').onclick = () => {
   if (cur < 0) return;
   const s = SONGS[cur], c = (s['c' + mode] || [])[chart];
   $('pT').textContent = s.t;
   $('pS').innerHTML = `${mode === '6' ? '6키' : '4면'} · ${c ? c[1] : ''} <b>Lv.${c ? fmt(c[0]) : ''}</b>`;
   spd = +loadS().speed || 5; showSpeed();
+  $('pre').classList.remove('practice'); showPracHint();
+  $('pPr').style.display = s.real ? '' : 'none'; // 연습은 진짜 곡만
   $('pre').classList.add('on');
 };
 $('pGo').onclick = () => {
+  // 진짜 곡 (Day 52): 실제 게임으로. 끝나면 이 곡 선택 화면으로 돌아오도록 vol·lvf를 같이 넘김
+  const rs = SONGS[cur], rc = rs && (rs['c' + mode] || [])[chart];
+  if (rs && rs.real && rc) {
+    const practice = $('pre').classList.contains('practice');
+    if (practice && !(prac && prac.count)) return;
+    const g = new URLSearchParams({ play: '1', song: rs.id, chart: rc[4] });
+    if (mode === '6') g.set('mode', '6');
+    if (practice) { g.set('practice', '1'); g.set('from', prac.from); g.set('to', prac.to); }
+    if (VOL) g.set('vol', VOL.id); else if (LVF !== null) g.set('lvf', LVF);
+    leave('index.html?' + g);
+    return;
+  }
   const q = keep(); q.set('back', Q.get('back') || 'temple.html'); q.set('mode', mode);
   if (!q.has('phase')) { q.set('phase', '0'); q.set('count', '6'); q.set('pur', '0'); q.set('ended', '0'); }
   // 결과·일시정지 화면에 보일 곡 이름·채보 (Day 50)
@@ -299,7 +376,19 @@ addEventListener('pointermove', (e) => {
 addEventListener('pointerup', () => { if (sc && sc.moved) { const el = sc.el; window.__noClick = performance.now(); (function glide() { if (Math.abs(vel) < 0.3) return; el.scrollTop += vel; vel *= 0.94; requestAnimationFrame(glide); })(); } sc = null; });
 // 끌고 난 뒤의 톡은 고르기로 치지 않음
 addEventListener('click', (e) => { if (window.__noClick && performance.now() - window.__noClick < 80) { e.stopPropagation(); e.preventDefault(); } }, true);
+// 아래 작은 글: 개발자 모드는 "예시", 정식은 곡이 없을 때만
+$('noteL').textContent = window.TB_DEV ? '곡 목록은 예시예요 (개발자 모드)' : window.TB_LOAD_ERROR || (SONGS.length ? '' : '아직 곡이 없어요');
+// 게임에서 돌아옴 (Day 52): ?pick=곡/채보 면 그 곡·채보를 골라 둠, &prac=시작-끝 이면 연습 구간 고르기를 바로 엶
 sortSongs();
+if (Q.has('pick')) {
+  const [sid, cid] = Q.get('pick').split('/');
+  const i = SONGS.findIndex((s) => s.real && s.id === sid);
+  if (i >= 0) {
+    cur = i; const ci = SONGS[i]['c' + mode].findIndex((c) => c[4] === cid); chart = Math.max(0, ci);
+    render();
+    if (Q.has('prac')) { const [f, t] = Q.get('prac').split('-').map(Number); $('start').onclick(); openPractice(f, t); }
+  }
+}
 render();
 requestAnimationFrame(() => ($('fade').style.opacity = 0));
 }

@@ -64,6 +64,7 @@
   .testBtn { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: 10px; font-size: 11px; padding: 5px 10px; opacity: .55; z-index: 3; }
   .top { display: none; }
 </style>
+<script src="tb.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -760,6 +761,15 @@ function addShard() {
   S.appear = { id, start: now() };
 }
 
+// ---------- 진짜 진행 상황 (Day 52) ----------
+// 정식 화면(개발자 모드가 아님)이면 빛이 구에 닿을 때·컷씬이 끝날 때 폰의 진행 상황(js/game/progress.js)도 같이 바꿈
+// 화면의 S는 tb.js가 주소에 넣어 준 진짜 값으로 시작하고, 같은 규칙(빛 5개 = 조각 1개, SSS 1번 = 정화 1%)으로 움직임
+const REAL = !window.TB_DEV;
+const PG = REAL ? Promise.all([import('./js/game/progress.js'), import('./js/config.js')]) : null;
+function saveReal(fn) {
+  if (!PG) return;
+  PG.then(([m, c]) => { const cfg = c.config.progress, p = m.loadProgress(cfg); fn(m, p, cfg); m.saveProgress(cfg, p); }).catch(() => {});
+}
 // ---------- 클리어 빛: 위에서 내려와 구에 떨어짐 ----------
 // 1회차: 클리어 5번에 조각 1개 (그전엔 다음 조각 자리에 빛이 조금씩 모임) / 2회차: SSS 1번 = 정화 1%
 const CLEARS_PER_SHARD = 5;
@@ -771,6 +781,7 @@ $('fall').addEventListener('click', () => {
 });
 function onFallHit() {
   addRipple(mv(rotMat(), [0, 0.92, 0.39]), 1.2);
+  saveReal((m, p, cfg) => m.applyFall(cfg, p));
   if (S.phase === 0) {
     S.clears = (S.clears || 0) + 1;
     if (S.clears >= CLEARS_PER_SHARD) { S.clears = 0; addShard(); toast('조각이 생겼어요!'); }
@@ -860,7 +871,7 @@ function runCut() {
     S.holy = 0.25 * (1 - seg(t, 3.0, 5.0)) + 0.5 * seg(t, 1.6, 2.3) * (1 - seg(t, 2.6, 3.6));
     if (t > 7.4 && c.said === 0) { c.said = 1; caption('dark', '코어가 어둠에 잠식되었다', 'SSS로 코어를 정화하세요'); }
     if (t > 10.7 && c.said === 1) { c.said = 2; caption('', '', ''); }
-    if (t > 11.7) { S.phase = 1; S.pur = 0; S.purShown = 0; S.seep = 0; S.seam = 0; S.seamGlow = 0; S.edge = 0; endCut(); }
+    if (t > 11.7) { S.phase = 1; S.pur = 0; S.purShown = 0; S.seep = 0; S.seam = 0; S.seamGlow = 0; S.edge = 0; endCut(); saveReal((m, p) => m.toPhase1(p)); }
   } else {
     sc.lay = 0;
     if (t < 3.9) setPurScene(S.pur); else { sc.a = 'dawn'; sc.b = 'restored'; sc.ab = seg(t, 8.5, 11.5); }
@@ -874,7 +885,7 @@ function runCut() {
     S.dark = 1 - S.pur;
     if (t > 6.0 && c.said === 0) { c.said = 1; caption('gold', '코어가 정화되었다', 'THE CORE IS PURIFIED'); }
     if (t > 11.0 && c.said === 1) { c.said = 2; caption('', '', ''); }
-    if (t > 12.0) { S.boost = 0; S.flash = 0; S.shock = -1; S.ended = true; endCut(); }
+    if (t > 12.0) { S.boost = 0; S.flash = 0; S.shock = -1; S.ended = true; endCut(); saveReal((m, p) => m.toEnded(p)); }
     syncUI();
   }
 }
@@ -958,12 +969,18 @@ function goSelect(page = 'hall.html', delay = 250, extra = {}) {
   setTimeout(() => { location.href = page + '?' + q; }, delay + 500);
 }
 $('testBtn').addEventListener('click', () => $('ui').classList.toggle('open'));
+if (REAL) $('testBtn').style.display = 'none'; // 시험 버튼(컷씬·슬라이더)은 개발자 모드에서만 (Day 52)
 $('mSet').addEventListener('click', () => { if (!S.cut) goSelect('settings.html', 0); });
 // 튜토리얼 (Day 50): 오른쪽 위 아이콘 → 4면/6키 고르기 → 튜토리얼 (시험에선 게임 화면 시험으로. 실제 게임에 합칠 때 진짜 튜토리얼 ?tutorial=1로)
 $('mTut').addEventListener('click', () => { if (!S.cut) $('tut').classList.add('on'); });
 $('tutX').addEventListener('click', () => $('tut').classList.remove('on'));
 $('tut').addEventListener('click', (e) => { if (e.target === $('tut')) $('tut').classList.remove('on'); });
-document.querySelectorAll('#tut .to').forEach((o) => o.addEventListener('click', () => { $('tut').classList.remove('on'); goSelect('beam.html', 0, { mode: o.dataset.m, tutorial: 1, song: '튜토리얼', cname: o.dataset.m === '6' ? '6키 기본' : '4면 기본', lv: 1 }); }));
+document.querySelectorAll('#tut .to').forEach((o) => o.addEventListener('click', () => {
+  $('tut').classList.remove('on');
+  // 정식 (Day 52): 실제 게임의 튜토리얼 (?tutorial=1, 6키는 &mode=6). 개발자 모드는 게임 화면 시험으로
+  if (REAL) { setTimeout(() => { fadeEl.style.background = '#05050f'; fadeEl.style.opacity = 1; }, 0); setTimeout(() => { location.href = 'index.html?play=1&tutorial=1' + (o.dataset.m === '6' ? '&mode=6' : ''); }, 500); return; }
+  goSelect('beam.html', 0, { mode: o.dataset.m, tutorial: 1, song: '튜토리얼', cname: o.dataset.m === '6' ? '6키 기본' : '4면 기본', lv: 1 });
+}));
 // ---------- 오른쪽 빈자리 (Day 50): 기도하는 수녀 + 떠오르는 빛 알갱이 ----------
 // 수녀는 신전 그림 좌표(1340×640)에 붙여서 화면 크기·카메라가 바뀌어도 같은 자리. 구 쪽(왼쪽)에서 금빛이 비침
 const NUN = { x: 905, bottom: 520, h: 120 };   // 그림 좌표: 가운데 x, 발끝 y, 높이
@@ -1075,7 +1092,12 @@ function drawMenu() {
     history.replaceState(null, '', location.pathname);
     // 게임에서 클리어하고 돌아옴: 하얗게 밝아졌다가 → 빛이 내려옴
     // 깬 판 수(gain)만큼 빛이 하나씩 차례로 내려옴 (Day 50: 여러 곡을 깨고 돌아오면 깬 만큼)
-    let left = +q.get('gain') || 0;
+    let left = REAL ? window.TB_PROGRESS.fall : +q.get('gain') || 0; // 정식: 곡을 깨고 쌓인 빛(진행 상황 fall)
+    // 정식: 조각을 다 모았는데 합체 컷씬을 못 봤거나(도중에 끔), 정화 100%인데 엔딩을 못 봤으면 바로 보여 줌
+    if (REAL && !S.ended && ((S.phase === 0 && S.count >= N) || (S.phase === 1 && S.pur >= 1))) {
+      left = 0;
+      setTimeout(() => { if (S.cut) return; if (S.phase === 0) startCut('A'); else { S.purShown = S.pur = 0.99; startCut('B'); } }, 900);
+    }
     if (left > 0) {
       const next = () => {
         if (left <= 0 || S.cut) return;

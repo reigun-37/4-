@@ -184,29 +184,34 @@ if (state.fatal) {
     touch.releaseAll();      // 누르고 있던 키는 뗀 것으로 (롱노트는 끝나기 전에 다시 잡으면 이어서 인정)
     pause.open();
   }
+  // 나가는 곳 (Day 52): 옛 메뉴 대신 새 화면. 곡 선택(select.html)은 온 곳(Vol·난이도의 방)과 이 곡·채보를 골라 둔 채로
+  function selectUrl(extra = {}) {
+    const q = new URLSearchParams();
+    if (params.get('vol')) q.set('vol', params.get('vol')); else if (params.has('lvf')) q.set('lvf', params.get('lvf'));
+    if (opts.sixMode) q.set('mode', '6');
+    q.set('pick', `${songId}/${chartId}`);
+    for (const [k, v] of Object.entries(extra)) q.set(k, v);
+    return 'select.html?' + q;
+  }
+  const leaveTo = opts.editorTest ? 'editor.html' : opts.tutorial ? 'temple.html' : null;
   function onPauseButton(id) {
     if (id === 'resume') pause.startCount();
     else if (id === 'restart') { pause.close(); clock.resume(); tutorial?.reset(); play.start(clock.now()); }
-    else if (id === 'exit') location.href = opts.editorTest ? 'editor.html' : './';
+    else if (id === 'exit') location.href = leaveTo ?? selectUrl();
   }
-  // 결과 화면 버튼 (Day 24): 다시 하기 = 같은 채보 처음부터, 곡 선택 = 메뉴의 곡 선택 화면
+  // 결과 화면 버튼 (Day 24): 다시 하기 = 같은 채보 처음부터, 곡 선택 = 곡 선택 화면 (Day 52: select.html)
   function onResultButton(id) {
     if (id === 'retry') play.start(clock.now());
-    else if (id === 'songs' && opts.editorTest) location.href = 'editor.html';
-    else if (id === 'songs') { sessionStorage.setItem('tb.menu', 'songs'); location.href = './'; }
-    // 연습 모드 (Day 27): 메인 메뉴, 구간 다시 고르기(같은 채보의 구간 고르기 화면으로)
-    else if (id === 'menu') location.href = './';
-    else if (id === 'reselect') {
-      sessionStorage.setItem('tb.menu', 'practice');
-      sessionStorage.setItem('tb.practice', JSON.stringify({ song: songId, chart: chartId, ...opts.practice }));
-      location.href = './';
-    }
+    else if (id === 'songs') location.href = leaveTo ?? selectUrl();
+    // 연습 모드 (Day 27): 메인 메뉴(Day 52: 신전), 구간 다시 고르기(같은 채보의 연습 구간 고르기를 연 곡 선택 화면)
+    else if (id === 'menu') location.href = opts.editorTest ? 'editor.html' : 'temple.html';
+    else if (id === 'reselect') location.href = selectUrl({ prac: `${opts.practice.from}-${opts.practice.to}` });
   }
-  // 튜토리얼 안내 버튼 (Day 26): 계속 = 3·2·1 뒤 이어서, 건너뛰기·메뉴로 = 메뉴, 다시 하기 = 처음부터
+  // 튜토리얼 안내 버튼 (Day 26): 계속 = 3·2·1 뒤 이어서, 건너뛰기·메뉴로 = 메뉴(Day 52: 신전), 다시 하기 = 처음부터
   function onGuideButton(id) {
     if (id === 'continue') { tutorial.hide(); pause.startCount(); }
     else if (id === 'retry') { tutorial.reset(); play.start(clock.now()); }
-    else location.href = './';
+    else location.href = 'temple.html';
   }
   // 다른 앱으로 가거나 화면이 꺼지면 자동 일시정지
   document.addEventListener('visibilitychange', () => { if (document.hidden) doPause(); });
