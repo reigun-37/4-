@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>TURNBEAT 빛기둥 시험</title>
+<meta name="claude:search" content="리듬게임 TURNBEAT 게임 화면 연출 시험. 가운데 일시정지 구(유리구슬 그림 21단계)를 누르면 말랑하게 눌리며 빛 물결이 퍼지고, 클리어하면 구에서 빛기둥이 위로 솟구치며 빛 알갱이가 흩날린다. Canvas 2D.">
+<!-- 게임 화면 빛기둥 시험 (Day 50)
+     가운데 구 = 일시정지 구 그림(assets/orb). 구 톡 = 눌림 + 빛 물결. "클리어" = 빛기둥이 위로 솟음 -->
+<style>
+  html, body { margin: 0; height: 100%; background: #04040c; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .ui { position: fixed; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 8px; font-family: system-ui, -apple-system, sans-serif; font-size: 14px; color: #e8ebf3; }
+  .row { display: flex; gap: 8px; align-items: center; background: rgba(16, 16, 36, .7); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 6px 8px; }
+  button { font: inherit; color: #15161c; font-weight: 700; border: 0; border-radius: 999px; padding: 8px 14px; background: linear-gradient(180deg, #fff, #eceef2 45%, #c9cdd6 55%, #f4f5f8); }
+  select { font: inherit; border-radius: 999px; padding: 6px 10px; background: #1b1b30; color: #fff; border: 1px solid rgba(255,255,255,.25); }
+  .hint { font-size: 11px; opacity: .5; }
+  .top { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; color: #fff; font-family: system-ui, sans-serif; font-size: 11px; opacity: .4; letter-spacing: 3px; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top">TURNBEAT · LIGHT BEAM TEST</div>
+<div class="ui">
+  <div class="row">
+    <select id="state"></select>
+    <button id="go">클리어 빛기둥</button>
+  </div>
+  <div class="hint">가운데 구를 톡 = 빛 물결 · 버튼 = 곡이 끝나고 빛기둥</div>
+</div>
+<script>
+'use strict';
+{
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 3);
+  W = innerWidth; H = innerHeight;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+}
+addEventListener('resize', resize); resize();
+
+// 구 그림 21장
+const NAMES = [];
+for (let k = 1; k <= 10; k++) NAMES.push(['shard-' + String(k * 2).padStart(2, '0'), '조각 ' + k * 2 + '개']);
+for (let k = 0; k < 10; k++) NAMES.push(['pur-' + String(k * 10).padStart(3, '0'), '정화 ' + k * 10 + '%']);
+NAMES.push(['full', '완전한 구']);
+const IM = {};
+const sel = document.getElementById('state');
+for (const [n, label] of NAMES) {
+  const im = new Image(); im.src = 'assets/orb/' + n + '.png'; IM[n] = im;
+  const o = document.createElement('option'); o.value = n; o.textContent = label; sel.appendChild(o);
+}
+sel.value = 'shard-10';
+
+const now = () => performance.now() / 1000;
+const ease = (x) => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
+const clamp01 = (x) => Math.min(Math.max(x, 0), 1);
+
+// 가운데 구 자리·크기 (게임 일시정지 구: 반지름 = 짧은 변 × 0.055, 최소 22)
+const orb = () => ({ x: W / 2, y: H / 2, r: Math.max(22, Math.min(W, H) * 0.055) });
+
+// ---------- 구 누르기: 눌림 + 빛 물결 ----------
+let press = null; // { t, x, y } (구 중심 기준)
+canvas.addEventListener('pointerdown', (e) => {
+  const o = orb(), dx = e.clientX - o.x, dy = e.clientY - o.y;
+  if (Math.hypot(dx, dy) < o.r * 1.6) press = { t: now(), x: dx / o.r, y: dy / o.r };
+});
+
+// ---------- 빛기둥 ----------
+let beam = null; // { t }
+const sparks = [];
+document.getElementById('go').addEventListener('click', () => {
+  beam = { t: now() };
+  sparks.length = 0;
+});
+
+function drawGame(t) {
+  // 판정선 네모 (게임 화면 느낌만)
+  const m = Math.min(W, H) * 0.06;
+  const cols = ['#4af2ff', '#ff4fd8', '#ffe14a', '#6dff7a'];
+  ctx.lineWidth = 3;
+  const lines = [[m, m, W - m, m], [W - m, m, W - m, H - m], [W - m, H - m, m, H - m], [m, H - m, m, m]];
+  lines.forEach(([a, b, c, d], i) => {
+    ctx.strokeStyle = cols[i]; ctx.globalAlpha = 0.55; ctx.shadowColor = cols[i]; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke();
+  });
+  ctx.shadowBlur = 0; ctx.globalAlpha = 0.08; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+  const o = orb();
+  for (const [x, y] of [[m, m], [W - m, m], [W - m, H - m], [m, H - m]]) { ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(x, y); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+
+function drawOrb(t) {
+  const o = orb(), im = IM[sel.value];
+  // 빛기둥 직전: 구가 빛을 모으며 밝아짐
+  let glow = 0, sx = 1, sy = 1;
+  if (beam) {
+    const a = t - beam.t;
+    glow = clamp01(a / 0.45) * (1 - clamp01((a - 0.5) / 1.2));
+    const kick = a > 0.45 ? Math.exp(-(a - 0.45) * 7) * Math.sin((a - 0.45) * 30) * 0.12 : -0.08 * clamp01(a / 0.45);
+    sx = 1 - kick * 0.6; sy = 1 + kick;
+  }
+  if (press) {
+    const a = t - press.t;
+    const sq = Math.exp(-a * 6) * Math.cos(a * 26) * 0.14; // 눌렸다가 말랑하게 튕김
+    sx *= 1 + sq * 0.7; sy *= 1 - sq;
+    if (a > 1.6) press = null;
+  }
+  // 구 뒤 빛
+  if (glow > 0) {
+    const g = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r * 4);
+    g.addColorStop(0, `rgba(255,240,200,${0.6 * glow})`); g.addColorStop(1, 'rgba(255,230,180,0)');
+    ctx.fillStyle = g; ctx.globalCompositeOperation = 'lighter';
+    ctx.fillRect(o.x - o.r * 4, o.y - o.r * 4, o.r * 8, o.r * 8);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  const S = o.r / 0.3; // 그림 크기 (그림 속 구 반지름 = 그림의 0.3)
+  ctx.save();
+  ctx.translate(o.x, o.y); ctx.scale(sx, sy);
+  if (im.complete && im.naturalWidth) ctx.drawImage(im, -S, -S, S * 2, S * 2);
+  // 빛 물결: 누른 자리에서 구 위로 퍼짐 (구 안쪽만)
+  if (press) {
+    const a = t - press.t;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, o.r * 0.98, 0, Math.PI * 2); ctx.clip();
+    ctx.globalCompositeOperation = 'lighter';
+    const px = press.x * o.r, py = press.y * o.r;
+    for (let k = 0; k < 2; k++) {
+      const rr = o.r * (0.15 + (a - k * 0.12) * 2.6);
+      const al = Math.exp(-(a - k * 0.12) * 3) * (k ? 0.45 : 0.9);
+      if (rr > 0 && al > 0.01) {
+        ctx.strokeStyle = `rgba(255,236,190,${al})`; ctx.lineWidth = o.r * 0.12 * (1 - k * 0.4);
+        ctx.beginPath(); ctx.arc(px, py, rr, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+    // 누른 자리 반짝
+    const f = Math.exp(-a * 8);
+    const g = ctx.createRadialGradient(px, py, 0, px, py, o.r * 0.6);
+    g.addColorStop(0, `rgba(255,250,235,${f})`); g.addColorStop(1, 'rgba(255,240,200,0)');
+    ctx.fillStyle = g; ctx.fillRect(-o.r, -o.r, o.r * 2, o.r * 2);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawBeam(t) {
+  if (!beam) return;
+  const a = t - beam.t, o = orb();
+  if (a > 3.2) { beam = null; return; }
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  // 모이는 빛 고리 (0~0.45초)
+  if (a < 0.5) {
+    const rr = o.r * (3.2 - 2.4 * ease(a / 0.45));
+    ctx.strokeStyle = `rgba(255,232,180,${0.7 * clamp01(a / 0.15)})`; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(o.x, o.y, rr, 0, Math.PI * 2); ctx.stroke();
+  }
+  // 빛기둥: 0.45초에 위로 쭉 (0.25초), 1.1초부터 가늘어지며 사라짐
+  const b = a - 0.45;
+  if (b > 0) {
+    const reach = ease(b / 0.25);
+    const top = o.y - (o.y + 40) * reach;
+    const fade = 1 - clamp01((b - 0.7) / 1.4);
+    const wide = o.r * (0.55 + 0.9 * Math.exp(-b * 5)) * (0.4 + 0.6 * fade);
+    for (const [w, al, col] of [[wide * 3.2, 0.18, '255,214,150'], [wide * 1.6, 0.35, '255,236,196'], [wide * 0.55, 0.95, '255,252,240']]) {
+      const g = ctx.createLinearGradient(o.x - w, 0, o.x + w, 0);
+      g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(0.5, `rgba(${col},${al * fade})`); g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(o.x - w, top, w * 2, o.y - top);
+    }
+    // 아래쪽 뿌리 빛
+    const g2 = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r * 3);
+    g2.addColorStop(0, `rgba(255,250,235,${0.9 * fade})`); g2.addColorStop(1, 'rgba(255,230,180,0)');
+    ctx.fillStyle = g2; ctx.fillRect(o.x - o.r * 3, o.y - o.r * 3, o.r * 6, o.r * 6);
+    // 터지는 순간 십자 반짝
+    const fl = Math.exp(-b * 6);
+    if (fl > 0.02) {
+      ctx.fillStyle = `rgba(255,252,240,${fl})`;
+      ctx.fillRect(o.x - W, o.y - 1.5, W * 2, 3);
+      ctx.fillRect(o.x - 1.5, o.y - o.r * 6, 3, o.r * 12);
+    }
+    // 빛 알갱이: 기둥을 따라 올라가고, 옆으로 흩날림
+    if (b < 1.4) for (let i = 0; i < 3; i++) {
+      const side = Math.random() < 0.35;
+      sparks.push({
+        x: o.x + (Math.random() - 0.5) * wide * 1.2, y: side ? o.y : o.y - Math.random() * (o.y - top),
+        vx: (Math.random() - 0.5) * (side ? 260 : 40), vy: -(side ? 80 + Math.random() * 160 : 200 + Math.random() * 400),
+        life: 0.6 + Math.random() * 0.9, age: 0, s: 1 + Math.random() * 2.2,
+      });
+    }
+    // 위로 떠나는 빛 덩어리 (메인 화면에서 구에 떨어질 빛)
+    const up = clamp01((b - 0.15) / 1.3);
+    if (up > 0 && up < 1) {
+      const y = o.y - (o.y + 60) * ease(up);
+      const g3 = ctx.createRadialGradient(o.x, y, 0, o.x, y, o.r * 1.4);
+      g3.addColorStop(0, 'rgba(255,255,250,1)'); g3.addColorStop(0.3, 'rgba(255,240,200,.6)'); g3.addColorStop(1, 'rgba(255,220,160,0)');
+      ctx.fillStyle = g3; ctx.fillRect(o.x - o.r * 1.4, y - o.r * 1.4, o.r * 2.8, o.r * 2.8);
+    }
+  }
+  ctx.restore();
+}
+
+let prev = now();
+function drawSparks(t) {
+  const dt = Math.min(t - prev, 0.05); prev = t;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const p = sparks[i];
+    p.age += dt; if (p.age > p.life) { sparks.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.97;
+    const al = 1 - p.age / p.life;
+    ctx.fillStyle = `rgba(255,238,200,${al})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function frame() {
+  const t = now();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#04040c'; ctx.fillRect(0, 0, W, H);
+  drawGame(t);
+  drawOrb(t);
+  drawBeam(t);
+  drawSparks(t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

@@ -54,6 +54,7 @@
     <span class="num" id="purN">0%</span>
   </div>
   <div class="row" style="padding:5px 6px;gap:6px">
+    <button id="fall">클리어 빛</button>
     <button id="cutP">프롤로그</button>
     <button id="cutA">합체 컷씬</button>
     <button id="cutB">정화 엔딩 컷씬</button>
@@ -191,6 +192,8 @@ uniform float uPhase;     // 0 = 1회차(파편), 1 = 2회차(오염·정화)
 uniform float uSphere;    // 1 = 하나로 합쳐진 구슬을 그림 (1회차에는 조각을 따로 그림)
 uniform float uHeart;     // 1회차 가운데 빛 세기
 uniform vec3 uBurst;      // 새 조각이 생기는 빛: xy = 화면 자리, z = 지난 시간 (<0 없음)
+uniform vec4 uFall;       // 내려오는 빛: x = 꼬리 위치, y = 머리 위치, z = 세기, w = 닿는 순간 빛 (구 좌표)
+uniform vec3 uPend;       // 다음 조각 자리에 모인 빛: xy = 자리, z = 세기 (클리어 5번에 조각 1개)
 uniform float uSeam;      // 조각 사이 금 선 세기
 uniform float uSeamGlow;  // 금 선이 환하게 빛남 (합체 순간)
 uniform float uSeep;      // 틈으로 어둠이 번지는 정도 0~1 (합체 컷씬)
@@ -430,6 +433,28 @@ void main(){
     col += GOLD * exp(-length(d) * 18.0) * (gather * 0.6 + pop);
   }
 
+  // 클리어 빛이 위에서 내려와 구에 떨어짐
+  if (uFall.z > 0.0 && uSprite < 0.5){
+    float hy = uFall.y;
+    float inB = smoothstep(hy - 0.01, hy + 0.02, uv.y) * step(uv.y, uFall.x);
+    float tail = exp(-(uv.y - hy) * 0.9);
+    col += mix(GOLD, WHITE, 0.4) * (exp(-abs(uv.x) * 30.0) * 0.9 + exp(-abs(uv.x) * 6.0) * 0.16) * inB * (0.3 + 0.7 * tail) * uFall.z;
+    float hd = length(uv - vec2(0.0, hy));
+    col += WHITE * (exp(-hd * 14.0) * 0.9 + exp(-hd * 45.0) * 1.6) * uFall.z;
+    col += starGlint(uv - vec2(0.0, hy), 1.3, 0.6 * uFall.z);
+  }
+  if (uFall.w > 0.0 && uSprite < 0.5){
+    float r = length(uv) / CR;
+    col += mix(GOLD, WHITE, 0.5) * exp(-pow((r - 1.0 - (1.0 - uFall.w) * 2.2) * 3.0, 2.0)) * uFall.w * 0.9;
+    col += starGlint(uv - vec2(0.0, 0.34), 2.0, uFall.w * 0.8);
+  }
+  if (uPend.z > 0.0 && uSprite < 0.5){
+    vec2 d = uv - uPend.xy;
+    float tw = 0.8 + 0.2 * sin(uTime * 3.0);
+    col += GOLD * (exp(-length(d) * 16.0) * 0.9 + exp(-length(d) * 60.0) * 1.2) * uPend.z * tw;
+    col += starGlint(d, 0.7, uPend.z * 0.45 * tw);
+  }
+
   // 반짝 십자 빛
   vec3 L = normalize(vec3(-0.55, 0.65, 0.5));
   vec3 hn = normalize(L + vec3(0.0, 0.0, 1.0));
@@ -520,7 +545,7 @@ function program(vs, fs, names) {
 }
 const BG = program(VS, FS, ['uRes', 'uTime', 'uRot', 'uOff', 'uRip', 'uWob', 'uSeeds', 'uPhase', 'uSphere', 'uHeart', 'uBurst',
   'uSeam', 'uSeamGlow', 'uSeep', 'uPur', 'uTh', 'uHoly', 'uDark', 'uBoost', 'uFlash', 'uShock',
-  'uZoom', 'tSky', 'tTemple', 'tFloor', 'tA', 'tB', 'uMap', 'uPar', 'uLay', 'uAB', 'uFog', 'uSprite', 'uBgCol']);
+  'uZoom', 'tSky', 'tTemple', 'tFloor', 'tA', 'tB', 'uMap', 'uPar', 'uLay', 'uAB', 'uFog', 'uSprite', 'uBgCol', 'uFall', 'uPend']);
 const ME = program(MVS, MFS, ['uM', 'uT', 'uScale', 'uRes', 'uOff', 'uZoom', 'uTime', 'uLight', 'uGlow', 'uAlpha', 'uEdge']);
 
 const quad = gl.createBuffer();
@@ -649,7 +674,7 @@ const S = {
   cut: null,
   sphere: 0, spread: 1, edge: 0,
   seam: 0, seamGlow: 0, seep: 0, holy: 0, dark: 0, boost: 0, flash: 0, shock: -1,
-  ended: false,        // 엔딩을 본 뒤 (되살아난 신전)
+  ended: false, clears: 0, fall: null,        // 엔딩을 본 뒤 (되살아난 신전)
   scene: { lay: 1, a: 'night', b: 'night', ab: 0, fog: 0, cam: 1 }, // 신전 그림 상태
   meshA: 1, heart: -1, // 조각 투명도, 가운데 빛 (컷씬에서 덮어쓰기, -1 = 보통)
 };
@@ -661,12 +686,15 @@ function syncUI() {
   $('rowA').classList.toggle('on', S.phase === 0);
   $('rowB').classList.toggle('on', S.phase === 1);
 }
-function setPhase0(n) { S.phase = 0; S.count = n; S.seep = 0; S.appear = null; S.sphere = 0; S.ended = false; syncUI(); }
+function setPhase0(n) { S.phase = 0; S.clears = 0; S.count = n; S.seep = 0; S.appear = null; S.sphere = 0; S.ended = false; syncUI(); }
 cntEl.addEventListener('input', () => { if (!S.cut) setPhase0(+cntEl.value); });
 purEl.addEventListener('input', () => { if (S.cut) return; S.phase = 1; S.sphere = 1; S.ended = false; S.pur = purEl.value / 100; syncUI(); });
 $('plus').addEventListener('click', () => {
   if (S.cut || S.appear) return;
   if (S.phase !== 0 || S.count >= N) setPhase0(0);
+  addShard();
+});
+function addShard() {
   const id = S.count;
   // 새 조각 자리가 앞을 보게 천천히 돌림
   const c = SH.pieces[id].center;
@@ -679,7 +707,28 @@ $('plus').addEventListener('click', () => {
   }
   turn = { y0: yaw, p0: pitch, y1: by, p1: bp, start: now() };
   S.appear = { id, start: now() };
+}
+
+// ---------- 클리어 빛: 위에서 내려와 구에 떨어짐 ----------
+// 1회차: 클리어 5번에 조각 1개 (그전엔 다음 조각 자리에 빛이 조금씩 모임) / 2회차: SSS 1번 = 정화 1%
+const CLEARS_PER_SHARD = 5;
+$('fall').addEventListener('click', () => {
+  if (S.cut || S.appear || S.fall) return;
+  if (S.ended) { toast('엔딩을 본 뒤라 더 모을 게 없어요 (슬라이더로 바꿔 보세요)'); return; }
+  if (S.phase === 0 && S.count >= N) { toast('조각을 다 모았어요. 합체 컷씬을 눌러 보세요'); return; }
+  S.fall = { start: now(), hit: false };
 });
+function onFallHit() {
+  addRipple(mv(rotMat(), [0, 0.92, 0.39]), 1.2);
+  if (S.phase === 0) {
+    S.clears = (S.clears || 0) + 1;
+    if (S.clears >= CLEARS_PER_SHARD) { S.clears = 0; addShard(); toast('조각이 생겼어요!'); }
+    else toast('빛 ' + S.clears + ' / ' + CLEARS_PER_SHARD);
+  } else {
+    S.pur = Math.min(1, Math.round(S.pur * 100 + 1) / 100); S.boost += 0.7; syncUI();
+    toast('정화 +1% (지금 ' + Math.round(S.pur * 100) + '%)');
+  }
+}
 $('cutP').addEventListener('click', () => { if (!S.cut) { S.ended = false; startCut('P'); } });
 $('cutA').addEventListener('click', () => { if (!S.cut) { setPhase0(N); startCut('A'); } });
 $('cutB').addEventListener('click', () => {
@@ -935,6 +984,25 @@ function frame(tm) {
     gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, TEX[tn]); gl.uniform1i(u[un], i);
   });
   gl.uniform3fv(u.uBurst, burst);
+  // 내려오는 빛
+  let fall = [0, 0, 0, 0];
+  if (S.fall) {
+    const a = T - S.fall.start, m = Math.min(VW(), VH());
+    const top = (VH() / 2 / m - LAY.off[1]) * LAY.zoom + 0.3, target = 0.36;
+    const x = Math.min(a / 0.85, 1);
+    const head = top + (target - top) * x * x;
+    const al = a < 0.85 ? Math.min(a / 0.12, 1) : Math.max(0, 1 - (a - 0.85) / 0.35);
+    if (a >= 0.85 && !S.fall.hit) { S.fall.hit = true; onFallHit(); }
+    fall = [top, head, al, a > 0.85 ? Math.exp(-(a - 0.85) * 2.5) : 0];
+    if (a > 2.4) S.fall = null;
+  }
+  gl.uniform4fv(u.uFall, fall);
+  let pend = [0, 0, 0];
+  if (S.phase === 0 && !S.sphere && !S.appear && S.clears > 0 && S.count < N) {
+    const c = SH.pieces[S.count].center;
+    pend = [...project(mv(G, c.map((x) => x * (1 + S.spread)))), S.clears / CLEARS_PER_SHARD];
+  }
+  gl.uniform3fv(u.uPend, pend);
   gl.uniform1f(u.uSeam, S.seam);
   gl.uniform1f(u.uSeamGlow, S.seamGlow);
   gl.uniform1f(u.uSeep, S.seep);
