@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>TURNBEAT 설정 시험</title>
+<!-- 설정 화면 시험 (Day 50). 메인 신전 오른쪽 위 설정 아이콘으로 옴.
+     실제 게임과 같은 곳에 저장(rhythm4.settings, rhythm4.latencyMs). 테마 고르기는 뺌(신성한 유리 디자인 하나로)
+     정화 정도에 따라 유리판 빛이 오염 = 보랏빛 → 정화 = 금빛 -->
+<style>
+  @font-face { font-family: 'Cinzel'; src: url(fonts/Cinzel.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #05050f; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  body { color: #fff6e6; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', serif; --glow: 255,214,150; --soft: 255,236,200; --acc: #ffe2b0; }
+  #stage { position: fixed; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
+  .bg { position: absolute; inset: -12px; background: center/cover no-repeat; filter: blur(3px) brightness(.75); }
+  .dim { position: absolute; inset: 0; background: rgba(4,4,14,.55); }
+  #box { position: absolute; left: 50%; top: 50%; width: 844px; height: 390px; transform-origin: 50% 50%; }
+  .glass { background: linear-gradient(180deg, rgba(255,250,240,.16), rgba(var(--soft),.06)); border: 1px solid rgba(var(--soft),.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 18px rgba(var(--glow),.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .back { position: absolute; left: 18px; top: 14px; font-size: 13px; letter-spacing: 2px; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+  .title { position: absolute; left: 24px; top: 60px; font-family: 'Cinzel', serif; font-size: 17px; letter-spacing: 3px; text-shadow: 0 0 12px rgba(var(--glow),.7); }
+  .title small { display: block; font-family: 'Noto Serif KR', 'AppleMyungjo', serif; font-size: 11px; letter-spacing: 3px; opacity: .7; margin-top: 2px; }
+  .tabs { position: absolute; left: 24px; top: 120px; display: flex; flex-direction: column; gap: 8px; }
+  .tabs span { width: 120px; padding: 9px 14px; border-radius: 12px; font-size: 14px; letter-spacing: 2px; opacity: .6; border: 1px solid transparent; cursor: pointer; transition: opacity .2s, background .2s; }
+  .tabs span.on { opacity: 1; background: linear-gradient(180deg, rgba(var(--soft),.38), rgba(var(--glow),.14)); border-color: rgba(var(--soft),.8); box-shadow: 0 0 14px rgba(var(--glow),.3); }
+  .panel { position: absolute; left: 170px; right: 24px; top: 24px; bottom: 24px; border-radius: 18px; padding: 10px 22px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; }
+  .panel::-webkit-scrollbar { display: none; }
+  .pg { display: none; }
+  .pg.on { display: block; animation: fadeIn .3s both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid rgba(var(--soft),.12); }
+  .row:last-child { border: 0; }
+  .n { font-size: 14px; letter-spacing: 1px; flex: 1; }
+  .n small { display: block; font-size: 10px; opacity: .55; letter-spacing: 0; margin-top: 2px; }
+  .step { display: flex; align-items: center; gap: 6px; }
+  .step i { font-style: normal; width: 32px; height: 30px; display: grid; place-items: center; border-radius: 9px; font-size: 13px; border: 1px solid rgba(var(--soft),.3); background: rgba(255,255,255,.05); cursor: pointer; }
+  .step i:active { background: rgba(var(--soft),.3); }
+  .val { font-family: 'Cinzel', serif; font-size: 20px; color: var(--acc); min-width: 62px; text-align: center; text-shadow: 0 0 8px rgba(var(--glow),.6); }
+  .val small { font-family: system-ui, sans-serif; font-size: 11px; opacity: .8; }
+  .prev { width: 150px; height: 50px; border-radius: 10px; position: relative; overflow: hidden; border: 1px solid rgba(var(--soft),.2); background: rgba(0,0,0,.25); flex: none; }
+  .prev .ln { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 3px; border-radius: 2px; background: #fff; box-shadow: 0 0 6px #fff; }
+  .prev .nt { position: absolute; left: 60px; width: 30px; height: 5px; margin-top: -2px; border-radius: 3px; background: linear-gradient(180deg, #fffaf0, var(--acc)); box-shadow: 0 0 8px rgba(var(--glow),1); }
+  .btn { font-size: 12px; padding: 7px 14px; border-radius: 999px; letter-spacing: 1px; cursor: pointer; white-space: nowrap; }
+  .btn:active { transform: scale(.96); }
+  .slider { width: 220px; height: 30px; position: relative; cursor: pointer; flex: none; }
+  .slider .tr { position: absolute; left: 0; right: 0; top: 13px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.15); }
+  .slider .fi { position: absolute; left: 0; top: 13px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, rgba(var(--glow),1), #fff6e0); box-shadow: 0 0 6px rgba(var(--glow),1); }
+  .slider .kn { position: absolute; top: 7px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, var(--acc) 60%, rgba(var(--glow),1)); box-shadow: 0 0 10px rgba(var(--glow),1); }
+  .tog { width: 46px; height: 24px; border-radius: 999px; position: relative; border: 1px solid rgba(var(--soft),.35); background: rgba(255,255,255,.06); cursor: pointer; flex: none; transition: background .2s; }
+  .tog.on { background: linear-gradient(180deg, rgba(var(--soft),.55), rgba(var(--glow),.25)); }
+  .tog em { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #e9dcc0); transition: left .2s; }
+  .tog.on em { left: 24px; box-shadow: 0 0 8px rgba(var(--glow),1); }
+  .cred { font-size: 12px; line-height: 1.9; opacity: .9; }
+  .cred b { color: var(--acc); font-weight: 600; }
+  .cred .h { font-family: 'Cinzel', serif; letter-spacing: 3px; font-size: 13px; color: var(--acc); margin-top: 10px; }
+  .toast { position: absolute; top: 45%; left: 55%; transform: translate(-50%, -50%); background: rgba(10,10,30,.88); color: #fff; padding: 10px 16px; border-radius: 12px; font-family: system-ui, sans-serif; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #fade { position: fixed; inset: 0; background: #05050f; opacity: 1; pointer-events: none; transition: opacity .5s; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg" id="bg"></div>
+  <div class="dim"></div>
+  <div id="box">
+    <div class="back glass" id="back">‹ 신전으로</div>
+    <div class="title">SETTINGS<small>설정</small></div>
+    <div class="tabs" id="tabs"><span data-p="play">플레이</span><span data-p="sound">소리</span><span data-p="view">화면</span><span data-p="info">정보</span></div>
+    <div class="panel glass">
+      <div class="pg" id="p-play">
+        <div class="row"><div class="n">노트 속도<small id="spdSub"></small></div>
+          <div class="prev"><div class="nt" id="pvNote"></div><div class="ln"></div></div>
+          <div class="step"><i data-spd="-1">«</i><i data-spd="-0.1">‹</i><span class="val" id="spd"></span><i data-spd="0.1">›</i><i data-spd="1">»</i></div></div>
+        <div class="row"><div class="n">소리 지연 보정<small>노트와 소리가 어긋날 때 (+는 판정을 늦게)</small></div>
+          <div class="step"><i data-lat="-5">−5</i><span class="val" id="lat" style="font-size:17px"></span><i data-lat="5">+5</i></div>
+          <span class="btn glass" id="calib">자동으로 재기</span></div>
+        <div class="row"><div class="n">기본값으로<small>보정값은 그대로 둬요</small></div><span class="btn glass" id="reset">되돌리기</span></div>
+      </div>
+      <div class="pg" id="p-sound">
+        <div class="row"><div class="n">음악 크기</div><div class="slider" data-k="musicVolume"><div class="tr"></div><div class="fi"></div><div class="kn"></div></div><span class="val" data-v="musicVolume" style="font-size:17px"></span></div>
+        <div class="row"><div class="n">효과음 크기<small>키 소리</small></div><div class="slider" data-k="sfxVolume"><div class="tr"></div><div class="fi"></div><div class="kn"></div></div><span class="val" data-v="sfxVolume" style="font-size:17px"></span></div>
+      </div>
+      <div class="pg" id="p-view">
+        <div class="row"><div class="n">빛 번짐<small>버벅이면 끄기</small></div><div class="tog" data-t="glow"><em></em></div></div>
+        <div class="row"><div class="n">바닥 줄무늬<small>레인 바닥에 연한 줄을 번갈아 깔아 칸 구분 (4면)</small></div><div class="tog" data-t="laneStripes"><em></em></div></div>
+        <div class="row"><div class="n">노트 레인 빛<small>노트가 지나가는 레인이 은은히 빛남 (4면)</small></div><div class="tog" data-t="laneLights"><em></em></div></div>
+      </div>
+      <div class="pg" id="p-info">
+        <div class="cred">
+          <div class="h">TURNBEAT</div>
+          <div>버전 <b id="ver">Day 50 시험</b></div>
+          <div class="h">MUSIC</div>
+          <div>곡은 모두 <b>Suno</b>로 만든 오리지널 곡이에요</div>
+          <div class="h">ART</div>
+          <div>신전 배경 그림: <b>Google Gemini</b>로 만듦</div>
+          <div class="h">FONTS</div>
+          <div><b>Cinzel</b>, <b>Orbitron</b> (SIL Open Font License)</div>
+        </div>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+<div id="fade"></div>
+<script>
+'use strict';
+{
+const $ = (id) => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+// 실제 게임(js/settings.js, js/game/latency.js)과 같은 저장 자리·기본값
+const KEY = 'rhythm4.settings', LKEY = 'rhythm4.latencyMs';
+const DEF = { glow: true, speed: 5.0, musicVolume: 100, sfxVolume: 100, laneStripes: false, laneLights: false };
+let S; try { S = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { S = { ...DEF }; }
+let lat = 0; try { lat = Math.max(-300, Math.min(300, Math.round((+localStorage.getItem(LKEY) || 0) / 5) * 5)); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(LKEY, String(lat)); } catch (e) {} };
+
+// 지금 상태(정화 정도)에 따라: 배경 신전 그림 + 유리판 빛 (오염 = 보랏빛 → 정화 = 금빛)
+{
+  const ph = Q.get('phase'), pur = +Q.get('pur') || 0, ended = Q.get('ended') === '1';
+  const img = ended ? 'restored' : ph === '1' ? ['dark-3', 'dark-2', 'dark-1', 'night'][Math.min(3, Math.floor(pur * 4))] : 'night';
+  $('bg').style.backgroundImage = `url(assets/temple/${img}.jpg)`;
+  const cor = ph === '1' && !ended ? 1 - pur : 0;
+  const mix = (a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * cor));
+  const B = document.body.style;
+  B.setProperty('--glow', mix([255, 214, 150], [150, 90, 255]).join(','));
+  B.setProperty('--soft', mix([255, 236, 200], [210, 180, 255]).join(','));
+  B.setProperty('--acc', `rgb(${mix([255, 226, 176], [215, 190, 255]).join(',')})`);
+}
+
+let tt = 0;
+function toast(m) { const e = $('toast'); e.textContent = m; e.style.opacity = 1; clearTimeout(tt); tt = setTimeout(() => (e.style.opacity = 0), 1500); }
+
+function render() {
+  $('spd').textContent = S.speed.toFixed(1);
+  $('spdSub').textContent = `클수록 빠름 · ${(3500 / S.speed / 1000).toFixed(2)}초 만에 도착`;
+  $('lat').innerHTML = (lat > 0 ? '+' : '') + lat + '<small> ms</small>';
+  document.querySelectorAll('.slider').forEach((el) => { const v = S[el.dataset.k]; el.querySelector('.fi').style.width = v + '%'; el.querySelector('.kn').style.left = v + '%'; });
+  document.querySelectorAll('[data-v]').forEach((el) => (el.textContent = S[el.dataset.v] + '%'));
+  document.querySelectorAll('.tog').forEach((el) => el.classList.toggle('on', !!S[el.dataset.t]));
+}
+// 탭
+let page = 'play';
+function showPage(p) { page = p; document.querySelectorAll('#tabs span').forEach((t) => t.classList.toggle('on', t.dataset.p === p)); document.querySelectorAll('.pg').forEach((g) => g.classList.toggle('on', g.id === 'p-' + p)); }
+document.querySelectorAll('#tabs span').forEach((t) => (t.onclick = () => showPage(t.dataset.p)));
+// 노트 속도 0.1~15.0
+document.querySelectorAll('[data-spd]').forEach((b) => (b.onclick = () => { S.speed = Math.round(Math.max(0.1, Math.min(15, S.speed + +b.dataset.spd)) * 10) / 10; save(); render(); }));
+document.querySelectorAll('[data-lat]').forEach((b) => (b.onclick = () => { lat = Math.max(-300, Math.min(300, lat + +b.dataset.lat)); save(); render(); }));
+$('calib').onclick = () => toast('실제 게임의 자동 보정 화면으로 연결할 예정이에요');
+$('reset').onclick = () => { S = { ...S, ...DEF }; save(); render(); toast('기본값으로 되돌렸어요'); };
+document.querySelectorAll('.tog').forEach((el) => (el.onclick = () => { S[el.dataset.t] = !S[el.dataset.t]; save(); render(); }));
+
+// 화면 맞추기 (세로 폰이면 눕힘) + 손가락 자리 → 844×390 상자 좌표
+const ROT = () => innerHeight > innerWidth;
+let K = 1, W = 0, H = 0;
+function fit() {
+  W = ROT() ? innerHeight : innerWidth; H = ROT() ? innerWidth : innerHeight;
+  const st = $('stage'); st.style.width = W + 'px'; st.style.height = H + 'px';
+  st.style.transform = ROT() ? `translateX(${innerWidth}px) rotate(90deg)` : 'none';
+  K = Math.min(W / 844, H / 390);
+  $('box').style.transform = `translate(-50%, -50%) scale(${K})`;
+}
+addEventListener('resize', fit); fit();
+const toBox = (e) => { const x = ROT() ? e.clientY : e.clientX, y = ROT() ? innerWidth - e.clientX : e.clientY; return { x: (x - W / 2) / K + 422, y: (y - H / 2) / K + 195 }; };
+const boxLeft = (el) => { let x = 0; while (el && el.id !== 'box') { x += el.offsetLeft - (el.scrollLeft || 0); el = el.offsetParent; } return x; };
+// 크기 막대: 누르거나 끌어서 맞춤 (5% 단위)
+let slide = null;
+document.querySelectorAll('.slider').forEach((el) => el.addEventListener('pointerdown', (e) => { slide = el; el.setPointerCapture(e.pointerId); moveSlide(e); }));
+addEventListener('pointermove', (e) => slide && moveSlide(e));
+addEventListener('pointerup', () => { if (slide) { slide = null; save(); } });
+function moveSlide(e) {
+  const x = toBox(e).x - boxLeft(slide), v = Math.round(Math.max(0, Math.min(1, x / slide.offsetWidth)) * 20) * 5;
+  S[slide.dataset.k] = v; render();
+}
+
+// 노트 속도 미리보기: 그 속도의 도달 시간만큼 걸려 판정선에 닿음 (멀리서 작게 → 가까이 크게)
+const pv = $('pvNote');
+function anim(tm) {
+  const travel = 3500 / S.speed, p = (tm % (travel + 300)) / travel;
+  if (p <= 1) { const s = 1 / (1 + 3 * (1 - p)); pv.style.opacity = Math.min(1, p * 4); pv.style.top = (4 + (39 - 4) * (s - 0.25) / 0.75) + 'px'; pv.style.transform = `scaleX(${0.4 + 0.6 * s})`; }
+  else pv.style.opacity = 0;
+  requestAnimationFrame(anim);
+}
+requestAnimationFrame(anim);
+
+function leave(url) { $('fade').style.opacity = 1; setTimeout(() => (location.href = url), 500); }
+$('back').onclick = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended']) if (Q.has(k)) q.set(k, Q.get(k)); leave((Q.get('back') || 'temple.html') + (q.toString() ? '?' + q : '')); };
+
+render(); showPage(Q.get('tab') || 'play');
+requestAnimationFrame(() => ($('fade').style.opacity = 0));
+}
+</script>
+</body>
+</html>

@@ -10,40 +10,40 @@
   @font-face { font-family: 'Cinzel'; src: url(fonts/Cinzel.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #05050f; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
-  body { color: #fff6e6; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', serif; }
+  body { --glow: 255,214,150; --soft: 255,236,200; --acc: #ffe2b0; color: #fff6e6; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', serif; }
   /* 늘 가로 화면: 폰이 세로면 통째로 눕힘 (메인 신전과 같은 방향) */
   #stage { position: fixed; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
   .bg { position: absolute; inset: -12px; background: center/cover no-repeat; filter: blur(3px) brightness(.8); }
   .dim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4,4,14,.2) 0%, rgba(4,4,14,.55) 42%, rgba(4,4,14,.82) 70%); }
   /* 안쪽은 844×390 기준으로 그리고 화면에 맞춰 키움 */
   #box { position: absolute; left: 50%; top: 50%; width: 844px; height: 390px; transform-origin: 50% 50%; }
-  .glass { background: linear-gradient(180deg, rgba(255,250,240,.16), rgba(255,236,200,.06)); border: 1px solid rgba(255,240,210,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 18px rgba(255,210,140,.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .glass { background: linear-gradient(180deg, rgba(255,250,240,.16), rgba(var(--soft),.06)); border: 1px solid rgba(var(--soft),.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 18px rgba(var(--glow),.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .back { position: absolute; left: 18px; top: 14px; font-size: 13px; letter-spacing: 2px; color: rgba(255,240,215,.9); padding: 6px 10px; border-radius: 999px; cursor: pointer; }
   .list { position: absolute; left: 300px; top: 24px; width: 236px; height: 342px; overflow-y: auto; padding: 6px 14px 6px 14px; display: flex; flex-direction: column; gap: 7px; scrollbar-width: none; touch-action: pan-y; }
   .list::-webkit-scrollbar { display: none; }
   .song { flex: none; border-radius: 12px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; transition: transform .25s, opacity .25s, background .25s; cursor: pointer; }
   .song .t { font-size: 13px; font-weight: 600; }
   .song .a { font-size: 9px; opacity: .6; letter-spacing: 1px; }
-  .song .r { font-family: 'Cinzel', serif; font-size: 13px; color: #ffe2b0; }
-  .song.on { background: linear-gradient(180deg, rgba(255,236,200,.38), rgba(255,214,150,.14)); border-color: rgba(255,236,200,.8); box-shadow: 0 0 18px rgba(255,210,140,.35), inset 0 1px 0 rgba(255,255,255,.5); transform: translateX(-10px); }
+  .song .r { font-family: 'Cinzel', serif; font-size: 13px; color: var(--acc); }
+  .song.on { background: linear-gradient(180deg, rgba(var(--soft),.38), rgba(var(--glow),.14)); border-color: rgba(var(--soft),.8); box-shadow: 0 0 18px rgba(var(--glow),.35), inset 0 1px 0 rgba(255,255,255,.5); transform: translateX(-10px); }
   .song:not(.on) { opacity: .72; }
   .detail { position: absolute; right: 24px; top: 24px; width: 268px; height: 342px; border-radius: 16px; padding: 16px; }
   .detail h2 { margin: 0; font-size: 20px; letter-spacing: 1px; font-weight: 700; }
   .detail .a { font-size: 10px; opacity: .65; letter-spacing: 1px; margin-top: 2px; }
   .tabs { display: flex; gap: 6px; margin: 12px 0 8px; }
   .tabs span { font-size: 11px; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255,240,210,.3); opacity: .7; cursor: pointer; }
-  .tabs span.on { opacity: 1; background: rgba(255,236,200,.25); border-color: rgba(255,236,200,.7); }
+  .tabs span.on { opacity: 1; background: rgba(var(--soft),.25); border-color: rgba(var(--soft),.7); }
   .charts { display: flex; flex-direction: column; gap: 5px; height: 160px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; }
   .charts::-webkit-scrollbar { display: none; }
   .ch { flex: none; display: grid; grid-template-columns: 34px 1fr auto; align-items: center; font-size: 12px; padding: 5px 9px; border-radius: 9px; border: 1px solid rgba(255,240,210,.15); cursor: pointer; }
-  .ch.on { border-color: rgba(255,236,200,.7); background: rgba(255,236,200,.14); }
-  .ch .lv { font-family: 'Cinzel', serif; font-size: 15px; color: #ffe2b0; }
+  .ch.on { border-color: rgba(var(--soft),.7); background: rgba(var(--soft),.14); }
+  .ch .lv { font-family: 'Cinzel', serif; font-size: 15px; color: var(--acc); }
   .ch .rec { font-size: 10px; opacity: .8; display: flex; align-items: center; gap: 5px; }
   .ch .rk { font-family: 'Cinzel', serif; color: #ffe9c2; }
   .ch .orb { width: 16px; height: 16px; background: url(assets/orb/full.png) center/260% no-repeat; border-radius: 50%; }
   .opts { display: flex; gap: 6px; margin-top: 10px; font-size: 10px; opacity: .85; }
   .opts span { padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255,240,210,.25); cursor: pointer; }
-  .start { position: absolute; left: 16px; right: 16px; bottom: 14px; text-align: center; padding: 10px; border-radius: 14px; font-size: 16px; font-weight: 700; letter-spacing: 6px; background: linear-gradient(180deg, rgba(255,236,200,.6), rgba(255,214,150,.28)); box-shadow: 0 0 18px rgba(255,210,140,.5), inset 0 1px 0 rgba(255,255,255,.6); text-shadow: 0 0 8px rgba(255,200,120,.9); cursor: pointer; }
+  .start { position: absolute; left: 16px; right: 16px; bottom: 14px; text-align: center; padding: 10px; border-radius: 14px; font-size: 16px; font-weight: 700; letter-spacing: 6px; background: linear-gradient(180deg, rgba(var(--soft),.6), rgba(var(--glow),.28)); box-shadow: 0 0 18px rgba(var(--glow),.5), inset 0 1px 0 rgba(255,255,255,.6); text-shadow: 0 0 8px rgba(var(--glow),.9); cursor: pointer; }
   .start:active { transform: scale(.97); }
   .note { position: absolute; left: 18px; bottom: 12px; font-size: 10px; opacity: .5; letter-spacing: 1px; font-family: system-ui, sans-serif; }
   /* 들어올 때 */
@@ -94,6 +94,13 @@ const best = (s) => { const all = [...s.c4, ...s.c6].filter((c) => c[3]); const 
   const ph = Q.get('phase'), pur = +Q.get('pur') || 0;
   const img = Q.get('ended') === '1' ? 'restored' : ph === '1' ? ['dark-3', 'dark-2', 'dark-1', 'night'][Math.min(3, Math.floor(pur * 4))] : 'night';
   $('bg').style.backgroundImage = `url(assets/temple/${img}.jpg)`;
+  // 유리판 빛: 오염(2회차) = 보랏빛 → 정화될수록 금빛 (메인 링과 같음)
+  const cor = ph === '1' && Q.get('ended') !== '1' ? 1 - pur : 0;
+  const mix = (a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * cor));
+  const B = document.body.style;
+  B.setProperty('--glow', mix([255, 214, 150], [150, 90, 255]).join(','));
+  B.setProperty('--soft', mix([255, 236, 200], [210, 180, 255]).join(','));
+  B.setProperty('--acc', `rgb(${mix([255, 226, 176], [215, 190, 255]).join(',')})`);
 }
 
 function render() {

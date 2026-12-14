@@ -935,14 +935,14 @@ $('play').addEventListener('click', goGame);
 const HOLD = 0.5;
 const hold = { t: 0, p: 0, go: 0 };
 const mmEl = $('mm'), fx = $('fx'), fctx = fx.getContext('2d');
-function goSelect() {
+function goSelect(page = 'select.html', delay = 250) {
   const q = new URLSearchParams({ phase: S.phase, count: S.count, clears: S.clears || 0, pur: S.pur.toFixed(2), ended: S.ended ? 1 : 0,
     back: location.pathname.split('/').pop() || 'index.html' });
-  setTimeout(() => { fadeEl.style.background = '#05050f'; fadeEl.style.opacity = 1; }, 250);
-  setTimeout(() => { location.href = 'select.html?' + q; }, 750);
+  setTimeout(() => { fadeEl.style.background = '#05050f'; fadeEl.style.opacity = 1; }, delay);
+  setTimeout(() => { location.href = page + '?' + q; }, delay + 500);
 }
 $('testBtn').addEventListener('click', () => $('ui').classList.toggle('open'));
-$('mSet').addEventListener('click', () => toast('설정 (준비 중)'));
+$('mSet').addEventListener('click', () => { if (!S.cut) goSelect('settings.html', 0); });
 $('mTut').addEventListener('click', () => toast('튜토리얼 (준비 중)'));
 function drawMenu() {
   const W = VW(), H = VH(), dpr = Math.min(devicePixelRatio || 1, 2);
