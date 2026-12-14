@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>TURNBEAT</title>
+<!-- 타이틀 화면 시험 (Day 50). 게임을 켜면 처음 뜨는 화면.
+     어두운 신전 위로 TURNBEAT 로고가 금빛으로 떠오르고, 화면을 누르면 제단의 빛이 터지며 메인 신전(temple.html)으로.
+     나중 계획: 처음 켤 때만 여기서 프롤로그로 이어짐 (아직 안 함) -->
+<style>
+  @font-face { font-family: 'Cinzel'; src: url(fonts/Cinzel.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  body { color: #fff6e6; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', serif; }
+  #stage { position: fixed; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; cursor: pointer; }
+  #bg { position: absolute; transform-origin: 0 0; animation: drift 24s ease-in-out infinite alternate; filter: brightness(.55) saturate(.9); transition: filter 1.2s; }
+  @keyframes drift { to { translate: -1.5% -0.8%; scale: 1.04; } }
+  .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 30%, rgba(2,2,10,.85) 100%), linear-gradient(180deg, rgba(2,2,10,.35), rgba(2,2,10,0) 30%, rgba(2,2,10,.5)); pointer-events: none; }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .logo { position: absolute; left: 0; right: 0; top: 30%; text-align: center; pointer-events: none; transition: transform 1.2s cubic-bezier(.5,0,.3,1), opacity 1s; }
+  .logo h1 { margin: 0; font-family: 'Cinzel', serif; font-weight: 700; font-size: clamp(34px, 7.2vmax, 64px); letter-spacing: .28em; padding-left: .28em;
+    background: linear-gradient(100deg, #c9a56a 0%, #fff3dc 35%, #ffffff 45%, #fff3dc 55%, #c9a56a 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 14px rgba(255,210,140,.55)); opacity: 0; animation: rise 2.4s .4s cubic-bezier(.2,.7,.2,1) forwards, sweep 6s 2.8s linear infinite; }
+  .logo .line { width: 0; height: 1px; margin: 14px auto 0; background: linear-gradient(90deg, transparent, rgba(255,226,176,.9), transparent); animation: line 1.6s 1.6s ease-out forwards; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); letter-spacing: .45em; } to { opacity: 1; transform: none; } }
+  @keyframes sweep { 0% { background-position: 120% 0; } 60%, 100% { background-position: -120% 0; } }
+  @keyframes line { to { width: min(46vmax, 380px); } }
+  .touch { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; pointer-events: none; opacity: 0; animation: show 1s 3s forwards; }
+  .touch b { display: block; font-family: 'Cinzel', serif; font-weight: 500; font-size: 13px; letter-spacing: .5em; padding-left: .5em; color: #fff1d6; text-shadow: 0 0 10px rgba(255,214,150,.8); animation: blink 2.4s 4s ease-in-out infinite; }
+  .touch span { display: block; margin-top: 6px; font-size: 10px; letter-spacing: .3em; opacity: .6; }
+  @keyframes show { to { opacity: 1; } }
+  @keyframes blink { 50% { opacity: .35; } }
+  .ver { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: 8px; font-family: system-ui, sans-serif; font-size: 10px; opacity: .35; pointer-events: none; }
+  .go .logo { transform: translateY(-30px); opacity: 0; }
+  .go .touch { opacity: 0 !important; transition: opacity .3s; }
+  #white { position: fixed; inset: 0; background: #fffaf0; opacity: 0; pointer-events: none; z-index: 9; transition: opacity .9s; }
+  #black { position: fixed; inset: 0; background: #000; opacity: 1; pointer-events: none; z-index: 10; transition: opacity 1.6s; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <img id="bg" src="assets/temple/night.jpg" alt="">
+  <div class="vig"></div>
+  <canvas id="fx"></canvas>
+  <div class="logo"><h1>TURNBEAT</h1><div class="line"></div></div>
+  <div class="touch"><b>TOUCH TO START</b><span>화면을 눌러 시작하세요</span></div>
+  <div class="ver">Day 50 시험</div>
+</div>
+<div id="white"></div>
+<div id="black"></div>
+<script>
+'use strict';
+{
+const $ = (id) => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+// 늘 가로 화면 (세로 폰이면 눕힘). 신전 그림은 메인 화면과 똑같은 자리에 깔아서 넘어갈 때 이어지게
+const IMG = { w: 1340, h: 640, orb: [560, 338], orbR: 85 };
+const ROT = () => innerHeight > innerWidth;
+let W = 0, H = 0, orb = [0, 0], orbR = 40;
+const fx = $('fx'), g = fx.getContext('2d');
+function fit() {
+  W = ROT() ? innerHeight : innerWidth; H = ROT() ? innerWidth : innerHeight;
+  const st = $('stage'); st.style.width = W + 'px'; st.style.height = H + 'px';
+  st.style.transform = ROT() ? `translateX(${innerWidth}px) rotate(90deg)` : 'none';
+  const sc = Math.max(W / IMG.w, H / IMG.h), dw = IMG.w * sc, dh = IMG.h * sc;
+  const ox = Math.min(0, Math.max(W - dw, W / 2 - IMG.orb[0] * sc)), oy = (H - dh) / 2;
+  const bg = $('bg'); bg.style.left = ox + 'px'; bg.style.top = oy + 'px'; bg.style.width = dw + 'px'; bg.style.height = dh + 'px';
+  orb = [ox + IMG.orb[0] * sc, oy + IMG.orb[1] * sc]; orbR = IMG.orbR * sc;
+  const d = Math.min(devicePixelRatio || 1, 2); fx.width = W * d; fx.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', fit); fit();
+
+// 빛 알갱이: 제단 둘레에서 천천히 떠오름
+const motes = Array.from({ length: 70 }, () => newMote(true));
+function newMote(any) {
+  return { x: Math.random() * W, y: any ? Math.random() * H : H + 10, vy: 6 + Math.random() * 14, vx: (Math.random() - 0.5) * 6, r: 0.6 + Math.random() * 1.6, ph: Math.random() * 6.28, a: 0.25 + Math.random() * 0.6 };
+}
+let go = null, prev = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - prev) / 1000); prev = now; const t = now / 1000;
+  g.clearRect(0, 0, W, H);
+  g.globalCompositeOperation = 'lighter';
+  // 제단의 희미한 빛 (구가 있던 자리)
+  const k = go ? Math.min(1, (now - go) / 900) : 0;
+  const pulse = 0.55 + 0.15 * Math.sin(t * 1.4);
+  const R = orbR * (1.6 + k * 9);
+  const rg = g.createRadialGradient(orb[0], orb[1], 0, orb[0], orb[1], R);
+  rg.addColorStop(0, `rgba(255,246,225,${0.55 * pulse + k * 0.6})`); rg.addColorStop(0.35, `rgba(255,214,150,${0.22 * pulse + k * 0.4})`); rg.addColorStop(1, 'rgba(255,200,120,0)');
+  g.fillStyle = rg; g.fillRect(orb[0] - R, orb[1] - R, R * 2, R * 2);
+  // 누르면: 빛줄기가 위로
+  if (go) {
+    const bw = orbR * (0.15 + k * 0.5);
+    const lg = g.createLinearGradient(orb[0] - bw, 0, orb[0] + bw, 0);
+    lg.addColorStop(0, 'rgba(255,236,196,0)'); lg.addColorStop(0.5, `rgba(255,250,235,${k})`); lg.addColorStop(1, 'rgba(255,236,196,0)');
+    g.fillStyle = lg; g.fillRect(orb[0] - bw, 0, bw * 2, orb[1]);
+  }
+  for (const m of motes) {
+    m.y -= m.vy * dt * (1 + k * 6); m.x += (m.vx + Math.sin(t + m.ph) * 4) * dt;
+    if (m.y < -10) Object.assign(m, newMote(false));
+    const a = m.a * (0.6 + 0.4 * Math.sin(t * 2 + m.ph));
+    g.fillStyle = `rgba(255,226,170,${a})`; g.beginPath(); g.arc(m.x, m.y, m.r, 0, 6.29); g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// 화면을 누르면: 로고가 떠오르며 사라지고 → 제단 빛이 터지며 하얗게 → 메인 신전
+let ready = false;
+setTimeout(() => (ready = true), 1200);
+addEventListener('pointerdown', () => {
+  if (!ready || go) return;
+  go = performance.now();
+  $('stage').classList.add('go');
+  $('bg').style.filter = 'brightness(.9) saturate(1)';
+  setTimeout(() => ($('white').style.opacity = 1), 650);
+  setTimeout(() => (location.href = 'temple.html' + (location.search || '') + (location.search ? '&' : '?') + 'from=title'), 1600);
+});
+requestAnimationFrame(() => ($('black').style.opacity = 0));
+}
+</script>
+</body>
+</html>
