@@ -10,7 +10,7 @@
      (아래는 core.html 설명)
      1회차: 입체 유리 조각 20개 모으기 (+1 = 빛이 모여 조각이 생김, 모일수록 가까워짐, 20개면 합체 컷씬 → 어둠에 잠식)
      2회차: 정화 0~100% (100%면 정화 엔딩 컷씬)
-     끌어서 돌리기, 톡 = 빛 물결, 두 번 톡 = 곡 선택(시험) -->
+     끌어서 돌리기, 톡 = 빛 물결, 0.5초 꾹 = 링이 감싸며 곡 선택(Day 50) -->
 <style>
   html, body { margin: 0; height: 100%; background: #05050f; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -34,6 +34,28 @@
   #stage { position: fixed; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
   .ui { left: auto; right: 16px; bottom: 50%; transform: translateY(50%); width: 46%; }
   .cine { right: 46%; }
+  /* ---------- 메인 화면 메뉴 (Day 50 시안 B: 구가 곧 시작 버튼) ---------- */
+  @font-face { font-family: 'Cinzel'; src: url(fonts/Cinzel.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+  .mm { position: absolute; inset: 0; pointer-events: none; color: #fff6e6; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', serif; transition: opacity .6s; }
+  .mm.hide { opacity: 0; }
+  .mm .logo { position: absolute; left: calc(24px + env(safe-area-inset-left)); top: 16px; font-family: 'Cinzel', serif; font-weight: 700; font-size: 22px; letter-spacing: 6px; color: #fff3dc; text-shadow: 0 0 12px rgba(255,214,150,.75), 0 0 30px rgba(255,200,120,.35); }
+  .mm .prog { position: absolute; left: calc(26px + env(safe-area-inset-left)); top: 50px; width: 170px; font-size: 11px; letter-spacing: 1px; color: rgba(255,240,215,.85); }
+  .mm .prog b { color: #ffe2b0; font-weight: 600; }
+  .mm .bar { margin-top: 5px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; }
+  .mm .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd9a0, #fff6e0); box-shadow: 0 0 6px #ffd9a0; transition: width .6s; }
+  .mm .icons { position: absolute; right: calc(18px + env(safe-area-inset-right)); top: 14px; display: flex; gap: 12px; pointer-events: auto; }
+  .mm .icons div { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9px; color: rgba(255,240,215,.75); }
+  .mm .ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(180deg, rgba(255,250,240,.16), rgba(255,236,200,.06)); border: 1px solid rgba(255,240,210,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 18px rgba(255,210,140,.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .mm .ic svg { width: 18px; height: 18px; stroke: #fff1d6; fill: none; stroke-width: 1.6; }
+  .mm .cap { position: absolute; transform: translateX(-50%); font-size: 13px; letter-spacing: 4px; color: #fff3dc; text-shadow: 0 0 10px rgba(255,214,150,.9), 0 1px 3px #000; white-space: nowrap; text-align: center; animation: capPulse 2.6s ease-in-out infinite; }
+  .mm .cap small { display: block; font-family: 'Cinzel', serif; font-size: 9px; letter-spacing: 3px; opacity: .7; margin-top: 2px; }
+  @keyframes capPulse { 50% { opacity: .55; } }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* 시험 버튼은 "시험" 단추를 눌러야 보임 */
+  .ui { display: none; }
+  .ui.open { display: flex; }
+  .testBtn { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: 10px; font-size: 11px; padding: 5px 10px; opacity: .55; z-index: 3; }
+  .top { display: none; }
 </style>
 </head>
 <body>
@@ -60,8 +82,23 @@
     <button id="cutB">정화 엔딩 컷씬</button>
   </div>
   <div class="row" style="padding:5px 6px"><button id="play">▶ 곡 플레이 (게임 화면으로)</button></div>
-  <div class="hint">끌어서 돌리기 · 톡 = 빛 물결 · 구를 두 번 톡 = 곡 플레이</div>
+  <div class="hint">끌어서 돌리기 · 톡 = 빛 물결 · 구를 0.5초 꾹 = 곡 선택</div>
 </div>
+<canvas id="fx"></canvas>
+<div class="mm" id="mm">
+  <svg width="0" height="0" style="position:absolute"><defs>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1z"/><path d="M12 6v14"/></symbol>
+  </defs></svg>
+  <div class="logo">TURNBEAT</div>
+  <div class="prog"><span id="progT"></span><div class="bar"><i id="progB"></i></div></div>
+  <div class="icons">
+    <div id="mTut"><span class="ic"><svg><use href="#i-book"/></svg></span>튜토리얼</div>
+    <div id="mSet"><span class="ic"><svg><use href="#i-gear"/></svg></span>설정</div>
+  </div>
+  <div class="cap" id="cap">구를 꾹 눌러 기도를 올리세요<small>HOLD THE ORB</small></div>
+</div>
+<button class="testBtn" id="testBtn">시험</button>
 <div class="toast" id="toast"></div>
 </div>
 
@@ -636,6 +673,7 @@ function layout(k = 1) {
   const cx = ox0 + IMG.orb[0] * sc0, cy = oy0 + IMG.orb[1] * sc0;   // 구슬 화면 자리
   const sc = sc0 * k, ox = cx - IMG.orb[0] * sc, oy = cy - IMG.orb[1] * sc; // 카메라 다가가기 (구슬 자리 고정)
   LAY.off = [(cx - W / 2) / m, -(cy - H / 2) / m];
+  LAY.c = [cx, cy]; LAY.r = IMG.orbR * sc; // 구 화면 자리·반지름 (메뉴 글자·링 위치)
   LAY.zoom = 0.347 * m / (IMG.orbR * sc);
   LAY.map = [W / (sc * IMG.w), H / (sc * IMG.h), -ox / (sc * IMG.w), 1 - (H - oy) / (sc * IMG.h)];
 }
@@ -837,7 +875,7 @@ function setPurScene(p) {
 }
 
 // ---------- 터치 ----------
-let drag = null, lastTap = 0, lastRipAt = 0, camX = 0; // camX = 끌 때 겹 그림이 살짝 움직임
+let drag = null, lastRipAt = 0, camX = 0; // camX = 끌 때 겹 그림이 살짝 움직임
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   const L = local(e);
@@ -845,13 +883,14 @@ canvas.addEventListener('pointerdown', (e) => {
   vy = vp = 0;
   const q = hitCore(L.x, L.y);
   if (q) addRipple(q);
+  if (q && !S.cut && !S.appear && !S.fall && !hold.go) hold.t = performance.now(); // 꾹 누르기 시작
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!drag) return;
   const L = local(e);
   const dx = L.x - drag.x, dy = L.y - drag.y;
   drag.x = L.x; drag.y = L.y;
-  if (Math.hypot(L.x - drag.sx, L.y - drag.sy) > 8) drag.moved = true;
+  if (Math.hypot(L.x - drag.sx, L.y - drag.sy) > 8) { drag.moved = true; if (!hold.go) hold.t = 0; } // 돌리면 꾹 누르기 취소
   const k = 3.2 / Math.min(VW(), VH());
   vy = dx * k; vp = dy * k;
   yaw += vy; pitch = Math.max(-1.2, Math.min(1.2, pitch + vp));
@@ -865,15 +904,10 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerup', (e) => {
   if (!drag) return;
-  const tap = !drag.moved && performance.now() - drag.t < 300;
   drag = null;
-  const L = local(e);
-  if (tap && hitCore(L.x, L.y) && !S.cut) {
-    const tm = performance.now();
-    if (tm - lastTap < 350) { goGame(); lastTap = 0; } else lastTap = tm;
-  }
+  if (!hold.go) hold.t = 0; // 0.5초 전에 떼면 취소
 });
-canvas.addEventListener('pointercancel', () => { drag = null; });
+canvas.addEventListener('pointercancel', () => { drag = null; if (!hold.go) hold.t = 0; });
 
 const toastEl = $('toast');
 let toastTimer = 0;
@@ -899,6 +933,66 @@ function goGame() {
   setTimeout(() => { location.href = 'beam.html?' + q; }, 500);
 }
 $('play').addEventListener('click', goGame);
+
+// ---------- 메인 메뉴 (Day 50 시안 B) ----------
+// 구를 HOLD초 꾹 누르면 빛 링이 구를 빙글빙글 감싸며 차오르고, 다 차면 곡 선택 화면으로
+const HOLD = 0.5;
+const hold = { t: 0, p: 0, go: 0 };
+const mmEl = $('mm'), fx = $('fx'), fctx = fx.getContext('2d');
+function goSelect() {
+  const q = new URLSearchParams({ phase: S.phase, count: S.count, clears: S.clears || 0, pur: S.pur.toFixed(2), ended: S.ended ? 1 : 0,
+    back: location.pathname.split('/').pop() || 'index.html' });
+  setTimeout(() => { fadeEl.style.background = '#05050f'; fadeEl.style.opacity = 1; }, 250);
+  setTimeout(() => { location.href = 'select.html?' + q; }, 750);
+}
+$('testBtn').addEventListener('click', () => $('ui').classList.toggle('open'));
+$('mSet').addEventListener('click', () => toast('설정 (준비 중)'));
+$('mTut').addEventListener('click', () => toast('튜토리얼 (준비 중)'));
+function drawMenu() {
+  const W = VW(), H = VH(), dpr = Math.min(devicePixelRatio || 1, 2);
+  if (fx.width !== Math.round(W * dpr)) { fx.width = Math.round(W * dpr); fx.height = Math.round(H * dpr); }
+  fctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.clearRect(0, 0, W, H);
+  // 메뉴 글자: 컷씬·빛 내려오는 중엔 숨김
+  mmEl.classList.toggle('hide', !!S.cut);
+  const ph = S.phase === 0;
+  $('progT').innerHTML = S.ended ? '신성한 구 · <b>완전히 정화됨</b>' : ph ? `조각 <b>${S.count}</b> / 20 &nbsp; 빛 <b>${S.clears || 0}</b> / 5` : `정화 <b>${Math.round(S.pur * 100)}</b>%`;
+  $('progB').style.width = (S.ended ? 100 : ph ? S.count / 20 * 100 : S.pur * 100) + '%';
+  const [cx, cy] = LAY.c, R = LAY.r;
+  const capEl = $('cap'); capEl.style.left = cx + 'px'; capEl.style.top = Math.min(H - 34, cy + R * 1.75) + 'px';
+  // 꾹 누르기 링
+  const T = performance.now();
+  if (hold.t && !hold.go) { hold.p = Math.min(1, (T - hold.t) / 1000 / HOLD); if (hold.p >= 1) { hold.go = T; goSelect(); } }
+  else if (!hold.go) hold.p = Math.max(0, hold.p - 0.08);
+  if (hold.p <= 0 && !hold.go) return;
+  const p = hold.p, sp = T / 1000, r = R * 1.25;
+  fctx.save(); fctx.globalCompositeOperation = 'lighter'; fctx.lineCap = 'round';
+  // 은은한 빛 무리
+  const g = fctx.createRadialGradient(cx, cy, R * 0.8, cx, cy, R * 2);
+  g.addColorStop(0, `rgba(255,220,160,${0.25 * p})`); g.addColorStop(1, 'rgba(255,220,160,0)');
+  fctx.fillStyle = g; fctx.fillRect(cx - R * 2, cy - R * 2, R * 4, R * 4);
+  // 링 세 겹: 서로 다른 방향·속도로 돌면서 길이가 p만큼 차오름
+  const rings = [[r, 1, 5.5, 2.2], [r * 1.12, -1, 4.0, 1.4], [r * 0.9, 1, 7.0, 1.0]];
+  for (const [rr, dir, spd, w] of rings) {
+    const a0 = dir * sp * spd, len = Math.PI * 2 * (0.15 + 0.85 * p);
+    fctx.beginPath(); fctx.arc(cx, cy, rr, a0, a0 + len * dir, dir < 0);
+    fctx.shadowColor = 'rgba(255,214,150,.9)'; fctx.shadowBlur = 10;
+    fctx.strokeStyle = `rgba(255,236,196,${0.35 + 0.55 * p})`; fctx.lineWidth = w; fctx.stroke();
+    // 링 끝 반짝 점
+    const ex = cx + Math.cos(a0 + len * dir) * rr, ey = cy + Math.sin(a0 + len * dir) * rr;
+    fctx.fillStyle = `rgba(255,250,235,${0.9 * p})`; fctx.beginPath(); fctx.arc(ex, ey, w * 1.6, 0, Math.PI * 2); fctx.fill();
+  }
+  // 다 차면: 링이 빛나며 퍼짐
+  if (hold.go) {
+    const k = Math.min(1, (T - hold.go) / 600);
+    fctx.shadowBlur = 0;
+    fctx.strokeStyle = `rgba(255,240,210,${1 - k})`; fctx.lineWidth = 3 * (1 - k) + 0.5;
+    fctx.beginPath(); fctx.arc(cx, cy, r * (1 + k * 2.5), 0, Math.PI * 2); fctx.stroke();
+    const g2 = fctx.createRadialGradient(cx, cy, 0, cx, cy, R * 3);
+    g2.addColorStop(0, `rgba(255,250,235,${0.8 * (1 - k * 0.5)})`); g2.addColorStop(1, 'rgba(255,230,180,0)');
+    fctx.fillStyle = g2; fctx.fillRect(cx - R * 3, cy - R * 3, R * 6, R * 6);
+  }
+  fctx.restore();
+}
 {
   const q = new URLSearchParams(location.search);
   if (q.has('phase')) {
@@ -1095,7 +1189,7 @@ function frame(tm) {
     if (fps < 40 && scale > 0.5) { slow++; if (slow >= 2) { scale -= 0.15; resize(); slow = 0; } } else slow = 0;
     frames = 0; fpsT = tm;
   }
-  if (!SPRITE) requestAnimationFrame(frame);
+  if (!SPRITE) { drawMenu(); requestAnimationFrame(frame); }
 }
 if (!SPRITE) requestAnimationFrame(frame);
 else {

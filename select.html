@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>TURNBEAT 곡 선택 시험</title>
+<!-- 곡 선택 화면 시험 (Day 50). 메인 신전에서 구를 꾹 누르면 옴. 곡 목록·채보는 아직 예시(가짜)
+     시작 → 게임 화면 시험(beam.html, 4면/6키), 신전으로 → 메인 신전 -->
+<style>
+  @font-face { font-family: 'Cinzel'; src: url(fonts/Cinzel.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #05050f; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  body { color: #fff6e6; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', serif; }
+  /* 늘 가로 화면: 폰이 세로면 통째로 눕힘 (메인 신전과 같은 방향) */
+  #stage { position: fixed; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
+  .bg { position: absolute; inset: -12px; background: center/cover no-repeat; filter: blur(3px) brightness(.8); }
+  .dim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4,4,14,.2) 0%, rgba(4,4,14,.55) 42%, rgba(4,4,14,.82) 70%); }
+  /* 안쪽은 844×390 기준으로 그리고 화면에 맞춰 키움 */
+  #box { position: absolute; left: 50%; top: 50%; width: 844px; height: 390px; transform-origin: 50% 50%; }
+  .glass { background: linear-gradient(180deg, rgba(255,250,240,.16), rgba(255,236,200,.06)); border: 1px solid rgba(255,240,210,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 18px rgba(255,210,140,.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .back { position: absolute; left: 18px; top: 14px; font-size: 13px; letter-spacing: 2px; color: rgba(255,240,215,.9); padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+  .list { position: absolute; left: 300px; top: 24px; width: 236px; height: 342px; overflow-y: auto; padding: 6px 14px 6px 14px; display: flex; flex-direction: column; gap: 7px; scrollbar-width: none; touch-action: pan-y; }
+  .list::-webkit-scrollbar { display: none; }
+  .song { flex: none; border-radius: 12px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; transition: transform .25s, opacity .25s, background .25s; cursor: pointer; }
+  .song .t { font-size: 13px; font-weight: 600; }
+  .song .a { font-size: 9px; opacity: .6; letter-spacing: 1px; }
+  .song .r { font-family: 'Cinzel', serif; font-size: 13px; color: #ffe2b0; }
+  .song.on { background: linear-gradient(180deg, rgba(255,236,200,.38), rgba(255,214,150,.14)); border-color: rgba(255,236,200,.8); box-shadow: 0 0 18px rgba(255,210,140,.35), inset 0 1px 0 rgba(255,255,255,.5); transform: translateX(-10px); }
+  .song:not(.on) { opacity: .72; }
+  .detail { position: absolute; right: 24px; top: 24px; width: 268px; height: 342px; border-radius: 16px; padding: 16px; }
+  .detail h2 { margin: 0; font-size: 20px; letter-spacing: 1px; font-weight: 700; }
+  .detail .a { font-size: 10px; opacity: .65; letter-spacing: 1px; margin-top: 2px; }
+  .tabs { display: flex; gap: 6px; margin: 12px 0 8px; }
+  .tabs span { font-size: 11px; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255,240,210,.3); opacity: .7; cursor: pointer; }
+  .tabs span.on { opacity: 1; background: rgba(255,236,200,.25); border-color: rgba(255,236,200,.7); }
+  .charts { display: flex; flex-direction: column; gap: 5px; height: 132px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; }
+  .charts::-webkit-scrollbar { display: none; }
+  .ch { flex: none; display: grid; grid-template-columns: 34px 1fr auto; align-items: center; font-size: 12px; padding: 5px 9px; border-radius: 9px; border: 1px solid rgba(255,240,210,.15); cursor: pointer; }
+  .ch.on { border-color: rgba(255,236,200,.7); background: rgba(255,236,200,.14); }
+  .ch .lv { font-family: 'Cinzel', serif; font-size: 15px; color: #ffe2b0; }
+  .ch .rec { font-size: 10px; opacity: .8; display: flex; align-items: center; gap: 5px; }
+  .ch .rk { font-family: 'Cinzel', serif; color: #ffe9c2; }
+  .ch .orb { width: 16px; height: 16px; background: url(assets/orb/full.png) center/260% no-repeat; border-radius: 50%; }
+  .opts { display: flex; gap: 6px; margin-top: 10px; font-size: 10px; opacity: .85; }
+  .opts span { padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255,240,210,.25); cursor: pointer; }
+  .start { position: absolute; left: 16px; right: 16px; bottom: 14px; text-align: center; padding: 10px; border-radius: 14px; font-size: 16px; font-weight: 700; letter-spacing: 6px; background: linear-gradient(180deg, rgba(255,236,200,.6), rgba(255,214,150,.28)); box-shadow: 0 0 18px rgba(255,210,140,.5), inset 0 1px 0 rgba(255,255,255,.6); text-shadow: 0 0 8px rgba(255,200,120,.9); cursor: pointer; }
+  .start:active { transform: scale(.97); }
+  .note { position: absolute; left: 18px; bottom: 12px; font-size: 10px; opacity: .5; letter-spacing: 1px; font-family: system-ui, sans-serif; }
+  /* 들어올 때 */
+  .in .list, .in .detail { animation: slideIn .6s cubic-bezier(.2,.8,.2,1) both; }
+  .in .detail { animation-delay: .08s; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(40px); } }
+  .toast { position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%); background: rgba(10,10,30,.85); color: #fff; padding: 10px 16px; border-radius: 12px; font-family: system-ui, sans-serif; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #fade { position: fixed; inset: 0; background: #05050f; opacity: 1; pointer-events: none; transition: opacity .5s; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg" id="bg"></div>
+  <div class="dim"></div>
+  <div id="box" class="in">
+    <div class="back glass" id="back">‹ 신전으로</div>
+    <div class="list" id="list"></div>
+    <div class="detail glass">
+      <h2 id="dT"></h2><div class="a" id="dA"></div>
+      <div class="tabs" id="tabs"><span data-m="4">4면</span><span data-m="6">6키</span></div>
+      <div class="charts" id="charts"></div>
+      <div class="opts"><span id="oPrac">연습 구간</span><span id="oSpd">속도 5.0</span></div>
+      <div class="start" id="start">시 작</div>
+    </div>
+    <div class="note">곡 목록은 예시예요</div>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+<div id="fade"></div>
+<script>
+'use strict';
+{
+const $ = (id) => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+// 예시 곡 (실제 곡은 songs/songs.json에서 읽게 바꿀 예정). r = 최고 랭크, 채보 [레벨, 이름, 점수, 랭크]
+const SONGS = [
+  { t: '새벽의 기도', a: 'Suno', bpm: 128, len: '2:14', c4: [[8, '순례', 995210, 'S'], [27, '기도', 0, ''], [52, '성전', 0, '']], c6: [[10, '순례', 0, ''], [31, '기도', 0, '']] },
+  { t: '무너진 제단', a: 'Suno', bpm: 142, len: '2:31', c4: [[12, '순례', 982140, 'S'], [35, '기도', 911302, 'A'], [68, '성전', 0, '']], c6: [[15, '순례', 970002, 'S'], [40, '기도', 0, '']] },
+  { t: '빛의 잔향', a: 'Suno', bpm: 156, len: '2:05', c4: [[18, '순례', 0, ''], [44, '기도', 0, ''], [79, '성전', 0, '']], c6: [[22, '순례', 0, '']] },
+  { t: '별이 내리는 밤', a: 'Suno', bpm: 110, len: '2:48', c4: [[6, '순례', 0, ''], [30, '기도', 0, '']], c6: [[9, '순례', 0, '']] },
+  { t: '어둠을 걷는 자', a: 'Suno', bpm: 174, len: '2:22', c4: [[25, '순례', 0, ''], [58, '기도', 0, ''], [91, '성전', 0, '']], c6: [[30, '순례', 0, ''], [62, '기도', 0, '']] },
+  { t: '시험 곡', a: 'TURNBEAT', bpm: 120, len: '0:40', c4: [[1, '박자', 1000000, 'SSS'], [3, '롱노트', 1000000, 'SSS'], [5, '면 전환', 0, '']], c6: [[2, '6키', 1000000, 'SSS']] },
+];
+let cur = 1, mode = Q.get('mode') === '6' ? '6' : '4', chart = 1;
+const best = (s) => { const all = [...s.c4, ...s.c6].filter((c) => c[3]); const order = ['SSS', 'S', 'A', 'B', 'C', 'D']; all.sort((x, y) => order.indexOf(x[3]) - order.indexOf(y[3])); return all[0]?.[3] || '–'; };
+
+// 배경: 메인 신전 지금 모습 (1회차 밤, 2회차 정화 정도만큼 어둠, 엔딩 뒤 되살아난 신전)
+{
+  const ph = Q.get('phase'), pur = +Q.get('pur') || 0;
+  const img = Q.get('ended') === '1' ? 'restored' : ph === '1' ? ['dark-3', 'dark-2', 'dark-1', 'night'][Math.min(3, Math.floor(pur * 4))] : 'night';
+  $('bg').style.backgroundImage = `url(assets/temple/${img}.jpg)`;
+}
+
+function render() {
+  const L = $('list'); L.innerHTML = '';
+  SONGS.forEach((s, i) => {
+    const d = document.createElement('div'); d.className = 'song glass' + (i === cur ? ' on' : '');
+    d.innerHTML = `<div><div class="t">${s.t}</div><div class="a">${s.a}</div></div><div class="r">${best(s)}</div>`;
+    d.onclick = () => { if (cur !== i) { cur = i; chart = 0; render(); } };
+    L.appendChild(d);
+  });
+  const s = SONGS[cur], cs = mode === '6' ? s.c6 : s.c4;
+  chart = Math.min(chart, cs.length - 1);
+  $('dT').textContent = s.t; $('dA').textContent = `BPM ${s.bpm} · ${s.len} · ${s.a}`;
+  document.querySelectorAll('#tabs span').forEach((t) => t.classList.toggle('on', t.dataset.m === mode));
+  const C = $('charts'); C.innerHTML = '';
+  cs.forEach(([lv, name, sc, rk], i) => {
+    const d = document.createElement('div'); d.className = 'ch' + (i === chart ? ' on' : '');
+    // 이미 깬 채보는 작은 완전한 구 표시 (게임에서도 완전한 구로 나옴)
+    d.innerHTML = `<span class="lv">${lv}</span><span>${name}</span><span class="rec">${sc ? sc.toLocaleString() + `<span class="rk">${rk}</span><span class="orb"></span>` : '–'}</span>`;
+    d.onclick = () => { chart = i; render(); };
+    C.appendChild(d);
+  });
+}
+document.querySelectorAll('#tabs span').forEach((t) => (t.onclick = () => { mode = t.dataset.m; chart = 0; render(); }));
+
+let tt = 0;
+function toast(m) { const e = $('toast'); e.textContent = m; e.style.opacity = 1; clearTimeout(tt); tt = setTimeout(() => (e.style.opacity = 0), 1400); }
+$('oPrac').onclick = () => toast('연습 구간 (준비 중)');
+$('oSpd').onclick = () => toast('속도 (준비 중)');
+
+function leave(url) { $('fade').style.opacity = 1; setTimeout(() => (location.href = url), 500); }
+const keep = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended']) if (Q.has(k)) q.set(k, Q.get(k)); return q; };
+$('back').onclick = () => { const q = keep(); leave((Q.get('back') || 'temple.html') + (q.toString() ? '?' + q : '')); };
+$('start').onclick = () => {
+  const q = keep(); q.set('back', Q.get('back') || 'temple.html'); q.set('mode', mode);
+  if (!q.has('phase')) { q.set('phase', '0'); q.set('count', '6'); q.set('pur', '0'); q.set('ended', '0'); }
+  leave('beam.html?' + q);
+};
+
+// 화면 맞추기
+const ROT = () => innerHeight > innerWidth;
+function fit() {
+  const W = ROT() ? innerHeight : innerWidth, H = ROT() ? innerWidth : innerHeight, st = $('stage');
+  st.style.width = W + 'px'; st.style.height = H + 'px';
+  st.style.transform = ROT() ? `translateX(${innerWidth}px) rotate(90deg)` : 'none';
+  const k = Math.min(W / 844, H / 390);
+  $('box').style.transform = `translate(-50%, -50%) scale(${k})`;
+}
+addEventListener('resize', fit); fit();
+render();
+requestAnimationFrame(() => ($('fade').style.opacity = 0));
+}
+</script>
+</body>
+</html>
