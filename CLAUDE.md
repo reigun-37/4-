@@ -102,6 +102,7 @@ js/render/canvas2d-six.js 가로 6키 렌더러 (4면 렌더러를 이어받아 
 js/calib.js           소리 지연 보정 화면(?calib=1): 똑똑똑 듣고 4번째 띡에 탭 × 4번, 평균을 폰에 저장, −5/+5 (Day 17, 아르케아식)
 js/game/latency.js    지연 보정값 저장·읽기(localStorage, ±300ms·5ms 단위). 게임 시계 latencyMs로 판정·노트 위치를 함께 옮김 (Day 17)
 title.html 등 새 화면 (Day 50 시험 → Day 52 연결): title(첫 화면)→temple(메인 신전)→hall(회랑, Vol 벽화)/levels(난이도의 방)→select(곡 선택, 시작 전 속도·연습 마디)→index.html?play=1(실제 게임). settings.html 설정. result.html은 Day 55부터 실제 결과(?real=1, 게임이 sessionStorage tb.result에 넣음). beam·pause.html은 시험(개발자 모드)
+fit.js                아이폰 홈 화면 웹앱 화면 크기 맞추기 (Day 58 보완): 웹앱일 때만 innerWidth·innerHeight와 화면 높이를 기기 화면 크기로. 메뉴 화면·게임이 맨 먼저 읽음
 tb.js                 새 화면 공통 (Day 52): 개발자 모드 스위치(?dev=1/0, rhythm4.dev), 정식이면 진짜 진행 상황을 주소(phase·count·clears·pur·ended)에 넣음, 버전 글자(data-build)
 vols.js               Vol·곡 데이터 (Day 52): 정식은 data/vols.json·songs.json·진행 상황·최고 기록, 개발자 모드는 예시 곡. 다 읽으면 window.TB_READY
 js/settings.js        설정 저장·읽기(localStorage, Day 20 임시, Day 23 추가): 빛 번짐·노트 속도(숫자식)·음악/효과음 크기·레인 구분 보조. 주소 뒤 시험 옵션이 있으면 그쪽이 먼저

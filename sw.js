@@ -34,7 +34,7 @@ const CORE = [
   'js/game/latency.js', 'js/game/pause.js', 'js/game/result.js', 'js/game/songs.js',
   'js/game/records.js', 'js/game/tutorial.js', 'js/game/practice.js', 'js/game/progress.js',
   // 새 화면 (Day 52)
-  'title.html', 'temple.html', 'hall.html', 'levels.html', 'select.html', 'settings.html', 'result.html', 'fonts/Cinzel.woff2', 'tb.js', 'vols.js',
+  'title.html', 'temple.html', 'hall.html', 'levels.html', 'select.html', 'settings.html', 'result.html', 'fonts/Cinzel.woff2', 'tb.js', 'vols.js', 'fit.js',
   'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
   // 그림 (Day 58, 약 12MB): 구·신전·수녀·벽화 모자이크. 처음 설치 때 한 번 받음
   'assets/mosaic/lv/0.jpg', 'assets/mosaic/lv/1.jpg', 'assets/mosaic/lv/10.jpg', 'assets/mosaic/lv/2.jpg', 'assets/mosaic/lv/3.jpg', 'assets/mosaic/lv/4.jpg', 'assets/mosaic/lv/5.jpg', 'assets/mosaic/lv/6.jpg', 'assets/mosaic/lv/7.jpg', 'assets/mosaic/lv/8.jpg', 'assets/mosaic/lv/9.jpg', 'assets/mosaic/lv/LV.jpg',
