@@ -197,7 +197,8 @@ function rng(seed) {
 //  an: analyze 결과, tempo: 박자↔초 (Tempo), level 1~100, mode 4 | 6
 //  faceCols(face): 그 면을 아래로 돌렸을 때 왼쪽→오른쪽 칸 목록 [{ side, lane }] (4면), sixCols: 6키 칸 목록
 //  cfg: config.editor.auto
-export function makeAutoChart(an, tempo, { level, mode, faceCols, sixCols, seed = 1, cfg, withGimmicks = true }) {
+// maxSpeed: 변속 기믹의 가장 빠른 배속 (없으면 4배). 채보마다 따로 줄 때만 (Day 69 보완 3: Vol.1 다시 짤 때 1.5배)
+export function makeAutoChart(an, tempo, { level, mode, faceCols, sixCols, seed = 1, cfg, withGimmicks = true, maxSpeed = 4 }) {
   const L = Math.min(100, Math.max(1, Math.round(level)));
   const P = levelParams(cfg, L);
   const G = gimParams(cfg.gim, L);
@@ -413,7 +414,7 @@ export function makeAutoChart(an, tempo, { level, mode, faceCols, sixCols, seed 
       const g = { type, beat: b0, end: b1 };
       if (type === 'speed') {
         if (mood === 'slow') g.x = r10(Math.max(0.5, 0.8 - k * 0.3));
-        else g.x = r10(Math.min(4, 1.2 + k * 2.3 + (rand() - 0.5) * 0.4));
+        else g.x = r10(Math.min(maxSpeed, 1.2 + k * 2.3 + (rand() - 0.5) * 0.4));
         if (g.x === 1) g.x = 1.1;
       } else if (type === 'perspective') g.tilt = (rand() < 0.5 ? -1 : 1) * snap(20 + k * 60, 10, 10, 100);
       else if (type === 'vanish') g.at = snap(90 - k2 * 50, 10, 10, 90);
