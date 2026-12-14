@@ -3,9 +3,11 @@
 // Day 53: 4면은 「무너진 신전의 신성한 구」 그림 (하얀 유리 판정선, 금빛 유리 노트, 가운데 구). 유리 그리기 도구는 glass.js
 //  (가로 6키는 canvas2d-six.js가 따로 그림. Day 54에 바꿈)
 import { glassBar, longTube, laserBand, judgeTube, hitGlow } from './glass.js';
+import { LightBeam, ease } from './beam.js';
 
 export class Canvas2DRenderer {
   constructor(canvas) {
+    this.beam = new LightBeam();
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.width = 0;
@@ -46,11 +48,13 @@ export class Canvas2DRenderer {
     this.drawGuides(fl, style);
     this.drawKeys(sw, state.pressed);
     this.drawJudgeLines(layout, style);
-    this.drawOrb(fl, state);
     this.drawLongBodies(fl, style, state);
     this.drawNotes(fl, style, { ...state, notes: withLongTails(state.notes) });
     this.drawLasers(fl, style, state);
     this.drawFlashes(fl, style, state);
+    this.drawOrb(fl, state);
+    // 클리어 빛기둥 (Day 55): 가운데 구에서 위로
+    if (state.beamAt != null) this.beam.draw(ctx, { x: fl.center.x, y: fl.center.y, r: Math.max(15, Math.min(w, h) * 0.036) }, state.beamAt, w);
     this.drawText(layout, state);
     this.drawResult(layout, state);
     this.drawGuide(layout, state);
@@ -158,10 +162,21 @@ export class Canvas2DRenderer {
       ctx.fillStyle = c; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
     ctx.restore();
-    if (state.orb) {
+    // 빛기둥 (Day 55): 빛을 모으며 말랑하게 눌렸다 튀고, 빛이 터지는 순간 완전한 구로 바뀜
+    const ba = state.beamAt;
+    const sq = ba != null ? this.beam.squash(ba) : { sx: 1, sy: 1 };
+    const whole = ba != null ? this.beam.whole(ba) : 0;
+    const S = r / 0.3; // 그림 속 구 반지름 = 그림의 0.3
+    ctx.save(); ctx.translate(x, y); ctx.scale(sq.sx, sq.sy);
+    if (state.orb && whole < 1) {
       const im = this.orbImage(state.orb);
-      if (im.complete && im.naturalWidth) { const S = r / 0.3; ctx.drawImage(im, x - S, y - S, S * 2, S * 2); } // 그림 속 구 반지름 = 그림의 0.3
+      if (im.complete && im.naturalWidth) { ctx.globalAlpha = 1 - whole; ctx.drawImage(im, -S, -S, S * 2, S * 2); }
     }
+    if (whole > 0) {
+      const im = this.orbImage('full');
+      if (im.complete && im.naturalWidth) { ctx.globalAlpha = whole; ctx.drawImage(im, -S, -S, S * 2, S * 2); }
+    }
+    ctx.restore();
     if (state.pulse > 0) {
       ctx.strokeStyle = `rgba(255,236,190,${state.pulse * 0.7})`;
       ctx.lineWidth = 2;
@@ -320,7 +335,7 @@ export class Canvas2DRenderer {
 
   // 글자 UI: 중앙에 연하게 (설계 원칙 6)
   drawText(layout, state) {
-    if (state.result) return; // 결과 화면(Day 24)이 떠 있으면 가운데 글자는 숨김
+    if (state.result || state.beamAt != null) return; // 결과 화면(Day 24)·클리어 빛기둥(Day 55) 때는 가운데 글자를 숨김
     const { ctx } = this;
     const { x: cx, y: cy, r } = layout.center;
     const size = Math.min(layout.width, layout.height);
@@ -573,44 +588,29 @@ export class Canvas2DRenderer {
     }
     const pz = state.pause;
     if (!pz || !pz.mode) return;
+    // 일시정지 화면 (Day 55): 유리판은 HTML(js/ui/pausemenu.js)이 그림. 여기서는 이어하기 3·2·1만
+    if (pz.mode !== 'count') return;
     const w = layout.width, h = layout.height;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    if (pz.mode === 'count') {
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      ctx.font = `bold ${Math.round(size * 0.22)}px 'TBDisplay', system-ui, sans-serif`;
-      ctx.shadowColor = accent;
-      ctx.shadowBlur = this.glow * 1.5;
-      ctx.fillText(String(pz.count), w / 2, h / 2);
-      ctx.shadowBlur = 0;
-      return;
-    }
-    ctx.fillStyle = 'rgba(0,0,0,0.7)';
-    ctx.fillRect(0, 0, w, h);
-    const bs = pz.buttons;
-    ctx.fillStyle = '#fff';
-    ctx.font = `bold ${Math.round(Math.max(22, size * 0.065))}px system-ui, sans-serif`;
-    ctx.shadowColor = accent;
-    ctx.shadowBlur = this.glow;
-    ctx.fillText('일시정지', w / 2, bs[0].y - bs[0].h * 0.9);
+    // 금빛 고리가 1초마다 한 바퀴 차오르고 가운데 숫자. 4면은 구 자리, 6키는 화면 가운데
+    const cx = layout.six ? w / 2 : layout.center.x, cy = layout.six ? h / 2 : layout.center.y;
+    const left = Math.max(0, (pz.countLeftMs ?? 0) / 1000);
+    const f = left - Math.floor(left); // 지금 숫자의 남은 몫 (고리가 1 → 0으로 줄어듦)
+    const rr = Math.max(size * 0.13, 40);
+    ctx.save();
+    ctx.fillStyle = 'rgba(4,4,12,.35)'; ctx.fillRect(0, 0, w, h);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,214,150,.18)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,214,150,.95)'; ctx.shadowColor = 'rgb(255,214,150)'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(cx, cy, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke();
     ctx.shadowBlur = 0;
-    for (const [i, b] of bs.entries()) {
-      const main = i === 0;
-      ctx.beginPath();
-      ctx.roundRect(b.x, b.y, b.w, b.h, b.h * 0.3);
-      ctx.fillStyle = main ? hexA(accent, 0.18) : 'rgba(255,255,255,0.06)';
-      ctx.fill();
-      ctx.strokeStyle = main ? accent : 'rgba(255,255,255,0.3)';
-      ctx.lineWidth = 2;
-      if (main) { ctx.shadowColor = accent; ctx.shadowBlur = this.glow; }
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = '#fff';
-      ctx.font = `bold ${Math.round(b.h * 0.38)}px system-ui, sans-serif`;
-      ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2);
-    }
+    const pop = 1 + Math.max(0, f - 0.8) * 1.5;
+    ctx.font = `700 ${Math.round(rr * 0.9 * pop)}px Cinzel, 'TBDisplay', serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = `rgba(255,248,232,${0.4 + 0.6 * Math.min(1, f * 3)})`;
+    if (!layout.six && h > w) { ctx.translate(cx, cy); ctx.rotate(Math.PI / 2); ctx.translate(-cx, -cy); } // 4면 세로 화면: 숫자도 가로 방향
+    ctx.fillText(String(pz.count), cx, cy + rr * 0.06);
+    ctx.restore();
   }
 }
 

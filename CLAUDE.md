@@ -66,7 +66,7 @@
 
 ## 파일 구조
 
-현재 (Day 54):
+현재 (Day 55):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -90,6 +90,8 @@ js/config.js          설정값 (판정 기준, 도달 시간, 지연 보정, �
 js/audio/audio.js     Web Audio 래퍼 (터치 시 잠금 해제, 비프음)
 js/audio/music.js     곡 음악 재생 MusicTrack (Day 31): 채보 0초에 맞춰 게임 시계로 예약, 일시정지·이어하기. 에디터 음악 보관(IndexedDB)·해독. 지금은 에디터 해보기(채보 "music": true, "musicShift")에서만
 js/render/canvas2d.js Canvas 2D 렌더러 (그리기만 담당). Day 53부터 4면은 유리 그림: 하얀 유리 판정선, 금빛 유리 노트·롱노트 관·레이저, 가운데 구(진행 상황 그림 assets/orb, 조각 0~1개면 빛만)
+js/render/beam.js     곡 끝 빛기둥 LightBeam (Day 55, 시험 beam.html에서 옮김): 구가 눌렸다가 빛줄기·불꽃
+js/ui/pausemenu.js    일시정지 유리판 (Day 55): 가로 고정, 곡·채보·진행 막대, 이어하기·처음부터 다시·나가기
 js/render/glass.js    유리 그리기 도구 (Day 53, Day 50 시험 glassnotes.js에서 옮김): 노트 막대·롱노트 관·레이저 빛줄기·판정선 관·맞힌 빛
 js/game/layout.js     배치 설정 읽기·확인 + 화면 배치 계산 (중앙 생성 영역, 판정선, 격자 레인, 모서리 공유 키)
 data/layout.json      면·레인 설정: 레인 수 4/4/6/6, 판정선 위치, 면 색 (Day 9)
@@ -99,7 +101,7 @@ js/game/layout6.js    가로 6키 배치 계산 (눕혀 든 화면 좌표, 터�
 js/render/canvas2d-six.js 가로 6키 렌더러 (4면 렌더러를 이어받아 사다리꼴 레인·노트만 따로) (Day 12). Day 54 유리 그림, 판정 네모 칸·아래 색 띠 없앰, 구는 오른쪽 위 모서리(일시정지 자리)
 js/calib.js           소리 지연 보정 화면(?calib=1): 똑똑똑 듣고 4번째 띡에 탭 × 4번, 평균을 폰에 저장, −5/+5 (Day 17, 아르케아식)
 js/game/latency.js    지연 보정값 저장·읽기(localStorage, ±300ms·5ms 단위). 게임 시계 latencyMs로 판정·노트 위치를 함께 옮김 (Day 17)
-title.html 등 새 화면 (Day 50 시험 → Day 52 연결): title(첫 화면)→temple(메인 신전)→hall(회랑, Vol 벽화)/levels(난이도의 방)→select(곡 선택, 시작 전 속도·연습 마디)→index.html?play=1(실제 게임). settings.html 설정. beam·result·pause.html은 아직 시험(개발자 모드)
+title.html 등 새 화면 (Day 50 시험 → Day 52 연결): title(첫 화면)→temple(메인 신전)→hall(회랑, Vol 벽화)/levels(난이도의 방)→select(곡 선택, 시작 전 속도·연습 마디)→index.html?play=1(실제 게임). settings.html 설정. result.html은 Day 55부터 실제 결과(?real=1, 게임이 sessionStorage tb.result에 넣음). beam·pause.html은 시험(개발자 모드)
 tb.js                 새 화면 공통 (Day 52): 개발자 모드 스위치(?dev=1/0, rhythm4.dev), 정식이면 진짜 진행 상황을 주소(phase·count·clears·pur·ended)에 넣음, 버전 글자(data-build)
 vols.js               Vol·곡 데이터 (Day 52): 정식은 data/vols.json·songs.json·진행 상황·최고 기록, 개발자 모드는 예시 곡. 다 읽으면 window.TB_READY
 js/settings.js        설정 저장·읽기(localStorage, Day 20 임시, Day 23 추가): 빛 번짐·노트 속도(숫자식)·음악/효과음 크기·레인 구분 보조. 주소 뒤 시험 옵션이 있으면 그쪽이 먼저

@@ -19,7 +19,8 @@ import { setupTouch } from './input/touch.js';
 import { PauseControl } from './game/pause.js';
 import { resultButtons, RESULT_ITEMS, PRACTICE_ITEMS } from './game/result.js';
 import { loadLatency } from './game/latency.js';
-import { loadProgress } from './game/progress.js';
+import { loadProgress, saveProgress, onSongEnd } from './game/progress.js';
+import { createPauseMenu } from './ui/pausemenu.js';
 import { loadSettings, speedToTravelMs } from './settings.js';
 import { loadSongs, findChart } from './game/songs.js';
 import { MusicTrack, loadEditorMusic, decodeMusic } from './audio/music.js';
@@ -73,6 +74,7 @@ const renderer = opts.sixMode ? new Canvas2DSixRenderer(canvas) : new Canvas2DRe
 const songId = params.get('song') ?? 'test';
 const chartId = params.get('chart') ?? (opts.sixMode ? 'six' : 'beat');
 let chartUrl = null;
+let songMeta = { song: '', chart: '', lv: 0, vol: null }; // 일시정지·결과 화면에 보일 곡 정보 (Day 55)
 
 // 화면에 그릴 정보: 그리기 코드와 분리해서 보관
 const state = {
@@ -128,6 +130,7 @@ else if (opts.editorTest) {
     const found = findChart(await loadSongs(config.songsFile), songId, chartId);
     if (!found) throw new Error(`곡 ${songId}에 채보 ${chartId}가 없음`);
     chartUrl = found.url;
+    songMeta = { song: found.song.title, chart: found.chart.name, lv: found.chart.level, vol: found.song.vol ?? null };
   } catch (e) {
     state.fatal = `곡 목록 오류: ${e.message}`;
   }
@@ -185,7 +188,12 @@ if (state.fatal) {
     music?.stop();
     touch.releaseAll();      // 누르고 있던 키는 뗀 것으로 (롱노트는 끝나기 전에 다시 잡으면 이어서 인정)
     pause.open();
+    // 일시정지 유리판 (Day 55): 곡·채보·지금 어디쯤인지
+    const c = play.chart;
+    pauseMenu.show({ song: songMeta.song || c?.title || '', chart: songMeta.chart || c?.name || '', lv: songMeta.lv, six: opts.sixMode,
+      nowSec: (clock.now() - play.startAt) / 1000, lenSec: (c?.end ?? 0) / 1000 });
   }
+  const pauseMenu = createPauseMenu((id) => onPauseButton(id));
   // 나가는 곳 (Day 52): 옛 메뉴 대신 새 화면. 곡 선택(select.html)은 온 곳(Vol·난이도의 방)과 이 곡·채보를 골라 둔 채로
   function selectUrl(extra = {}) {
     const q = new URLSearchParams();
@@ -196,10 +204,53 @@ if (state.fatal) {
     return 'select.html?' + q;
   }
   const leaveTo = opts.editorTest ? 'editor.html' : opts.tutorial ? 'temple.html' : null;
+  // 화면을 덮는 판 (Day 55): 하얗게(빛기둥 뒤) 또는 어둡게 바뀐 뒤 다른 화면으로
+  const fadeEl = document.createElement('div');
+  fadeEl.style.cssText = 'position:fixed;inset:0;opacity:0;pointer-events:none;transition:opacity .6s;z-index:9';
+  document.body.appendChild(fadeEl);
+  function fadeTo(url, color = '#fffaf0', ms = 600) {
+    fadeEl.style.background = color; fadeEl.style.opacity = 1;
+    setTimeout(() => { location.href = url; }, ms);
+  }
+
+  // ---------- 곡이 끝나면 (Day 55): 진행 저장 → (빛이 쌓이는 판이면) 빛기둥 → 하얗게 → 결과 화면(result.html) ----------
+  //  빛이 쌓이는 판 = 1회차 클리어, 2회차 SSS (같은 곡을 다시 깨도 셈). 실패·자동·연습은 안 셈
+  //  개발자 모드(?dev=1)는 확인용으로 자동 플레이 때도 빛기둥만 보여 줌 (진행 저장은 안 함)
+  //  튜토리얼은 끝 안내 그대로, 에디터 해보기는 예전 결과 화면 그대로
+  const newEnd = !opts.tutorial && !opts.editorTest && !opts.demoMode;
+  let ending = null;
+  function finishSong() {
+    const res = resultText(play, config, opts);
+    recordResult(res);
+    const j = play.judge;
+    const p = loadProgress(config.progress);
+    const out = onSongEnd(p, { songId, vol: songMeta.vol, rank: res.rank, failed: j.failed, auto: opts.autoMode, practice: !!opts.practice, tutorial: false });
+    saveProgress(config.progress, p);
+    let dev = false;
+    try { dev = localStorage.getItem('rhythm4.dev') === '1'; } catch (e) { /* 정식 */ }
+    const devBeam = dev && opts.autoMode && !j.failed && !opts.practice && !p.ended && (p.phase === 0 || res.rank === 'SSS');
+    const beam = out.light || devBeam;
+    const counts = Object.fromEntries(res.counts.map((c) => [c.name, c.n]));
+    const c = play.chart;
+    try {
+      sessionStorage.setItem('tb.result', JSON.stringify({
+        song: songMeta.song || c?.title || '', chart: songMeta.chart || c?.name || '', lv: songMeta.lv || c?.difficulty || 0, six: opts.sixMode,
+        rank: res.rank, score: j.score, acc: Number(res.accuracy), maxCombo: j.maxCombo, total: j.total, counts, fast: j.fast, slow: j.slow,
+        failed: j.failed, practice: opts.practice ?? null, auto: opts.autoMode, light: out.light,
+        prog: { phase: p.phase, ended: p.ended, lights: p.lights, fall: p.fall, pur: p.pur, shards: p.shards },
+        retry: 'index.html' + location.search, select: selectUrl(), reselect: opts.practice ? selectUrl({ prac: `${opts.practice.from}-${opts.practice.to}` }) : null,
+      }));
+    } catch (e) { /* 저장 못 하면 결과 화면이 비어 보임 */ }
+    const now = performance.now();
+    const wait = beam ? (opts.sixMode ? 3000 : 2300) : 400;
+    setTimeout(() => fadeTo('result.html?real=1', beam ? '#fffaf0' : '#05050f', 650), wait);
+    return { beamStart: beam ? now : null };
+  }
   function onPauseButton(id) {
+    if (id !== 'exit') pauseMenu.hide();
     if (id === 'resume') pause.startCount();
     else if (id === 'restart') { pause.close(); clock.resume(); tutorial?.reset(); play.start(clock.now()); }
-    else if (id === 'exit') location.href = leaveTo ?? selectUrl();
+    else if (id === 'exit') fadeTo(leaveTo ?? selectUrl(), '#05050f');
   }
   // 결과 화면 버튼 (Day 24): 다시 하기 = 같은 채보 처음부터, 곡 선택 = 곡 선택 화면 (Day 52: select.html)
   function onResultButton(id) {
@@ -269,11 +320,15 @@ if (state.fatal) {
     state.audioState = audio.state;
     state.fps = Math.round((state.fps ?? 60) * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05); // 버벅임 확인용 (Day 20)
     state.message = statusText(play, opts, audio.ready);
-    state.pause = { mode: pause.mode, count: pause.mode === 'count' ? pause.countLeft() : 0, buttons: pause.mode === 'menu' ? pause.buttons(state.layout) : null };
+    state.pause = { mode: pause.mode, count: pause.mode === 'count' ? pause.countLeft() : 0, countLeftMs: pause.mode === 'count' ? config.pause.countdownSec * 1000 - (performance.now() - pause.countStart) : 0, buttons: pause.mode === 'menu' ? pause.buttons(state.layout) : null };
     const padLayout = state.vp && !state.layout.six ? { ...state.layout, center: { ...state.layout.center, x: state.vp.x, y: state.vp.y } } : state.layout; // 원근 변화(Day 39)
     state.pauseTarget = play.status === 'playing' && !pause.active ? { ...pause.target(padLayout), p: pause.holdProgress() } : null;
     // 끝나면 결과 화면 (Day 24): 랭크·점수·판정별 개수·버튼
-    state.result = play.status === 'done' && !tutorial ? resultText(play, config, opts) : null;
+    if (newEnd && play.status === 'done') {
+      ending ??= finishSong();
+      state.beamAt = ending.beamStart != null ? (performance.now() - ending.beamStart) / 1000 : null;
+    } else { ending = null; state.beamAt = null; }
+    state.result = play.status === 'done' && !tutorial && !newEnd ? resultText(play, config, opts) : null;
     state.resultButtons = state.result ? resultButtons(state.layout, opts.practice ? PRACTICE_ITEMS : RESULT_ITEMS) : null;
     if (state.result) recordResult(state.result); else if (play.status === 'playing') recorded = false;
     renderer.draw(state);

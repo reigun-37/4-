@@ -77,6 +77,7 @@
   .test.closed span:not(.tg) { display: none; }
   #white { position: fixed; inset: 0; background: #fffaf0; opacity: 1; pointer-events: none; z-index: 9; transition: opacity .8s; }
 </style>
+<script src="tb.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -107,7 +108,7 @@
       <div class="btns" id="btns"><div class="btn glass" id="toSongs">곡 선택</div><div class="btn main" id="retry">다시 하기</div></div>
     </div>
   </div>
-  <div class="ver">Day 50 결과 시험</div>
+  <div class="ver" data-build></div>
 </div>
 <div id="white"></div>
 <script>
@@ -116,6 +117,9 @@
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const ph = Q.get('phase') === '1' ? 1 : 0, pur = +Q.get('pur') || 0, ended = Q.get('ended') === '1';
+// 실제 게임의 결과 (Day 55): 게임(js/main.js)이 끝날 때 sessionStorage 'tb.result'에 넣어 둔 판. ?real=1 일 때만
+let REAL = null;
+if (Q.get('real') === '1') { try { REAL = JSON.parse(sessionStorage.getItem('tb.result') || 'null'); } catch (e) { REAL = null; } }
 
 // 판정 비율 (config.js와 같음): Perfect 100%, Great 70%, Good 40%, Bad 10%, Miss 0%
 const RATIO = { Perfect: 1, Great: 0.7, Good: 0.4, Bad: 0.1, Miss: 0 };
@@ -128,7 +132,7 @@ const DEMO = {
   C: { Perfect: 480, Great: 200, Good: 60, Bad: 22, Miss: 50, fast: 160, slow: 122, maxCombo: 97 },
   F: { Perfect: 300, Great: 120, Good: 40, Bad: 30, Miss: 90, fast: 101, slow: 89, maxCombo: 64, failed: true },
 };
-const TOTAL = 812;
+let TOTAL = 812;
 // 랭크 (config.rank와 같음): 실패 F, 전부 Perfect SSS, 정확도 95 S, 90 A, 80 B, 70 C, 그 밑 D
 function rankOf(j, acc) {
   if (j.failed) return 'F';
@@ -151,24 +155,38 @@ let kind = ['SSS', 'S', 'A', 'C', 'F'].includes(Q.get('r')) ? Q.get('r') : 'S';
 // 구 그림: 지금 상태 (게임 화면과 같은 규칙)
 const ORB = new Image();
 {
-  const count = +Q.get('count') || 6;
-  const n = ended || (ph && pur >= 1) ? 'full' : ph ? 'pur-' + String(Math.floor(pur * 10 + 1e-6) * 10).padStart(3, '0') : 'shard-' + String(Math.max(2, Math.floor(count / 2) * 2)).padStart(2, '0');
-  ORB.src = 'assets/orb/' + n + '.png';
+  const count = Q.has('count') ? +Q.get('count') : 6;
+  const n = ended || (ph && pur >= 1) ? 'full' : ph ? 'pur-' + String(Math.floor(pur * 10 + 1e-6) * 10).padStart(3, '0') : count < 2 ? null : 'shard-' + String(Math.min(20, Math.floor(count / 2) * 2)).padStart(2, '0');
+  if (n) ORB.src = 'assets/orb/' + n + '.png'; // 조각 0~1개면 구 없이 빛만 (Day 53과 같음)
 }
 
-$('title').textContent = Q.get('song') || '빛이 머무는 자리';
-$('chart').innerHTML = `${Q.get('mode') === '6' ? '6키' : '4면'} · ${Q.get('cname') || 'HARD'} <b>Lv.${((+Q.get('lv') || 42) / 10).toFixed(1)}</b>`;
-if (Q.get('auto') === '1') $('autoTag').innerHTML = '<span class="auto">자동 플레이 · 기록 안 남음</span>';
+if (REAL) {
+  TOTAL = REAL.total || 0;
+  $('title').textContent = REAL.song;
+  $('chart').innerHTML = `${REAL.six ? '6키' : '4면'} · ${REAL.chart}` + (REAL.practice ? ` · 연습 ${REAL.practice.from}~${REAL.practice.to}마디` : REAL.lv ? ` <b>Lv.${(REAL.lv / 10).toFixed(1)}</b>` : '');
+  if (REAL.auto) $('autoTag').innerHTML = '<span class="auto">자동 플레이 · 기록 안 남음</span>';
+} else {
+  $('title').textContent = Q.get('song') || '빛이 머무는 자리';
+  $('chart').innerHTML = `${Q.get('mode') === '6' ? '6키' : '4면'} · ${Q.get('cname') || 'HARD'} <b>Lv.${((+Q.get('lv') || 42) / 10).toFixed(1)}</b>`;
+  if (Q.get('auto') === '1') $('autoTag').innerHTML = '<span class="auto">자동 플레이 · 기록 안 남음</span>';
+}
 
 let T0 = 0, timers = [];
 const later = (ms, f) => timers.push(setTimeout(f, ms));
 function show() {
   timers.forEach(clearTimeout); timers = [];
-  const j = DEMO[kind];
-  const ratioSum = Object.keys(RATIO).reduce((s, k) => s + j[k] * RATIO[k], 0);
-  const score = Math.round(1e6 * ratioSum / TOTAL);
-  const acc = Math.floor(1000 * ratioSum / TOTAL + 1e-6) / 10;
-  const rank = rankOf(j, acc);
+  let j, score, acc, rank;
+  if (REAL) { // 실제 판: 게임이 계산한 점수·정확도·랭크 그대로
+    j = { ...REAL.counts, fast: REAL.fast, slow: REAL.slow, maxCombo: REAL.maxCombo, failed: REAL.failed };
+    for (const k of Object.keys(RATIO)) j[k] = j[k] || 0;
+    score = REAL.score; acc = REAL.acc; rank = REAL.rank;
+  } else {
+    j = DEMO[kind];
+    const ratioSum = Object.keys(RATIO).reduce((s, k) => s + j[k] * RATIO[k], 0);
+    score = Math.round(1e6 * ratioSum / TOTAL);
+    acc = Math.floor(1000 * ratioSum / TOTAL + 1e-6) / 10;
+    rank = rankOf(j, acc);
+  }
   // 랭크 글자
   const R = $('rank'); R.className = 'rank'; R.textContent = rank; void R.offsetWidth;
   if (rank === 'SSS') R.classList.add('sss'); else if (rank === 'F') R.classList.add('fail'); else if ('BCD'.includes(rank)) R.classList.add('low');
@@ -191,7 +209,23 @@ function show() {
     const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'f' : ''}${i === n - 1 ? ' new' : ''}"></i>`).join('');
     p = n === 5 ? `조각 하나가 생겼어요 <span class="dots">${dots}</span>` : `다음 조각까지 <span class="dots">${dots}</span>`;
   } else p = rank === 'SSS' ? `정화 ${Math.round(pur * 100) + gain - 1}% → <b style="color:var(--acc)">${Math.round(pur * 100) + gain}%</b>` : `정화 ${Math.round(pur * 100)}% <small>SSS를 내면 정화돼요</small>`;
+  // 실제 판 (Day 55): 진행 상황(빛이 아직 신전에 안 내려온 수 fall 포함)으로 한 줄. 연습·자동은 줄 없음
+  if (REAL) {
+    const P = REAL.prog;
+    if (REAL.practice || REAL.auto) p = '';
+    else if (REAL.failed) p = '실패한 판은 구에 빛이 닿지 않아요';
+    else if (P.ended) p = '구는 이미 온전해요';
+    else if (P.phase === 0) {
+      const n = ((P.lights + P.fall - 1) % 5 + 5) % 5 + 1;
+      const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'f' : ''}${i === n - 1 ? ' new' : ''}"></i>`).join('');
+      p = n === 5 ? `조각 하나가 생겨요 <span class="dots">${dots}</span>` : `다음 조각까지 <span class="dots">${dots}</span>`;
+    } else {
+      const to = Math.min(100, P.pur + P.fall);
+      p = REAL.light ? `정화 ${to - 1}% → <b style="color:var(--acc)">${to}%</b>` : `정화 ${to}% <small>SSS를 내면 정화돼요</small>`;
+    }
+  }
   $('prog').innerHTML = p;
+  $('prog').style.visibility = p ? '' : 'hidden';
   // 차례대로 나타남: 랭크 쾅 → 점수 올라감 → 판정 한 줄씩 → 최고 기록·진행 → 버튼
   T0 = performance.now();
   later(500, () => { R.classList.add('on'); flash = performance.now(); });
@@ -250,8 +284,22 @@ function frame(now) {
 // 버튼: 다시 하기 = 같은 채보 처음부터 (게임 화면 시험), 곡 선택 = 곡 선택 화면
 const keep = () => { const q = new URLSearchParams(Q); q.delete('r'); q.delete('fall'); return q; };
 function leave(url) { $('white').style.background = '#05050f'; $('white').style.opacity = 1; setTimeout(() => (location.href = url), 500); }
-$('retry').addEventListener('click', () => leave('beam.html?' + keep()));
-$('toSongs').addEventListener('click', () => leave('select.html?' + keep()));
+if (REAL) {
+  // 실제 판 (Day 55): 다시 하기 = 같은 채보 바로, 곡 선택 = 그 곡을 골라 둔 곡 선택
+  //  연습 모드: 다시 하기 · 구간 다시 고르기 · 메인(신전)
+  $('retry').addEventListener('click', () => leave(REAL.retry));
+  if (REAL.practice) {
+    $('toSongs').textContent = '구간 다시 고르기';
+    $('toSongs').style.letterSpacing = '1px';
+    $('toSongs').addEventListener('click', () => leave(REAL.reselect));
+    const m = document.createElement('div'); m.className = 'btn glass'; m.textContent = '메인'; $('btns').prepend(m);
+    m.addEventListener('click', () => leave('temple.html'));
+  } else $('toSongs').addEventListener('click', () => leave(REAL.select));
+  $('test').style.display = 'none';
+} else {
+  $('retry').addEventListener('click', () => leave('beam.html?' + keep()));
+  $('toSongs').addEventListener('click', () => leave('select.html?' + keep()));
+}
 
 // 시험용 버튼: 결과 종류 바꾸기
 {

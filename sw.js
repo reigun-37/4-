@@ -26,7 +26,7 @@ const CORE = [
   'songs/tutorial/tutorial-6.json',
   'js/main.js', 'js/config.js', 'js/settings.js', 'js/calib.js',
   'js/audio/audio.js', 'js/audio/hitsound.js', 'js/audio/music.js',
-  'js/render/canvas2d.js', 'js/render/glass.js', 'js/render/canvas2d-six.js',
+  'js/render/canvas2d.js', 'js/render/glass.js', 'js/render/beam.js', 'js/ui/pausemenu.js', 'js/render/canvas2d-six.js',
   'js/input/touch.js',
   'js/chart/chart.js', 'js/chart/tempo.js',
   'js/game/layout.js', 'js/game/layout6.js', 'js/game/scrollmap.js', 'js/game/timeline.js', 'js/game/swap.js',
@@ -34,7 +34,7 @@ const CORE = [
   'js/game/latency.js', 'js/game/pause.js', 'js/game/result.js', 'js/game/songs.js',
   'js/game/records.js', 'js/game/tutorial.js', 'js/game/practice.js', 'js/game/progress.js',
   // 새 화면 (Day 52). 그림(assets)은 Day 58에 넣음
-  'title.html', 'temple.html', 'hall.html', 'levels.html', 'select.html', 'settings.html', 'tb.js', 'vols.js',
+  'title.html', 'temple.html', 'hall.html', 'levels.html', 'select.html', 'settings.html', 'result.html', 'fonts/Cinzel.woff2', 'tb.js', 'vols.js',
 ];
 
 self.addEventListener('install', (e) => {

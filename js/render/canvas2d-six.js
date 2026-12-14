@@ -3,6 +3,9 @@
 // 배치 좌표는 "눕혀 든 화면" 기준 (js/game/layout6.js). 세로 화면이면 캔버스를 돌려서 그린다.
 
 import { Canvas2DRenderer, scaleAt, withLongTails } from './canvas2d.js';
+import { ease } from './beam.js';
+
+const TRAVEL = 0.7; // 클리어 때 구가 가운데로 오는 시간(초). 그 뒤 빛기둥 (Day 55)
 import { glassBar, longTube, laserBand, judgeTube, hitGlow } from './glass.js';
 
 export class Canvas2DSixRenderer extends Canvas2DRenderer {
@@ -29,8 +32,15 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     this.drawSixLasers(fl, state);
     this.drawSixFlashes(sw, state);
     // 구 (Day 54): 오른쪽 위 모서리에 작게 (일시정지 버튼 자리, Day 50 시험 화면과 같은 자리·크기)
-    const short = Math.min(layout.width, layout.height), r = Math.max(15, short * 0.036);
-    this.drawOrbAt(layout.frame.R - r * 2, layout.frame.T + r * 2, r, state);
+    // 클리어 (Day 55): 구가 0.7초 동안 커지며 가운데로 온 뒤 빛기둥. 레인은 살짝 어둡게
+    const short = Math.min(layout.width, layout.height), r0 = Math.max(15, short * 0.036);
+    const k = state.beamAt != null ? ease(state.beamAt / TRAVEL) : 0;
+    if (k > 0) { ctx.fillStyle = `rgba(2,2,8,${0.5 * k})`; ctx.fillRect(0, 0, layout.width, layout.height); }
+    const ax = layout.frame.R - r0 * 2, ay = layout.frame.T + r0 * 2, bx = layout.width / 2, by = layout.height * 0.47;
+    const o = { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, r: r0 + (Math.max(26, short * 0.08) - r0) * k };
+    const ba = state.beamAt != null && state.beamAt > TRAVEL ? state.beamAt - TRAVEL : null;
+    this.drawOrbAt(o.x, o.y, o.r, { ...state, beamAt: ba });
+    if (ba != null) this.beam.draw(ctx, o, ba, layout.width);
     this.drawText(layout, state);
     this.drawResult(layout, state);
     this.drawGuide(layout, state);
