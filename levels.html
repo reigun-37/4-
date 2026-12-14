@@ -43,6 +43,7 @@
 </style>
 <script src="fit.js"></script>
 <script src="tb.js"></script>
+<script src="menusound.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -199,6 +200,7 @@ function drawFx(now) {
   g.restore();
 }
 function enter() {
+  window.TB_SOUND?.confirm(); // 들어갈 때 확인 소리 (Day 62 보완 2)
   const i = Math.round(pos), el = els[i];
   el.style.transition = 'transform .7s cubic-bezier(.5,0,.8,.4)';
   el.style.transform = 'scale(1.6)';
@@ -212,6 +214,7 @@ let tt = 0;
 function toast(m) { const e = $('toast'); e.textContent = m; e.style.opacity = 1; clearTimeout(tt); tt = setTimeout(() => (e.style.opacity = 0), 1400); }
 
 function frame(now) {
+  { const ri = Math.round(pos); if (ri !== window.__swIdx) { if (window.__swIdx != null) window.TB_SOUND?.swipe(); window.__swIdx = ri; } } // 넘길 때 유리 소리 (Day 62 보완 2)
   if (!drag && !going) pos += (target - pos) * 0.18;
   if (!going) layout();
   drawFx(now);

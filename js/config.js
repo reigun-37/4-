@@ -55,7 +55,8 @@ export const config = {
   // 맞힌 노트가 판정선에서 번쩍이는 시간 (ms)
   hitFlashMs: 180,
   // 키 반응음 (누를 때마다). 나중에 다른 소리(파일 등)로 바꿀 때 여기만 고친다.
-  hitSound: { freq: 880, durationSec: 0.08, volume: 0.3 },
+  // 키 소리 (Day 62 보완 2: 손뼉 K5, Perfect 반짝 P1, 빛기둥 천사 화음 B7 — js/audio/sfx.js). 크기 배율, 설정의 효과음 크기를 곱함
+  hitSound: { volume: 1, perfect: 1, beam: 1 },
   // 노트 도달 시간 (ms): 중앙에서 판정선까지 걸리는 시간. 범위 500~1500, 기본 700.
   // 주소 뒤에 ?travel=500 처럼 붙이면 그 값으로 바로 시험해 볼 수 있다.
   noteTravelMs: 700,

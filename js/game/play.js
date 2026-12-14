@@ -114,6 +114,7 @@ export class ChartPlay {
   press(k, now) {
     const note = this.judge.press(this.notes, k, now);
     if (note) this.flashes.push({ key: note.key, at: now });
+    if (note?.judged === 'Perfect') this.hitSound.perfect(this.opts.autoMode ? now : null); // Perfect 반짝 (Day 62 보완 2)
     if (note?.laser) this.lasers.push({ key: note.key, at: now }); // 레이저 (Day 43): Miss만 빼고 맞히면 발사
   }
 

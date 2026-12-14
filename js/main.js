@@ -41,7 +41,7 @@ document.fonts?.load("bold 16px 'TBDisplay'").catch(() => {}); // 영문·숫자
 const settings = loadSettings(); // 메뉴 설정 (Day 20). 주소 뒤 시험 옵션이 있으면 그쪽이 먼저
 // 효과음 크기 (Day 23): 키 소리·메트로놈 소리에 곱함
 const sfx = settings.sfxVolume / 100;
-const hitSound = new HitSound(audio, clock, { ...config.hitSound, volume: config.hitSound.volume * sfx });
+const hitSound = new HitSound(audio, clock, { volume: config.hitSound.volume * sfx, perfect: config.hitSound.perfect * sfx, beam: config.hitSound.beam * sfx });
 config.metronome = { ...config.metronome, volume: config.metronome.volume * sfx };
 const travelParam = Number(params.get('travel'));
 const opts = {
@@ -254,6 +254,7 @@ if (state.fatal) {
         retry: 'index.html' + location.search, select: selectUrl(), reselect: opts.practice ? selectUrl({ prac: `${opts.practice.from}-${opts.practice.to}` }) : null,
       }));
     } catch (e) { /* 저장 못 하면 결과 화면이 비어 보임 */ }
+    if (beam) hitSound.beam(); // 빛기둥 소리: 천사 화음 (Day 62 보완 2)
     const now = performance.now();
     const wait = beam ? (opts.sixMode ? 3000 : 2300) : 400;
     setTimeout(() => fadeTo('result.html?real=1', beam ? '#fffaf0' : '#05050f', 650), wait);
