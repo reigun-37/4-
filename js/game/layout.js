@@ -93,6 +93,26 @@ export function hitKey(layout, x, y) {
   return null;
 }
 
+// 4면 가로 보기 (Day 57): 폰을 가로로(전원 버튼 위) 들고 하므로, 세로 화면이면 가운데 글자·구·빛기둥·결과·안내를
+// 눕힌 방향으로 그린다. 눕힌 좌표 (x, y) → 화면 (pw − y, x). 6키·가로 화면이면 null
+export function landView(layout) {
+  if (!layout || layout.six || layout.width >= layout.height) return null;
+  const pw = layout.width;
+  return {
+    pw,
+    // 눕힌 배치: 폭·높이를 바꾸고 가운데 점도 눕힌 좌표로
+    view: (l) => ({ ...l, width: l.height, height: l.width, center: { ...l.center, x: l.center.y, y: pw - l.center.x } }),
+    toLocal: (px, py) => ({ x: py, y: pw - px }),
+    apply: (ctx) => { ctx.translate(pw, 0); ctx.rotate(Math.PI / 2); },
+  };
+}
+
+// 버튼 위치를 잡을 배치 (Day 57): 4면 세로 화면이면 눕힌 배치, 아니면 그대로
+export function uiLayout(layout) {
+  const land = landView(layout);
+  return land ? land.view(layout) : layout;
+}
+
 export { SIDES };
 
 // 배치 설정 파일 읽기 (Day 9). 문제가 있으면 쉬운 한국어 오류를 던진다.

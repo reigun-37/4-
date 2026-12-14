@@ -47,7 +47,7 @@ const latencyMs = loadLatency(); // 게임 설정에서 잰 소리 지연 보정
 const newDoc = (mode, name = '새 채보') => ({ mode, name, level: 1, notes: [], gimmicks: [], meta: {} });
 let song = { title: '', charts: [newDoc(4)], cur: 0 };
 let doc = song.charts[0];
-let face = 'bottom';
+let face = 'left'; // 처음 보이는 면: 왼쪽 (Day 57, 4면도 가로로 들고 시작)
 let grid = E.defaultGrid;
 
 // 면·칸 수 (data/layout.json), 색 (테마 a)
@@ -654,7 +654,7 @@ function pickChart(i, keepFace = false) {
   song.cur = i;
   const before = doc?.mode;
   doc = song.charts[i];
-  if (!keepFace || before !== doc.mode) face = 'bottom';
+  if (!keepFace || before !== doc.mode) face = 'left';
   cols = columns();
   sel = null;
   gimSel = null;

@@ -30,6 +30,10 @@
   .touch span { display: block; margin-top: 6px; font-size: 10px; letter-spacing: .3em; opacity: .6; }
   @keyframes show { to { opacity: 1; } }
   @keyframes blink { 50% { opacity: .35; } }
+  /* 회전 잠금 안내 (Day 57): TOUCH TO START 아래에 작게 */
+  .lock { position: absolute; left: 0; right: 0; bottom: 6%; text-align: center; font-size: 9px; letter-spacing: .15em; color: #fff1d6; opacity: 0; pointer-events: none; animation: lockShow 1s 3s forwards; }
+  @keyframes lockShow { to { opacity: .45; } }
+  .go .lock { opacity: 0 !important; transition: opacity .3s; }
   .ver { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: 8px; font-family: system-ui, sans-serif; font-size: 10px; opacity: .35; pointer-events: none; }
   .go .logo { transform: translateY(-30px); opacity: 0; }
   .go .touch { opacity: 0 !important; transition: opacity .3s; }
@@ -45,6 +49,7 @@
   <canvas id="fx"></canvas>
   <div class="logo"><h1>TURNBEAT</h1><div class="line"></div></div>
   <div class="touch"><b>TOUCH TO START</b><span>화면을 눌러 시작하세요</span></div>
+  <div class="lock">화면 회전 잠금을 켜 주세요</div>
   <div class="ver" data-build></div>
 </div>
 <div id="white"></div>

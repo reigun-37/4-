@@ -6,7 +6,7 @@
 // 키 칸은 서로 겹치지 않아서, 경계를 눌러도 손가락 중심점이 들어간 키 하나만 눌린다.
 
 import { hitResultButton } from '../game/result.js';
-import { hitKey } from '../game/layout.js';
+import { hitKey, landView, uiLayout } from '../game/layout.js';
 
 // deps: { canvas, state(layout·pressed·pulse), play, clock, hitSound, audio, autoMode, pause, onPauseButton }
 //  pause: 일시정지 상태 (js/game/pause.js), onPauseButton(id): 일시정지 화면 버튼을 눌렀을 때 (Day 22)
@@ -67,8 +67,11 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
     e.preventDefault();
     const p = localPoint(e);
     // 튜토리얼 안내 중 (Day 26): 안내 버튼만 받음
+    // 4면 세로 화면이면 안내·결과 버튼은 눕힌 좌표로 (Day 57)
+    const land = landView(state.layout);
+    const q = land ? land.toLocal(p.x, p.y) : p;
     if (tutorial?.showing) {
-      const b = tutorial.hitButton(state.layout, p.x, p.y);
+      const b = tutorial.hitButton(uiLayout(state.layout), q.x, q.y);
       if (b) { audio.unlock().catch(() => {}); hitSound.tap(); onGuideButton(b.id); }
       return;
     }
@@ -82,7 +85,7 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
     }
     // 결과 화면 (Day 24): 버튼만 받음
     if (play.status === 'done' && !play.opts.demoMode) {
-      const b = hitResultButton(state.resultButtons, p.x, p.y);
+      const b = hitResultButton(state.resultButtons, q.x, q.y);
       if (b) { audio.unlock().catch(() => {}); hitSound.tap(); onResultButton(b.id); }
       return;
     }

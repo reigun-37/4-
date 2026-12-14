@@ -4,6 +4,7 @@
 //  (가로 6키는 canvas2d-six.js가 따로 그림. Day 54에 바꿈)
 import { glassBar, longTube, laserBand, judgeTube, hitGlow } from './glass.js';
 import { LightBeam, ease } from './beam.js';
+import { landView } from '../game/layout.js';
 
 export class Canvas2DRenderer {
   constructor(canvas) {
@@ -52,12 +53,17 @@ export class Canvas2DRenderer {
     this.drawNotes(fl, style, { ...state, notes: withLongTails(state.notes) });
     this.drawLasers(fl, style, state);
     this.drawFlashes(fl, style, state);
-    this.drawOrb(fl, state);
+    // 4면 가로 보기 (Day 57): 세로 화면이면 구·빛기둥·가운데 글자·결과·안내를 눕혀서 그림 (폰을 가로로 들고 함)
+    const land = landView(layout);
+    if (land) { ctx.save(); land.apply(ctx); }
+    const lf = land ? land.view(fl) : fl, ll = land ? land.view(layout) : layout;
+    this.drawOrb(lf, state);
     // 클리어 빛기둥 (Day 55): 가운데 구에서 위로
-    if (state.beamAt != null) this.beam.draw(ctx, { x: fl.center.x, y: fl.center.y, r: Math.max(15, Math.min(w, h) * 0.036) }, state.beamAt, w);
-    this.drawText(layout, state);
-    this.drawResult(layout, state);
-    this.drawGuide(layout, state);
+    if (state.beamAt != null) this.beam.draw(ctx, { x: lf.center.x, y: lf.center.y, r: Math.max(15, Math.min(w, h) * 0.036) }, state.beamAt, ll.width);
+    this.drawText(ll, state);
+    this.drawResult(ll, state);
+    this.drawGuide(ll, state);
+    if (land) ctx.restore();
     this.drawPause(layout, state);
   }
 

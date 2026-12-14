@@ -11,7 +11,7 @@ import { HitSound } from './audio/hitsound.js';
 import { Canvas2DRenderer } from './render/canvas2d.js';
 import { Canvas2DSixRenderer } from './render/canvas2d-six.js';
 import { computeLayout6, loadLayout6 } from './game/layout6.js';
-import { computeLayout, loadLayout } from './game/layout.js';
+import { computeLayout, loadLayout, uiLayout } from './game/layout.js';
 import { GameClock } from './game/clock.js';
 import { ChartPlay } from './game/play.js';
 import { updateView, statusText, resultText } from './game/view.js';
@@ -314,7 +314,7 @@ if (state.fatal) {
         touch.releaseAll();
       }
       if (play.status === 'done') tutorial.showEnd(play.chart.endText);
-      state.guide = tutorial.showing ? { ...tutorial.showing, buttons: tutorial.buttons(state.layout) } : null;
+      state.guide = tutorial.showing ? { ...tutorial.showing, buttons: tutorial.buttons(uiLayout(state.layout)) } : null;
     }
     updateView(state, play, t, config, opts);
     state.audioState = audio.state;
@@ -329,7 +329,7 @@ if (state.fatal) {
       state.beamAt = ending.beamStart != null ? (performance.now() - ending.beamStart) / 1000 : null;
     } else { ending = null; state.beamAt = null; }
     state.result = play.status === 'done' && !tutorial && !newEnd ? resultText(play, config, opts) : null;
-    state.resultButtons = state.result ? resultButtons(state.layout, opts.practice ? PRACTICE_ITEMS : RESULT_ITEMS) : null;
+    state.resultButtons = state.result ? resultButtons(uiLayout(state.layout), opts.practice ? PRACTICE_ITEMS : RESULT_ITEMS) : null;
     if (state.result) recordResult(state.result); else if (play.status === 'playing') recorded = false;
     renderer.draw(state);
     requestAnimationFrame(frame);
