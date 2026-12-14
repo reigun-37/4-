@@ -98,6 +98,9 @@ export function updateView(state, play, now, config, opts) {
     combo: j.combo,
     score: j.score,
     gauge: j.gauge,          // 게이지 막대 (Day 24)
+    // 타이밍 막대 (Day 60, 설정에서 켰을 때): 최근 친 타이밍 { diff, fade(1→0) }
+    hits: state.timingBar ? j.hits.filter((h) => now - h.at < config.timing.bar.showMs && now >= h.at).map((h) => ({ diff: h.diff, fade: 1 - (now - h.at) / config.timing.bar.showMs })) : null,
+    hitRange: j.windows[j.windows.length - 1].ms,
     failed: j.failed,
   };
 }

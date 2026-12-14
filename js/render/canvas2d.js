@@ -376,6 +376,7 @@ export class Canvas2DRenderer {
         ctx.fillText(hud.timing === 'fast' ? 'FAST' : 'SLOW', cx, cy - r - size * 0.06);
       }
     }
+    if (hud?.hits) this.drawTimingBar(cx, cy - r - size * 0.025, size, hud, state);
 
     // 원(구) 아래쪽: 콤보, 게이지, 점수 (Day 53: 콤보를 구 위가 아니라 아래로, 글자는 금빛)
     if (hud) {
@@ -402,6 +403,29 @@ export class Canvas2DRenderer {
     const s = state.safe;
     ctx.fillText(state.version, cx, cy + r + size * 0.32);
     ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState} · 보정 ${state.latencyMs}ms · ${state.fps ?? '-'}fps`, cx, cy + r + size * 0.36);
+  }
+
+  // 타이밍 막대 (Day 60): 가운데 = 딱 맞음, 왼쪽 = 빠름, 오른쪽 = 느림. 막대 폭 = ±Bad 범위.
+  //  Perfect 범위는 조금 밝은 금빛 띠. 친 자리마다 짧은 세로 금(빠름 금빛, 느림 보랏빛, 서서히 사라짐). 맨 마지막 것은 조금 길게
+  drawTimingBar(cx, y, size, hud, state) {
+    const { ctx } = this;
+    const b = state.timingCfg ?? { width: 0.34, alpha: 0.5 };
+    const w = size * b.width, half = w / 2, range = hud.hitRange || 200;
+    const perfect = (state.perfectMs ?? 50) / range * half;
+    const h = Math.max(2, size * 0.006);
+    ctx.fillStyle = `rgba(255,226,176,${0.12 * b.alpha / 0.5})`;
+    ctx.fillRect(cx - half, y - h / 2, w, h);
+    ctx.fillStyle = `rgba(255,226,176,${0.28 * b.alpha / 0.5})`;
+    ctx.fillRect(cx - perfect, y - h / 2, perfect * 2, h);
+    ctx.fillRect(cx - 0.5, y - h * 2.5, 1, h * 5);
+    hud.hits.forEach((it, i) => {
+      const x = cx + Math.max(-1, Math.min(1, it.diff / range)) * half;
+      const last = i === hud.hits.length - 1;
+      const mh = size * (last ? 0.03 : 0.02);
+      const col = Math.abs(it.diff) <= (state.perfectMs ?? 50) ? '255,240,210' : it.diff < 0 ? '255,226,170' : '190,150,255';
+      ctx.fillStyle = `rgba(${col},${b.alpha * it.fade})`;
+      ctx.fillRect(x - 1, y - mh / 2, 2, mh);
+    });
   }
 
   // 게이지 (Day 24): COMBO와 점수 사이에 가로 막대. 찬 곳은 금빛, 닳은 곳은 어두운 보랏빛 (Day 53, 색·크기는 config.gaugeBar)

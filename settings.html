@@ -92,6 +92,7 @@
         <div class="row"><div class="n">빛 번짐<small>버벅이면 끄기</small></div><div class="tog" data-t="glow"><em></em></div></div>
         <div class="row"><div class="n">바닥 줄무늬<small>레인 바닥에 연한 줄을 번갈아 깔아 칸 구분 (4면)</small></div><div class="tog" data-t="laneStripes"><em></em></div></div>
         <div class="row"><div class="n">노트 레인 빛<small>노트가 지나가는 레인이 은은히 빛남 (4면)</small></div><div class="tog" data-t="laneLights"><em></em></div></div>
+        <div class="row"><div class="n">타이밍 막대<small>방금 친 노트가 얼마나 빠르고 느렸는지 판정 글자 아래에 표시</small></div><div class="tog" data-t="timingBar"><em></em></div></div>
       </div>
       <div class="pg" id="p-info">
         <div class="cred">
@@ -117,7 +118,7 @@ const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 // 실제 게임(js/settings.js, js/game/latency.js)과 같은 저장 자리·기본값
 const KEY = 'rhythm4.settings', LKEY = 'rhythm4.latencyMs';
-const DEF = { glow: true, speed: 5.0, musicVolume: 100, sfxVolume: 100, laneStripes: false, laneLights: false };
+const DEF = { glow: true, speed: 5.0, musicVolume: 100, sfxVolume: 100, laneStripes: false, laneLights: false, timingBar: false };
 let S; try { S = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { S = { ...DEF }; }
 let lat = 0; try { lat = Math.max(-300, Math.min(300, Math.round((+localStorage.getItem(LKEY) || 0) / 5) * 5)); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(LKEY, String(lat)); } catch (e) {} };

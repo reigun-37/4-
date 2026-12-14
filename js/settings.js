@@ -4,6 +4,7 @@
 //  - speed: 노트 속도 (Day 23, 숫자식. 기본 5.0, 0.1~15.0, 0.01 단위(Day 50, 처음엔 0.1 단위). 도달 시간 = 3500 ÷ 속도 ms)
 //  - musicVolume, sfxVolume: 음악·효과음 크기 0~100 (Day 23, %. 음악은 곡이 들어오면 적용)
 //  - laneStripes, laneLights: 레인 구분 보조 (Day 23, 바닥 줄무늬·노트 레인 빛, 기본 꺼짐. 4면에 적용)
+//  - timingBar: 타이밍 막대 (Day 60, 판정 글자 아래 친 타이밍 표시, 기본 꺼짐)
 
 import { config } from './config.js';
 
@@ -12,6 +13,7 @@ export const DEFAULTS = {
   glow: true, speed: config.speed.default,
   musicVolume: 100, sfxVolume: 100,
   laneStripes: config.laneStripes, laneLights: config.laneLights,
+  timingBar: false, // 타이밍 막대 (Day 60, 기본 꺼짐)
 };
 
 // 노트 속도 → 도달 시간 (ms)

@@ -92,9 +92,11 @@ const state = {
   perspectiveDepth: config.perspectiveDepth,
   laneStripes: settings.laneStripes, // 레인 구분 보조 (Day 23 설정, 기본 꺼짐)
   laneLights: settings.laneLights,
+  timingBar: settings.timingBar, // 타이밍 막대 (Day 60)
   noteThickness: config.noteThickness,
   longBodyAlpha: config.longNote.bodyAlpha,
   gaugeBar: config.gaugeBar, // 게이지 막대 색·크기 (Day 24 보완)
+  timingCfg: config.timing.bar, perfectMs: config.judge[0].ms, // 타이밍 막대 (Day 60)
 };
 
 // 배치 설정 파일 읽기 (Day 9). 문제가 있으면 화면에 오류만 보여 주고 멈춘다.
@@ -245,6 +247,7 @@ if (state.fatal) {
       sessionStorage.setItem('tb.result', JSON.stringify({
         song: songMeta.song || c?.title || '', chart: songMeta.chart || c?.name || '', lv: songMeta.lv || c?.difficulty || 0, six: opts.sixMode,
         rank: res.rank, score: j.score, acc: Number(res.accuracy), maxCombo: j.maxCombo, total: j.total, counts, fast: j.fast, slow: j.slow,
+        timing: { ...j.timingStats(), latency: clock.latencyMs, min: config.timing.minHits, tip: config.timing.tipMs }, // 내 타이밍 평균 (Day 60)
         failed: j.failed, practice: opts.practice ?? null, auto: opts.autoMode, light: out.light,
         prog: { phase: p.phase, ended: p.ended, lights: p.lights, fall: p.fall, pur: p.pur, shards: p.shards },
         retry: 'index.html' + location.search, select: selectUrl(), reselect: opts.practice ? selectUrl({ prac: `${opts.practice.from}-${opts.practice.to}` }) : null,

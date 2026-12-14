@@ -88,6 +88,9 @@ export const config = {
   //  clock.snapMs: 소리 시계와 이보다 크게 어긋나면(소리가 멈췄다 다시 등) 바로 소리 시계로 맞춤
   //  clock.driftPerSec: 두 시계가 아주 조금씩 벌어지는 것을 따라가는 속도(1초에 ms)
   input: { eventTime: true, maxDelayMs: 100 },
+  // 내 타이밍 (Day 60): 결과 화면 평균은 minHits개 넘게 쳤을 때, 평균이 tipMs 넘게 치우치면 보정 추천(stepMs 단위)
+  //  타이밍 막대(설정 → 화면, 기본 끔): 판정 글자 아래 가로 막대. 친 자리에 짧은 금(showMs 동안 서서히 사라짐), 막대 폭 = ±Bad 범위
+  timing: { minHits: 20, tipMs: 10, bar: { showMs: 2000, width: 0.34, alpha: 0.5 } },
   clock: { smooth: true, snapMs: 40, driftPerSec: 2 },
   // 보정 화면 (?calib=1, Day 17 보완): rounds번 반복. 한 번에 intervalMs 간격으로 삑 clicks번 들려주고,
   // 그다음 박자(다른 소리 targetFreq, 똑똑똑띡)에 탭. 사이에 restBeats박 쉼. tapWindowMs 안의 탭만 인정. 평균을 보정값으로

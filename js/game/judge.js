@@ -40,9 +40,18 @@ export class Judge {
     this.fast = 0;
     this.slow = 0;
     this.last = null;       // 마지막 판정 { name, timing('fast'|'slow'|null), at }
+    this.hits = [];         // 탭·롱노트 시작을 친 타이밍 { diff(ms, 음수 = 빠름), at } (Day 60 결과 평균·타이밍 막대)
   }
 
   setTotal(n) { this.total = n; }
+
+  // 친 타이밍 평균 (ms, 음수 = 빠름). 너무 벗어난 것(Bad)은 빼고 셈 (Day 60)
+  timingStats() {
+    const lim = this.windows[this.windows.length - 2].ms;
+    const d = this.hits.map((h) => h.diff).filter((x) => Math.abs(x) <= lim);
+    if (!d.length) return { n: 0, avg: 0 };
+    return { n: d.length, avg: d.reduce((a, b) => a + b, 0) / d.length };
+  }
 
   // 노트 목록의 판정 개수 (롱노트 = 시작 + 틱 수 + 끝)
   static unitCount(notes) {
@@ -84,6 +93,7 @@ export class Judge {
       return null;
     }
     const diff = now - best.time;                       // 음수 = 빠름, 양수 = 느림
+    this.hits.push({ diff, at: now });
     const w = this.windows.find((x) => Math.abs(diff) <= x.ms);
     const timing = w === this.windows[0] ? null : diff < 0 ? 'fast' : 'slow';
     this.apply(best, w, timing, now);
