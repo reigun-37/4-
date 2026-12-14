@@ -130,7 +130,7 @@ let tt = 0;
 function toast(m) { const e = $('toast'); e.textContent = m; e.style.opacity = 1; clearTimeout(tt); tt = setTimeout(() => (e.style.opacity = 0), 1500); }
 
 function render() {
-  $('spd').textContent = S.speed.toFixed(1);
+  $('spd').textContent = S.speed.toFixed(2);
   $('spdSub').textContent = `클수록 빠름 · ${(3500 / S.speed / 1000).toFixed(2)}초 만에 도착`;
   $('lat').innerHTML = (lat > 0 ? '+' : '') + lat + '<small> ms</small>';
   document.querySelectorAll('.slider').forEach((el) => { const v = S[el.dataset.k]; el.querySelector('.fi').style.width = v + '%'; el.querySelector('.kn').style.left = v + '%'; });
@@ -142,7 +142,7 @@ let page = 'play';
 function showPage(p) { page = p; document.querySelectorAll('#tabs span').forEach((t) => t.classList.toggle('on', t.dataset.p === p)); document.querySelectorAll('.pg').forEach((g) => g.classList.toggle('on', g.id === 'p-' + p)); }
 document.querySelectorAll('#tabs span').forEach((t) => (t.onclick = () => showPage(t.dataset.p)));
 // 노트 속도 0.1~15.0
-document.querySelectorAll('[data-spd]').forEach((b) => (b.onclick = () => { S.speed = Math.round(Math.max(0.1, Math.min(15, S.speed + +b.dataset.spd)) * 10) / 10; save(); render(); }));
+document.querySelectorAll('[data-spd]').forEach((b) => (b.onclick = () => { S.speed = Math.round(Math.max(0.1, Math.min(15, S.speed + +b.dataset.spd)) * 100) / 100; // 0.01 단위 (곡 시작 전 확인에서 ±0.01, Day 50) save(); render(); }));
 document.querySelectorAll('[data-lat]').forEach((b) => (b.onclick = () => { lat = Math.max(-300, Math.min(300, lat + +b.dataset.lat)); save(); render(); }));
 $('calib').onclick = () => toast('실제 게임의 자동 보정 화면으로 연결할 예정이에요');
 $('reset').onclick = () => { S = { ...S, ...DEF }; save(); render(); toast('기본값으로 되돌렸어요'); };

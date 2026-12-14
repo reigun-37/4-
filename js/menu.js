@@ -218,7 +218,7 @@ const screens = {
       <div class="h">설정</div>
       <div class="row" style="flex-direction:column;align-items:flex-start;gap:10px"><span>테마</span><div class="ctl" style="flex-wrap:wrap">${themeBtns}</div></div>
       <div class="row"><span>빛 번짐 <span style="opacity:.5;font-size:12px">(버벅이면 끄기)</span></span><div class="ctl"><button class="sm ${settings.glow ? 'on' : ''}" data-glow>${settings.glow ? '켜짐' : '꺼짐'}</button></div></div>
-      <div class="row"><span>노트 속도 <span style="display:block;opacity:.5;font-size:12px">클수록 빠름</span></span><div class="ctl">${step('speed', '1', '0.1')}<b style="min-width:42px">${settings.speed.toFixed(1)}</b>${step('speed', '1', '0.1', true)}</div></div>
+      <div class="row"><span>노트 속도 <span style="display:block;opacity:.5;font-size:12px">클수록 빠름</span></span><div class="ctl">${step('speed', '1', '0.1')}<b style="min-width:42px">${settings.speed.toFixed(2)}</b>${step('speed', '1', '0.1', true)}</div></div>
       <div class="row"><span>음악 크기</span><div class="ctl">${step('musicVolume', 10, 1)}<b style="min-width:42px">${settings.musicVolume}%</b>${step('musicVolume', 10, 1, true)}</div></div>
       <div class="row"><span>효과음 크기 <span style="display:block;opacity:.5;font-size:12px">키 소리·메트로놈</span></span><div class="ctl">${step('sfxVolume', 10, 1)}<b style="min-width:42px">${settings.sfxVolume}%</b>${step('sfxVolume', 10, 1, true)}</div></div>
       <div class="row"><span>바닥 줄무늬 <span style="opacity:.5;font-size:12px">(레인 구분)</span></span><div class="ctl"><button class="sm ${settings.laneStripes ? 'on' : ''}" data-flag="laneStripes">${settings.laneStripes ? '켜짐' : '꺼짐'}</button></div></div>
@@ -236,7 +236,7 @@ const screens = {
     on('[data-step]', (e) => {
       const { step: key, d } = e.currentTarget.dataset;
       if (key === 'speed') {
-        const v = Math.round((settings.speed + Number(d)) * 10) / 10;
+        const v = Math.round((settings.speed + Number(d)) * 100) / 100; // 0.01 단위 (Day 50)
         settings.speed = Math.min(config.speed.max, Math.max(config.speed.min, v));
       } else {
         settings[key] = Math.min(100, Math.max(0, settings[key] + Number(d)));
