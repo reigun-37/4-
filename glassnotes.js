@@ -365,6 +365,29 @@ function drawNotes6(t) {
   }
 }
 
+// ---------- 레인 구분 보조 (설정 화면의 바닥 줄무늬·노트 레인 빛, Day 50 금빛으로) ----------
+// 설정은 폰에 저장된 값(rhythm4.settings)을 읽음. 기본 꺼짐. 4면에만
+let aids = { laneStripes: false, laneLights: false };
+try { aids = { ...aids, ...JSON.parse(localStorage.getItem('rhythm4.settings') || '{}') }; } catch (e) {}
+function wedge(side, lane) { // 가운데 점 → 그 레인 판정선 양 끝 (세모)
+  const B = box(), [a, b] = seg(side, lane);
+  ctx.beginPath(); ctx.moveTo(B.cx, B.cy); ctx.lineTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.closePath(); ctx.fill();
+}
+function drawLaneAids(t) {
+  if (aids.laneStripes) {
+    ctx.fillStyle = 'rgba(255,214,150,0.05)';
+    for (const side of ['top', 'bottom', 'left', 'right']) for (let i = 2; i <= N[side]; i += 2) wedge(side, i);
+  }
+  if (aids.laneLights) {
+    for (const n of notes) {
+      if (n.corner || n.kind === 'trap') continue;
+      const p = Math.min(1, Math.max(0, (t - n.t0) / ARRIVE));
+      ctx.fillStyle = `rgba(255,214,150,${0.04 + 0.12 * p})`;
+      wedge(n.side, n.lane);
+    }
+  }
+}
+
 // 매 프레임: 노트 만들기(자동), 판정선 도착 = 자동으로 침, 그리기
 const api = { playing: true };
 api.setSize = (w, h) => { W = w; H = h; };
@@ -393,6 +416,7 @@ api.frame = (t) => {
   const B = box();
   ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
   for (const [x, y] of [[B.l, B.t], [B.r, B.t], [B.l, B.b], [B.r, B.b]]) { ctx.beginPath(); ctx.moveTo(B.cx, B.cy); ctx.lineTo(x, y); ctx.stroke(); }
+  drawLaneAids(t);
   drawLines(t);
   drawNotes(t);
   drawLasers(t);
