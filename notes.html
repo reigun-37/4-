@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>TURNBEAT 유리 노트 시험</title>
-<meta name="claude:search" content="리듬게임 TURNBEAT 노트·판정선 디자인 시험. 리퀴드 글래스(말랑한 유리 젤리) 느낌의 탭 노트, 모서리 ㄱ·ㄴ 노트, 롱노트(속에 빛이 흐르는 유리 관), 함정 노트(어둠에 물든 유리), 레이저 노트와 레이저 빛줄기, 유리 판정선. Canvas 2D 데모.">
+<meta name="claude:search" content="리듬게임 TURNBEAT 노트·판정선 디자인 시험. 하얀 반투명 유리 속에서 물결 같은 빛이 일렁이는 탭 노트, 모서리 ㄱ·ㄴ 노트, 롱노트(빛이 흐르는 유리 관), 함정 노트(어둠에 물든 유리), 레이저(곧은 빛줄기 롱노트), 유리 판정선. Canvas 2D 데모.">
 <!-- 유리 노트 시험 (Day 50). 게임 코드와 따로 떨어진 시험 화면: 중앙에서 노트가 4면 판정선으로 퍼짐 -->
 <style>
   html, body { margin: 0; height: 100%; background: #05010d; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
@@ -39,7 +39,8 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 // 면 색 = 지금 기본 테마(네온 사이버) 그대로
-const COL = { top: '#ff2bd6', bottom: '#00f0ff', left: '#ffe600', right: '#39ff88' };
+// 노트·판정선은 모두 하얀 반투명 유리 (홍섬 님 요청). 면 색은 안 씀
+const COL = { top: '#ffffff', bottom: '#ffffff', left: '#ffffff', right: '#ffffff' };
 const N = { top: 4, bottom: 4, left: 6, right: 6 };
 const OPP = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -73,57 +74,70 @@ const mixD = (h, k) => '#' + rgb(h).map((v) => Math.round(v * (1 - k) + [7, 2, 2
 // 빛은 화면 왼쪽 위에서: 가로 막대는 위쪽, 세로 막대는 왼쪽이 밝음
 function segsOf(pts) { const r = []; for (let i = 0; i < pts.length - 1; i++) r.push([pts[i], pts[i + 1]]); return r; }
 function lightN(a, b) { return Math.abs(b.y - a.y) < Math.abs(b.x - a.x) ? [0, -1] : [-1, 0]; }
+// 하얀 반투명 유리 막대: 테두리는 밝고 속은 비쳐 보이며, 속에서 물결 같은 빛이 일렁임
 function glassBar(pts, th, col, kind, a = 1, t = 0) {
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const dark = kind === 'trap';
-  const base = dark ? '#5a1f9a' : col;
   ctx.globalAlpha = a;
-  // 1) 바깥 빛 번짐
+  // 1) 바깥 은은한 빛
   glassPath(pts);
-  ctx.shadowColor = dark ? '#8a3cff' : col; ctx.shadowBlur = th * 1.3;
-  ctx.strokeStyle = rgba(dark ? '#8a3cff' : col, 0.35); ctx.lineWidth = th * 1.08; ctx.stroke();
+  ctx.shadowColor = dark ? 'rgba(150,90,255,.9)' : 'rgba(255,255,255,.8)'; ctx.shadowBlur = th * 1.1;
+  ctx.strokeStyle = dark ? 'rgba(120,60,200,.25)' : 'rgba(255,255,255,.14)'; ctx.lineWidth = th * 1.05; ctx.stroke();
   ctx.shadowBlur = 0;
-  // 2) 몸통: 단면 방향으로 밝은 테두리 → 맑은 속 → 아래에 고인 진한 색 → 반대쪽 굴절 테두리 (말랑한 유리 젤리)
-  for (const [p, q] of segsOf(pts)) {
-    const n = lightN(p, q), mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, h = th / 2;
+  // 2) 몸통: 단면 방향으로 밝은 테두리 → 거의 투명한 속 → 반대쪽 테두리
+  const stops = dark
+    ? [[0, 'rgba(210,180,255,.9)'], [0.16, 'rgba(60,20,100,.55)'], [0.5, 'rgba(15,4,30,.75)'], [0.84, 'rgba(60,20,100,.55)'], [1, 'rgba(180,130,255,.8)']]
+    : [[0, 'rgba(255,255,255,.95)'], [0.16, 'rgba(255,255,255,.38)'], [0.5, 'rgba(225,235,255,.08)'], [0.82, 'rgba(240,245,255,.3)'], [1, 'rgba(255,255,255,.85)']];
+  const segs = segsOf(pts);
+  if (segs.length === 1) {
+    const [p, q] = segs[0], n = lightN(p, q), mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, h = th / 2;
     const g = ctx.createLinearGradient(mx + n[0] * h, my + n[1] * h, mx - n[0] * h, my - n[1] * h);
-    if (dark) {
-      g.addColorStop(0, '#c9a0ff'); g.addColorStop(0.14, '#4a1a70'); g.addColorStop(0.5, '#12041e'); g.addColorStop(0.85, '#2c0a48'); g.addColorStop(1, '#9a5cff');
-    } else {
-      g.addColorStop(0, mixW(col, 0.8)); g.addColorStop(0.14, mixW(col, 0.3)); g.addColorStop(0.42, mixD(col, 0.42));
-      g.addColorStop(0.8, col); g.addColorStop(1, mixW(col, 0.55));
-    }
-    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
-    ctx.strokeStyle = g; ctx.lineWidth = th; ctx.stroke();
+    for (const [o, c] of stops) g.addColorStop(o, c);
+    glassPath(pts); ctx.strokeStyle = g; ctx.lineWidth = th; ctx.stroke();
+  } else {
+    // 모서리 ㄱ·ㄴ: 겹쳐 진해지지 않게 한 번에 (테두리 → 속 순서로 두 번 그림)
+    glassPath(pts); ctx.strokeStyle = stops[0][1]; ctx.lineWidth = th; ctx.stroke();
+    ctx.globalCompositeOperation = 'destination-out';
+    glassPath(pts); ctx.strokeStyle = 'rgba(0,0,0,.72)'; ctx.lineWidth = th * 0.74; ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+    glassPath(pts); ctx.strokeStyle = stops[2][1]; ctx.lineWidth = th * 0.74; ctx.stroke();
   }
-  // 3) 윗면 매끈한 광택 띠 + 반짝 점
   ctx.globalCompositeOperation = 'lighter';
-  for (const [p, q] of segsOf(pts)) {
+  // 3) 속에서 일렁이는 물결 빛 (두 줄이 서로 다른 박자로)
+  for (const [p, q] of segs) {
+    const L = Math.hypot(q.x - p.x, q.y - p.y), ux = (q.x - p.x) / L, uy = (q.y - p.y) / L, nx = -uy, ny = ux;
+    for (let w = 0; w < 2; w++) {
+      ctx.beginPath();
+      const K = 18;
+      for (let i = 0; i <= K; i++) {
+        const u = i / K, d = Math.sin(u * Math.PI * 2 * (1.5 + w * 0.7) + t * (3 + w * 1.7) + w * 2) * th * 0.13 + (w ? th * 0.08 : -th * 0.04);
+        const x = p.x + ux * L * u + nx * d, y = p.y + uy * L * u + ny * d;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.strokeStyle = dark ? `rgba(190,120,255,${w ? 0.35 : 0.6})` : `rgba(255,255,255,${w ? 0.22 : 0.4})`;
+      ctx.lineWidth = Math.max(1, th * (w ? 0.06 : 0.09)); ctx.stroke();
+    }
+  }
+  // 4) 윗면 광택 띠 + 반짝 점
+  for (const [p, q] of segs) {
     const n = lightN(p, q), L = Math.hypot(q.x - p.x, q.y - p.y), ux = (q.x - p.x) / L, uy = (q.y - p.y) / L;
-    const cut = Math.min(th * 0.35, L * 0.2), o = th * 0.2;
+    const cut = Math.min(th * 0.35, L * 0.2), o = th * 0.24;
     const A = { x: p.x + ux * cut + n[0] * o, y: p.y + uy * cut + n[1] * o }, B = { x: q.x - ux * cut + n[0] * o, y: q.y - uy * cut + n[1] * o };
     const g = ctx.createLinearGradient(A.x, A.y, B.x, B.y);
-    g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(0.5, 'rgba(255,255,255,.3)'); g.addColorStop(1, 'rgba(255,255,255,.12)');
+    g.addColorStop(0, 'rgba(255,255,255,.7)'); g.addColorStop(0.5, 'rgba(255,255,255,.25)'); g.addColorStop(1, 'rgba(255,255,255,.1)');
     ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y);
-    ctx.strokeStyle = g; ctx.lineWidth = th * 0.2; ctx.stroke();
+    ctx.strokeStyle = g; ctx.lineWidth = th * 0.14; ctx.stroke();
   }
-  { const [p, q] = segsOf(pts)[0], n = lightN(p, q), L = Math.hypot(q.x - p.x, q.y - p.y);
-    const sx = p.x + (q.x - p.x) / L * th * 0.25 + n[0] * th * 0.18, sy = p.y + (q.y - p.y) / L * th * 0.25 + n[1] * th * 0.18;
-    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, th * 0.3);
+  { const [p, q] = segs[0], n = lightN(p, q), L = Math.hypot(q.x - p.x, q.y - p.y);
+    const sx = p.x + (q.x - p.x) / L * th * 0.25 + n[0] * th * 0.2, sy = p.y + (q.y - p.y) / L * th * 0.25 + n[1] * th * 0.2;
+    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, th * 0.28);
     g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g; ctx.fillRect(sx - th, sy - th, th * 2, th * 2); }
-  // 4) 함정: 속에서 보라 금이 번쩍임 / 레이저: 하얀 빛 심
-  if (dark) {
-    const F = pts[0], L = pts[pts.length - 1], hor = Math.abs(L.y - F.y) < Math.abs(L.x - F.x);
-    ctx.strokeStyle = `rgba(200,130,255,${0.45 + 0.45 * Math.sin(t * 9)})`; ctx.lineWidth = Math.max(1, th * 0.07);
-    ctx.beginPath();
-    for (let k = 0; k <= 7; k++) { const u = 0.08 + k / 7 * 0.84, x = F.x + (L.x - F.x) * u, y = F.y + (L.y - F.y) * u, j = (k % 2 ? 1 : -1) * th * 0.16; k ? ctx.lineTo(x + (hor ? 0 : j), y + (hor ? j : 0)) : ctx.moveTo(x, y); }
-    ctx.stroke();
-  }
+  // 5) 레이저 머리: 속에 곧은 하얀 빛 심
   if (kind === 'laser') {
     glassPath(pts); ctx.shadowColor = '#fff'; ctx.shadowBlur = th;
-    ctx.strokeStyle = `rgba(255,255,255,${0.7 + 0.3 * Math.sin(t * 20)})`; ctx.lineWidth = th * 0.16; ctx.stroke();
+    ctx.strokeStyle = `rgba(255,255,255,${0.75 + 0.25 * Math.sin(t * 20)})`; ctx.lineWidth = th * 0.18; ctx.stroke();
   }
   ctx.restore();
 }
@@ -179,7 +193,7 @@ function cornerPts(c, s) {
     bl: [{ x: B.l + wH, y: B.b }, { x: B.l, y: B.b }, { x: B.l, y: B.b - hV }], br: [{ x: B.r - wH, y: B.b }, { x: B.r, y: B.b }, { x: B.r, y: B.b - hV }] }[c];
   return P.map((p) => toward(p, s));
 }
-const CORNER_COL = { tl: '#ff2bd6', tr: '#ff2bd6', bl: '#00f0ff', br: '#00f0ff' };
+const CORNER_COL = { tl: '#ffffff', tr: '#ffffff', bl: '#ffffff', br: '#ffffff' };
 function notePts(n, s) {
   if (n.corner) return cornerPts(n.corner, s);
   const [a, b] = seg(n.side, n.lane);
@@ -198,7 +212,7 @@ function spawn(t) {
   if (mode === 'mix') { const r = Math.random(); k = r < 0.45 ? 'tap' : r < 0.62 ? 'long' : r < 0.74 ? 'trap' : r < 0.87 ? 'laser' : 'corner'; }
   if (k === 'long') { base.kind = 'long'; base.tEnd = base.t1 + 0.7 + Math.random() * 0.8; }
   else if (k === 'trap') base.kind = 'trap';
-  else if (k === 'laser') base.kind = 'laser';
+  else if (k === 'laser') { base.kind = 'laser'; base.tEnd = base.t1 + 0.6 + Math.random() * 0.7; }
   else if (k === 'corner') { base.corner = ['tl', 'tr', 'bl', 'br'][(Math.random() * 4) | 0]; if (Math.random() < 0.4) { base.kind = 'long'; base.tEnd = base.t1 + 0.9; } }
   notes.push(base);
 }
@@ -242,16 +256,32 @@ function drawLongBody(n, t) {
   }
 }
 
+// 레이저 몸통: 머리~꼬리 사이를 레인 가운데 곧은 빛줄기로 (롱노트 관 대신)
+function drawLaserBody(n, t) {
+  const pH = Math.min(1, (t - n.t0) / ARRIVE), pT = Math.max(0, Math.min(1, (t - (n.tEnd - ARRIVE)) / ARRIVE));
+  if (pH <= pT) return;
+  const sH = persp(pH), sT = persp(pT);
+  const [a0, b0] = seg(n.side, n.lane), mid = { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 };
+  const H1 = toward(mid, sH), T1 = toward(mid, sT), wid = Math.hypot(b0.x - a0.x, b0.y - a0.y);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  const fl = 0.85 + 0.15 * Math.sin(t * 25);
+  for (const [w, al] of [[wid * 0.18, 0.12], [wid * 0.07, 0.3], [wid * 0.022, 0.95]]) {
+    ctx.beginPath(); ctx.moveTo(T1.x, T1.y); ctx.lineTo(H1.x, H1.y);
+    ctx.strokeStyle = `rgba(255,255,255,${al * fl})`; ctx.lineWidth = Math.max(1, w * (sH + sT) / 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawNotes(t) {
   const thBase = Math.max(10, Math.min(W, H) * 0.032);
   // 롱노트 몸통 먼저
-  for (const n of notes) if (n.kind === 'long') drawLongBody(n, t);
+  for (const n of notes) if (n.kind === 'long') drawLongBody(n, t); else if (n.kind === 'laser') drawLaserBody(n, t);
   for (const n of notes) {
     const p = (t - n.t0) / ARRIVE;
     // 끝 꼬리 (롱노트 끝도 작은 유리 막대)
-    if (n.kind === 'long') {
+    if (n.kind === 'long' || n.kind === 'laser') {
       const pe = (t - (n.tEnd - ARRIVE)) / ARRIVE;
-      if (pe > 0 && pe < 1) { const s = persp(pe); glassBar(notePts(n, s), thBase * s * 0.7, noteCol(n), 'tap', 0.85, t); }
+      if (pe > 0 && pe < 1) { const s = persp(pe); glassBar(notePts(n, s), thBase * s * 0.7, noteCol(n), n.kind === 'laser' ? 'laser' : 'tap', 0.85, t); }
     }
     if (p < 0 || p > 1) continue;
     const s = persp(p);
@@ -263,7 +293,7 @@ function hit(n, t) {
   const pts = notePts(n, 1), col = noteCol(n);
   const segs = []; for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i], pts[i + 1]]);
   flash[n.side].push({ t, col, segs });
-  if (n.kind === 'laser') lasers.push({ side: n.side, lane: n.lane, t });
+  if (n.kind === 'laser' && !lasers.some((L) => L.n === n && t - L.t < 0.3)) lasers.push({ side: n.side, lane: n.lane, t, n });
 }
 
 // 레이저 빛줄기: 그 레인 판정선 → 반대편 같은 번호 레인 판정선까지 곧게
@@ -274,7 +304,7 @@ function drawLasers(t) {
     if (a <= 0) { lasers.splice(i, 1); continue; }
     const [a1, b1] = seg(L.side, L.lane), [a2, b2] = seg(OPP[L.side], L.lane), col = COL[L.side];
     const g = (L.side === 'top' || L.side === 'bottom') ? ctx.createLinearGradient(a1.x, 0, b1.x, 0) : ctx.createLinearGradient(0, a1.y, 0, b1.y);
-    g.addColorStop(0, rgba(col, 0)); g.addColorStop(0.5, rgba(col, 0.75 * a)); g.addColorStop(1, rgba(col, 0));
+    g.addColorStop(0, rgba(col, 0)); g.addColorStop(0.5, rgba(col, 0.4 * a)); g.addColorStop(1, rgba(col, 0));
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(a2.x, a2.y); ctx.closePath(); ctx.fill();
     ctx.shadowColor = '#fff'; ctx.shadowBlur = 16 * a;
@@ -294,19 +324,19 @@ function drawGallery(t) {
   const cw = Math.min(W - 40, 360), x0 = (W - cw) / 2, th = Math.max(16, cw * 0.065);
   let y = 70;
   // 1) 탭 노트 4색
-  label('탭 노트 (면 색 4가지)', W / 2, y); y += 26;
+  label('탭 노트', W / 2, y); y += 26;
   const sides = ['top', 'bottom', 'left', 'right'], w = cw / 4;
   sides.forEach((sd, i) => glassBar([{ x: x0 + w * i + w * 0.2, y }, { x: x0 + w * i + w * 0.8, y }], th, COL[sd], 'tap', 1, t));
   y += 60;
   // 2) 모서리 ㄱ 노트, 함정, 레이저 노트
   const c3 = cw / 3;
-  label('모서리 노트', x0 + c3 * 0.5, y); label('함정 노트', x0 + c3 * 1.5, y); label('레이저 노트', x0 + c3 * 2.5, y); y += 30;
+  label('모서리 노트', x0 + c3 * 0.5, y); label('함정 노트', x0 + c3 * 1.5, y); label('탭 노트 (작게)', x0 + c3 * 2.5, y); y += 30;
   glassBar([{ x: x0 + c3 * 0.85, y }, { x: x0 + c3 * 0.2, y }, { x: x0 + c3 * 0.2, y: y + c3 * 0.55 }], th, COL.top, 'tap', 1, t);
   glassBar([{ x: x0 + c3 * 1.2, y }, { x: x0 + c3 * 1.8, y }], th, COL.bottom, 'trap', 1, t);
-  glassBar([{ x: x0 + c3 * 2.2, y }, { x: x0 + c3 * 2.8, y }], th, COL.left, 'laser', 1, t);
+  glassBar([{ x: x0 + c3 * 2.3, y }, { x: x0 + c3 * 2.7, y }], th * 0.6, COL.left, 'tap', 1, t);
   y += c3 * 0.55 + 40;
   // 3) 롱노트 (머리 + 빛이 흐르는 유리 관 + 꼬리) 와 레이저 빛줄기
-  label('롱노트', x0 + cw * 0.3, y); label('레이저 빛줄기', x0 + cw * 0.78, y); y += 22;
+  label('롱노트', x0 + cw * 0.3, y); label('레이저 (곧은 빛 롱노트)', x0 + cw * 0.78, y); y += 22;
   const lh = Math.min(H - y - 150, 260), lx1 = x0 + cw * 0.12, lx2 = x0 + cw * 0.48;
   {
     const col = COL.right, top = y + 10, bot = y + lh;
@@ -328,14 +358,14 @@ function drawGallery(t) {
     glassBar([{ x: lx1 + 10, y: bot }, { x: lx2 - 10, y: bot }], th, col, 'tap', 1, t);
   }
   {
-    const bx1 = x0 + cw * 0.64, bx2 = x0 + cw * 0.92, top = y + 10, bot = y + lh, col = COL.bottom, a = 0.75 + 0.25 * Math.sin(t * 14);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createLinearGradient(bx1, 0, bx2, 0);
-    g.addColorStop(0, rgba(col, 0)); g.addColorStop(0.5, rgba(col, 0.75 * a)); g.addColorStop(1, rgba(col, 0));
-    ctx.fillStyle = g; ctx.fillRect(bx1, top, bx2 - bx1, bot - top);
-    ctx.shadowColor = '#fff'; ctx.shadowBlur = 16; ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo((bx1 + bx2) / 2, top); ctx.lineTo((bx1 + bx2) / 2, bot); ctx.stroke();
+    const bx1 = x0 + cw * 0.6, bx2 = x0 + cw * 0.96, top = y + 10, bot = y + lh, fl = 0.85 + 0.15 * Math.sin(t * 25), cx = (bx1 + bx2) / 2, wid = bx2 - bx1;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (const [w, al] of [[wid * 0.18, 0.12], [wid * 0.07, 0.3], [wid * 0.022, 0.95]]) {
+      ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, bot); ctx.strokeStyle = `rgba(255,255,255,${al * fl})`; ctx.lineWidth = w; ctx.stroke();
+    }
     ctx.restore();
+    glassBar([{ x: bx1 + 10, y: top }, { x: bx2 - 10, y: top }], th * 0.75, '#ffffff', 'laser', 0.9, t);
+    glassBar([{ x: bx1 + 10, y: bot }, { x: bx2 - 10, y: bot }], th, '#ffffff', 'laser', 1, t);
   }
   y += lh + 40;
   // 4) 판정선
@@ -374,8 +404,8 @@ function frame(now) {
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];
     if (!n.hitDone && t >= n.t1) { n.hitDone = true; if (n.kind !== 'trap') hit(n, t); }
-    if (n.kind === 'long' && t >= n.t1 && t < n.tEnd) { n.hold = true; if (((t * 8) | 0) !== n.tick) { n.tick = (t * 8) | 0; hit(n, t); } }
-    if (t > (n.kind === 'long' ? n.tEnd : n.t1) + 0.05) notes.splice(i, 1);
+    if ((n.kind === 'long' || n.kind === 'laser') && t >= n.t1 && t < n.tEnd) { n.hold = true; if (((t * 8) | 0) !== n.tick) { n.tick = (t * 8) | 0; hit(n, t); } }
+    if (t > (n.tEnd ?? n.t1) + 0.05) notes.splice(i, 1);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#05010d'); bg.addColorStop(1, '#0a0420');
