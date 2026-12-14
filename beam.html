@@ -26,6 +26,36 @@
   body.six .ui { top: 8px; bottom: auto; left: 8px; right: auto; align-items: flex-start; transform: scale(.8); transform-origin: 0 0; }
   body.six .hint, body.six .top { display: none; }
   .top { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; color: #fff; font-family: system-ui, sans-serif; font-size: 11px; opacity: .4; letter-spacing: 3px; pointer-events: none; }
+  /* 일시정지 (Day 50, pause.html과 같음) */
+  @font-face { font-family: 'Cinzel'; src: url(fonts/Cinzel.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+  body { --glow: 255,214,150; --soft: 255,236,200; --acc: #ffe2b0; }
+  .veil { color: #fff6e6; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', serif; z-index: 5; }
+  /* 멈춤 화면: 게임이 흐리게 비쳐 보이는 유리 */
+  .veil { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 45%, rgba(var(--glow),.12), rgba(4,4,12,.72) 60%); backdrop-filter: blur(7px) saturate(.8); -webkit-backdrop-filter: blur(7px) saturate(.8); opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .veil.on { opacity: 1; pointer-events: auto; }
+  .card { width: min(300px, 80%); text-align: center; transform: scale(.94); transition: transform .35s cubic-bezier(.2,1.2,.4,1); }
+  .veil.on .card { transform: none; }
+  .pz { font-family: 'Cinzel', serif; font-size: 26px; font-weight: 700; letter-spacing: .5em; padding-left: .5em; color: transparent; background: linear-gradient(180deg, #fffaf0, rgb(var(--glow))); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 10px rgba(var(--glow),.6)); }
+  .card .line { width: 60%; height: 1px; margin: 8px auto 12px; background: linear-gradient(90deg, transparent, rgba(var(--soft),.8), transparent); }
+  .card .song { font-size: 14px; font-weight: 700; letter-spacing: 1px; }
+  .card .chart { font-size: 10px; opacity: .65; margin-top: 3px; letter-spacing: 1px; }
+  .card .chart b { font-family: 'Cinzel', serif; color: var(--acc); }
+  .card .prog { margin: 12px 4px 16px; }
+  .card .prog .bar { position: relative; height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); }
+  .card .prog .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: linear-gradient(90deg, rgba(var(--glow),.7), #fff); box-shadow: 0 0 6px rgba(var(--glow),.9); }
+  .card .prog .bar em { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px rgba(var(--glow),1); }
+  .card .prog .tm { display: flex; justify-content: space-between; font-family: 'Cinzel', serif; font-size: 10px; opacity: .6; margin-top: 5px; }
+  .btn { display: block; text-align: center; white-space: nowrap; margin-top: 9px; padding: 11px; border-radius: 13px; font-size: 14px; font-weight: 700; letter-spacing: 3px; cursor: pointer;
+    background: linear-gradient(180deg, rgba(255,250,240,.14), rgba(var(--soft),.05)); border: 1px solid rgba(var(--soft),.32); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+  .btn.main { background: linear-gradient(180deg, rgba(var(--soft),.6), rgba(var(--glow),.28)); box-shadow: 0 0 18px rgba(var(--glow),.45), inset 0 1px 0 rgba(255,255,255,.6); text-shadow: 0 0 8px rgba(var(--glow),.9); border-color: rgba(var(--soft),.8); }
+  .btn:active { transform: scale(.97); }
+  .btn.small { font-size: 12px; letter-spacing: 1px; padding: 9px; opacity: .85; }
+  .two { display: flex; gap: 8px; }
+  .two .btn { flex: 1; }
+  /* 6키(가로)는 카드를 가로로 넓게: 왼쪽 곡 정보, 오른쪽 버튼 */
+  body.six .card { width: min(520px, 86%); display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; align-items: center; text-align: left; }
+  body.six .card .info { text-align: center; }
+  body.six .card .acts .btn:first-child { margin-top: 0; }
 </style>
 </head>
 <body>
@@ -40,7 +70,23 @@
   </div>
   <div class="row" id="modeRow"><button data-mode="4">4면</button><button data-mode="6">6키</button></div>
   <div class="row" id="backRow" style="display:none"><button id="back">메인 화면으로 ▶</button></div>
-  <div class="hint">구 톡 = 빛 물결 · 클리어 빛기둥 = 쏘면 완전한 구로 · 빛 들어오기 = 한 단계 올라감(시험용: 실제로는 여러 번 모여야 한 단계)</div>
+  <div class="hint">구 톡 = 일시정지 · 클리어 빛기둥 = 쏘면 완전한 구로 · 빛 들어오기 = 한 단계 올라감(시험용: 실제로는 여러 번 모여야 한 단계)</div>
+</div>
+  <div class="veil" id="veil">
+    <div class="card">
+      <div class="info">
+        <div class="pz">PAUSE</div>
+        <div class="line"></div>
+        <div class="song" id="song"></div>
+        <div class="chart" id="chart"></div>
+        <div class="prog"><div class="bar"><i id="pbar"></i><em id="pdot"></em></div><div class="tm"><span id="tNow">0:00</span><span id="tLen">0:00</span></div></div>
+      </div>
+      <div class="acts">
+        <div class="btn main" id="resume">이어하기</div>
+        <div class="two"><div class="btn small" id="restart">처음부터 다시</div><div class="btn small" id="exit">나가기</div></div>
+      </div>
+    </div>
+  </div>
 </div>
 </div>
 <script src="glassnotes.js"></script>
@@ -65,7 +111,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 // 유리 노트 (자동으로 떨어지고 판정선에서 자동으로 침). 곡 클리어를 누르면 새 노트가 그침
-const GN = makeGlassNotes(ctx);
+let GN = makeGlassNotes(ctx);
 GN.six = SIX;
 // 세로 화면 터치 좌표 → 눕힌 화면 좌표
 const local = (e) => (ROT() ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
@@ -110,8 +156,60 @@ const orb = () => {
 let press = null; // { t, x, y } (구 중심 기준)
 canvas.addEventListener('pointerdown', (e) => {
   const P = local(e), o = orb(), dx = P.x - o.x, dy = P.y - o.y;
-  if (Math.hypot(dx, dy) < o.r * 1.6) press = { t: now(), x: dx / o.r, y: dy / o.r };
+  if (Math.hypot(dx, dy) < o.r * (SIX ? 2.2 : 1.6)) { press = { t: now(), x: dx / o.r, y: dy / o.r }; openPause(); }
 });
+
+// ---------- 일시정지 (Day 50): 구를 누르면 바로 멈춤. 이어하기 3·2·1, 처음부터 다시, 나가기. 다른 앱으로 가면 자동으로 멈춤 ----------
+let gameT = 0, lastT = now(), pz = 'play', countT = 0; // pz: play | pause | count
+const PZ_COUNT = 3, PZ_LEN = 168; // 3·2·1 (config.pause.countdownSec), 곡 길이 예시(초)
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const $p = (id) => document.getElementById(id);
+{
+  const q = new URLSearchParams(location.search);
+  $p('song').textContent = q.get('song') || '빛이 머무는 자리';
+  $p('chart').innerHTML = `${SIX ? '6키' : '4면'} · ${q.get('cname') || 'HARD'} <b>Lv.${q.get('lv') || 42}</b>`;
+  $p('tLen').textContent = mmss(PZ_LEN);
+  if (SIX) document.body.classList.add('six');
+}
+function openPause() {
+  if (pz === 'pause' || beam || travel || !GN.playing) return; // 곡이 끝난 뒤엔 안 멈춤
+  pz = 'pause';
+  const p = (gameT % PZ_LEN) / PZ_LEN;
+  $p('pbar').style.width = p * 100 + '%'; $p('pdot').style.left = p * 100 + '%';
+  $p('tNow').textContent = mmss(gameT % PZ_LEN);
+  $p('veil').classList.add('on');
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && pz === 'play') openPause(); });
+$p('resume').addEventListener('click', () => { $p('veil').classList.remove('on'); pz = 'count'; countT = now(); });
+$p('restart').addEventListener('click', () => {
+  $p('veil').classList.remove('on'); fadeEl.style.background = '#05050f'; fadeEl.style.opacity = 1;
+  setTimeout(() => { GN = makeGlassNotes(ctx); GN.six = SIX; gameT = 0; pz = 'count'; countT = now(); fadeEl.style.opacity = 0; }, 450);
+});
+$p('exit').addEventListener('click', () => {
+  fadeEl.style.background = '#05050f'; fadeEl.style.opacity = 1;
+  const q = new URLSearchParams(location.search); q.delete('fall');
+  setTimeout(() => (location.href = 'select.html?' + q), 500);
+});
+function drawCount(o, t) {
+  const left = PZ_COUNT - (t - countT);
+  if (left <= 0) { pz = 'play'; return; }
+  const n = Math.ceil(left), f = left - Math.floor(left);
+  const cx = SIX ? W / 2 : o.x, cy = SIX ? H / 2 : o.y;
+  const rr = Math.max(o.r * 3.2, Math.min(W, H) * 0.13);
+  ctx.save();
+  ctx.fillStyle = 'rgba(4,4,12,.35)'; ctx.fillRect(0, 0, W, H);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,214,150,.18)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,214,150,.95)'; ctx.shadowColor = 'rgb(255,214,150)'; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.arc(cx, cy, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke();
+  const pop = 1 + Math.max(0, f - 0.8) * 1.5;
+  ctx.font = `700 ${Math.round(rr * 0.9 * pop)}px Cinzel, serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = `rgba(255,248,232,${0.4 + 0.6 * Math.min(1, f * 3)})`;
+  ctx.fillText(String(n), cx, cy + rr * 0.06);
+  ctx.restore();
+}
 
 // ---------- 빛기둥 ----------
 let beam = null; // { t }
@@ -365,12 +463,14 @@ function frame() {
   const t = now();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#04040c'; ctx.fillRect(0, 0, W, H);
-  GN.setSize(W, H); GN.frame(t);
+  const dtg = Math.min(0.05, t - lastT); lastT = t; if (pz === 'play') gameT += dtg; // 멈추면 노트 시간도 멈춤
+  GN.setSize(W, H); GN.frame(gameT);
   if (MODE === '6' && travel) { const k = ease((t - travel.t) / TRAVEL); ctx.fillStyle = `rgba(2,2,8,${0.5 * k})`; ctx.fillRect(0, 0, W, H); } // 6키 곡 끝: 레인을 살짝 어둡게
   drawOrb(t);
   drawBeam(t);
   drawIntake(t);
   drawSparks(t);
+  if (pz === 'count') drawCount(orb(), t);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
