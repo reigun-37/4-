@@ -96,19 +96,16 @@ function frame(now) {
   }
   g.globalCompositeOperation = 'lighter';
   // 구 둘레의 희미한 빛
-  const k = go ? Math.min(1, (now - go) / 900) : 0;
+  // 누르면: 구를 중심으로 빛이 사악 퍼지며 화면이 밝아짐
+  const k = go ? Math.min(1, (now - go) / 1300) : 0;
+  const e = k * k * (3 - 2 * k);
   const pulse = 0.55 + 0.15 * Math.sin(t * 1.4);
-  const R = orbR * (1.6 + k * 9);
-  const rg = g.createRadialGradient(orb[0], orb[1], 0, orb[0], orb[1], R);
-  rg.addColorStop(0, `rgba(255,246,225,${0.55 * pulse + k * 0.6})`); rg.addColorStop(0.35, `rgba(255,214,150,${0.22 * pulse + k * 0.4})`); rg.addColorStop(1, 'rgba(255,200,120,0)');
-  g.fillStyle = rg; g.fillRect(orb[0] - R, orb[1] - R, R * 2, R * 2);
-  // 누르면: 빛줄기가 위로
-  if (go) {
-    const bw = orbR * (0.15 + k * 0.5);
-    const lg = g.createLinearGradient(orb[0] - bw, 0, orb[0] + bw, 0);
-    lg.addColorStop(0, 'rgba(255,236,196,0)'); lg.addColorStop(0.5, `rgba(255,250,235,${k})`); lg.addColorStop(1, 'rgba(255,236,196,0)');
-    g.fillStyle = lg; g.fillRect(orb[0] - bw, 0, bw * 2, orb[1] + bob);
-  }
+  const R = orbR * 1.6 + e * Math.hypot(W, H) * 1.1;
+  const rg = g.createRadialGradient(orb[0], orb[1] + bob, 0, orb[0], orb[1] + bob, R);
+  rg.addColorStop(0, `rgba(255,248,230,${Math.min(1, 0.55 * pulse + e)})`);
+  rg.addColorStop(0.35, `rgba(255,226,170,${Math.min(1, 0.22 * pulse + e * 0.8)})`);
+  rg.addColorStop(1, 'rgba(255,210,140,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, W, H);
   for (const m of motes) {
     m.y -= m.vy * dt * (1 + k * 6); m.x += (m.vx + Math.sin(t + m.ph) * 4) * dt;
     if (m.y < -10) Object.assign(m, newMote(false));
@@ -128,8 +125,8 @@ addEventListener('pointerdown', () => {
   go = performance.now();
   $('stage').classList.add('go');
   $('bg').style.filter = 'brightness(.9) saturate(1)';
-  setTimeout(() => ($('white').style.opacity = 1), 650);
-  setTimeout(() => (location.href = 'temple.html' + (location.search || '') + (location.search ? '&' : '?') + 'from=title'), 1600);
+  setTimeout(() => ($('white').style.opacity = 1), 900);
+  setTimeout(() => (location.href = 'temple.html' + (location.search || '') + (location.search ? '&' : '?') + 'from=title'), 1900);
 });
 requestAnimationFrame(() => ($('black').style.opacity = 0));
 }
