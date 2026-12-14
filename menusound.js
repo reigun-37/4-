@@ -44,7 +44,8 @@
       if (k) SHELL.ui(k);
     }, true);
     addEventListener('touchend', () => SHELL.touch(), true);
-    window.TB_SOUND = { fadeOut: () => SHELL.leave(), swipe: () => SHELL.ui('swipe'), select: () => SHELL.ui('select'), confirm: () => SHELL.ui('confirm'), back: () => SHELL.ui('back') };
+    window.TB_SOUND = { fadeOut: () => SHELL.leave(), swipe: () => SHELL.ui('swipe'), select: () => SHELL.ui('select'), confirm: () => SHELL.ui('confirm'), back: () => SHELL.ui('back'),
+      preview: (url, start, len) => SHELL.preview?.(url, start, len), stopPreview: () => SHELL.stopPreview?.() };
     return;
   }
 
@@ -183,6 +184,38 @@
     const t = ctx.currentTime;
     cur.bus.gain.cancelScheduledValues(t); cur.bus.gain.setTargetAtTime(Math.max(0.0002, bgmLevel() * CFG.duck), t, CFG.duckSec / 4);
   }
+  // 곡 미리듣기 (Day 69): 곡 선택에서 고른 곡의 start초부터 len초. 앞뒤는 스르륵, 끝나면 잠깐 쉬고 다시.
+  //  그동안 메뉴 배경음은 꺼질 듯 작아졌다가, 미리듣기가 멈추면 다시 커짐. 풀어 둔 곡은 하나만 들고 있음 (폰 메모리)
+  const PV = { url: null, buf: null, tok: 0, src: null, g: null, timer: 0, vol: 0.9, fadeIn: 0.8, fadeOut: 1.5, rest: 0.6 };
+  function pvPlay(start, len) {
+    const t = ctx.currentTime + 0.05, src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = PV.buf; src.connect(g).connect(ctx.destination);
+    const v = Math.max(0.0002, PV.vol * V.m), end = Math.min(len, PV.buf.duration - start);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + PV.fadeIn);
+    g.gain.setValueAtTime(v, t + end - PV.fadeOut); g.gain.linearRampToValueAtTime(0.0001, t + end);
+    src.start(t, start, end); PV.src = src; PV.g = g;
+    PV.timer = setTimeout(() => pvPlay(start, len), (end + PV.rest) * 1000);
+  }
+  function stopPreview(sec = 0.5) {
+    PV.tok++; clearTimeout(PV.timer);
+    if (PV.src && ctx) { const t = ctx.currentTime; PV.g.gain.cancelScheduledValues(t); PV.g.gain.setValueAtTime(PV.g.gain.value, t); PV.g.gain.linearRampToValueAtTime(0.0001, t + sec); try { PV.src.stop(t + sec + 0.05); } catch (e) { /* 끝남 */ } }
+    const was = !!PV.src || PV.url; PV.src = null; PV.url = null; PV.buf = null;
+    if (was && cur && ctx) { const t = ctx.currentTime; cur.bus.gain.cancelScheduledValues(t); cur.bus.gain.setTargetAtTime(bgmLevel(), t, CFG.unduckSec / 4); }
+  }
+  async function preview(url, start, len) {
+    if (!ctx || PV.url === url) return;
+    stopPreview(0.4);
+    const tok = PV.tok; PV.url = url;
+    if (cur) { const t = ctx.currentTime; cur.bus.gain.cancelScheduledValues(t); cur.bus.gain.setTargetAtTime(0.0002, t, 0.15); }
+    try {
+      const ab = await (await fetch(url)).arrayBuffer();
+      if (tok !== PV.tok) return;
+      const buf = await new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no));
+      if (tok !== PV.tok) return;
+      PV.buf = buf; pvPlay(start, len);
+    } catch (e) { if (tok === PV.tok) stopPreview(0.2); }
+  }
+
   // 소리 켜기 (누른 순간 안에서). 처음 켜지는 터치면 true
   let unlocked = false;
   function touch() {
@@ -214,8 +247,9 @@
     const addProbe = () => document.body.appendChild(probe);
     if (document.body) addProbe(); else document.addEventListener('DOMContentLoaded', addProbe);
     window.TB_SHELL = {
-      enter: (page) => setTrack(TRACK_OF[page] || null),
-      leave: duck,
+      enter: (page) => { stopPreview(0.3); setTrack(TRACK_OF[page] || null); },
+      leave: () => { stopPreview(0.4); duck(); },
+      preview, stopPreview,
       ui, touch,
       track: () => cur?.id ?? null, // 지금 틀고 있는 곡 (확인용)
       safe: () => {
@@ -240,5 +274,5 @@
   }, true);
   addEventListener('touchend', () => touch(), true);
   addEventListener('pageshow', (e) => { if (e.persisted && ctx) { ctx.resume?.(); cur = null; setTrack(want); } });
-  window.TB_SOUND = { fadeOut: () => { if (cur) { stopTrack(cur, 0.45); cur = null; } }, swipe: () => ui('swipe'), select: () => ui('select'), confirm: () => ui('confirm'), back: () => ui('back') };
+  window.TB_SOUND = { fadeOut: () => { stopPreview(0.4); if (cur) { stopTrack(cur, 0.45); cur = null; } }, swipe: () => ui('swipe'), select: () => ui('select'), confirm: () => ui('confirm'), back: () => ui('back'), preview, stopPreview };
 })();

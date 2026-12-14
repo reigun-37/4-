@@ -14,7 +14,7 @@
 - 노트 연출: 판정선과 나란한 납작한 막대(모서리는 ㄱ·ㄴ 막대). 중앙에서 작게 생성 → 판정선에 가까울수록 커지고 빨라지는 원근
 - 폰 회전: 자이로 미사용. OS 자동 회전은 회전 잠금 안내로 대응
 - 기믹: 변속, 워프, (정지는 Day 46 보완 2에 없앰) (역주행 보류), 배니시, 어페어, 원근 변화, 레인 위치 교환, 함정 노트, 탭→롱 / 롱→탭 변환, 레이저 노트(상↔하, 좌↔우), 롱노트 틱 조정. 필드 회전·판정선 이동·화면 분할은 1차 범위 밖
-- 음원: Suno 유료 플랜으로 만든 오리지널 곡만 내장
+- 음원: Suno·Stable Audio 유료 플랜으로 만든 오리지널 곡만 내장 (Stable Audio는 Day 69 추가, 홍섬 님 승인)
 - 게임 이름: TURNBEAT (Day 18)
 - UI 대개편 (Day 50 결정·시험 화면 완성): 세계관 「무너진 신전의 신성한 구」(유리구슬·고대 모자이크·금빛, 2회차 오염은 보랏빛). 메뉴 화면은 모두 가로. 옛 테마 3개(네온 사이버·신스웨이브·밤하늘)는 없애고 이 그림 하나로(Day 53에 정리함, 색은 config.look). 시험 화면(title·temple·hall·levels·select·beam·result·pause·settings.html)을 Day 51~58에 실제 게임에 합친다 (계획서 5장 8주차)
 - 4면도 가로로 시작 (Day 50, Day 57 적용): 폰을 가로로(전원 버튼 위) 들고 시작, 첫 면은 세로 기준 왼쪽 면(6칸). 가운데 글자·구·안내는 면이 바뀌어도 가로 고정. 채보 첫 면은 왼쪽(docs/chart-guide.md 1-2). 앱 화면은 가로 고정(Day 58)
@@ -82,7 +82,7 @@ js/game/progress.js   진행 상황 (Day 51): 빛·구 조각·정화·내려올
 data/vols.json        곡 묶음 Vol 6개 (Day 51): 이름, 곡 수, 몇 곡마다 벽화 조각 1개(per), 무료/유료(free, 아직 안 씀)
 js/game/practice.js   연습 모드 (Day 27): 마디(4박) 단위 구간 계산, 고른 구간만 남겨 앞당기기. ?practice=1&from=…&to=…. 실패 없음, 기록 안 남김, 끝 화면 메인 메뉴·다시 하기·구간 다시 고르기
 songs/tutorial/       튜토리얼 채보 tutorial-4.json(4면: 탭·롱노트·폰 돌려 잡기)·tutorial-6.json(6키: 탭·롱노트). "guides"·"endText" 칸 (Day 26)
-songs/songs.json      곡 목록 (Day 25): 지금은 "시험 곡"(songs/test) 하나에 시험 채보 4개. "suno": true인 곡은 크레딧에 제목과 "Suno 사용"
+songs/songs.json      곡 목록 (Day 25): Vol.1 첫 곡 5개(songs/v1-01~05, Day 69, Stable Audio)와 "시험 곡"(songs/test). 곡마다 "music"(음악 파일)·"preview"([시작 초, 길이 초] 곡 선택 미리듣기)·"source"(만든 도구)
 js/game/play.js       채보 진행: 채보 읽기·시작·멈춤, 판정 연결, 자동 플레이, 데모 노트 (Day 9 분리)
 js/game/view.js       화면 표시 정보: 노트 진행도, 가운데 글자, 안내 글자, 결과 (Day 9 분리)
 js/audio/hitsound.js  키 반응음 (Day 9 분리). Day 62 보완 2: 손뼉·Perfect 반짝·빛기둥 천사 화음

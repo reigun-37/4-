@@ -92,3 +92,4 @@
 | Day 66 | - | 기록 표시: NEW RECORD·이전 기록 차이, FULL COMBO·ALL PERFECT 글자, 곡 선택 CLEAR·FC·AP 마크 |
 | Day 67 | - | 빛 조각: Perfect·Great로 맞히면 판정선에서 금빛 조각이 튐 (설정에서 끄기) |
 | Day 68 | - | 곡 시작 카드: 곡 제목·채보·난이도를 시작할 때 가운데에 잠깐 |
+| Day 69 | - | Vol.1 첫 곡 5개(Stable Audio), 곡마다 4면 4개·6키 4개 자동 채보, 게임에서 곡 음악, 곡 선택 미리듣기 15초 |

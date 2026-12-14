@@ -57,7 +57,8 @@ window.TB_READY = (async () => {
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
   const ch = (s, c) => { const r = recs[`${s.id}/${c.id}`]; return [c.level, c.name, r ? r.score : 0, r ? r.rank : '', c.id, !!(r && r.fc)]; };
   window.REAL_SONGS = (songs || []).map((s) => ({
-    id: s.id, vol: s.vol ?? null, t: s.title, a: s.suno ? 'Suno' : 'TURNBEAT', real: true,
+    id: s.id, vol: s.vol ?? null, t: s.title, a: s.suno ? 'Suno' : s.source || 'TURNBEAT', real: true,
+    music: s.music ? `${s.folder}/${s.music}` : null, preview: s.preview || null, // 곡 음악·미리듣기 [시작 초, 길이 초] (Day 69)
     files: Object.fromEntries(s.charts.map((c) => [c.id, `${s.folder}/${c.file}`])), // 연습 모드 마디 세기용
     bpm: s.charts[0]?.bpm ?? '–', len: mmss(Math.max(0, ...s.charts.map((c) => c.sec || 0))),
     c4: s.charts.filter((c) => c.mode === 4).map((c) => ch(s, c)),

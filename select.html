@@ -212,6 +212,14 @@ function sortSongs() {
   document.querySelectorAll('#sort span').forEach((x) => x.classList.toggle('on', x.dataset.s === sortBy));
 }
 document.querySelectorAll('#sort span').forEach((x) => (x.onclick = () => { sortBy = x.dataset.s; sortSongs(); $('list').scrollTop = 0; render(); }));
+// 미리듣기 (Day 69): 곡을 고르면 잠깐 뒤 그 곡의 하이라이트 15초가 흐름 (메뉴 배경음은 그동안 작아짐)
+let pvId = null, pvTimer = 0;
+function previewFor(s) {
+  if (!s || (s.id && s.id === pvId)) return;
+  pvId = s.id; clearTimeout(pvTimer);
+  if (!s.music || !s.preview) { window.TB_SOUND?.stopPreview?.(); return; }
+  pvTimer = setTimeout(() => window.TB_SOUND?.preview?.(s.music, s.preview[0], s.preview[1]), 350);
+}
 function render() {
   const L = $('list'), keepTop = L.scrollTop; L.innerHTML = '';
   SONGS.forEach((s, i) => {
@@ -227,6 +235,7 @@ function render() {
   if (cur < 0) return;
   const s = SONGS[cur], cs = mode === '6' ? s.c6 : s.c4;
   chart = Math.min(chart, cs.length - 1);
+  previewFor(s);
   $('dT').textContent = s.t; $('dA').textContent = `BPM ${s.bpm} · ${s.len} · ${s.a}`;
   document.querySelectorAll('#tabs span').forEach((t) => t.classList.toggle('on', t.dataset.m === mode));
   const C = $('charts'); C.innerHTML = '';

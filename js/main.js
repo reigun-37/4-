@@ -137,6 +137,7 @@ else if (opts.editorTest) {
     if (!found) throw new Error(`곡 ${songId}에 채보 ${chartId}가 없음`);
     chartUrl = found.url;
     songMeta = { song: found.song.title, chart: found.chart.name, lv: found.chart.level, vol: found.song.vol ?? null };
+    if (found.song.music) songMeta.music = `${found.song.folder}/${found.song.music}`; // 진짜 곡 음악 (Day 69)
   } catch (e) {
     state.fatal = `곡 목록 오류: ${e.message}`;
   }
@@ -148,6 +149,11 @@ if (opts.editorTest && chartUrl?.data?.music) {
   music = new MusicTrack(audio, clock, settings.musicVolume / 100);
   music.shiftSec = Number(chartUrl.data.musicShift) || 0;
   loadEditorMusic().then((b) => (b ? decodeMusic(b) : null)).then((buf) => { music.buffer = buf; })
+    .catch(() => { /* 음악 없이 진행 */ }).finally(() => { music.ready = true; });
+} else if (songMeta.music && !opts.demoMode) {
+  // 진짜 곡 (Day 69): 곡 폴더의 음악 파일. 다 받아서 풀 때까지 시작을 기다림 (못 받으면 음악 없이)
+  music = new MusicTrack(audio, clock, settings.musicVolume / 100);
+  fetch(songMeta.music).then((r) => { if (!r.ok) throw new Error(); return r.blob(); }).then(decodeMusic).then((buf) => { music.buffer = buf; })
     .catch(() => { /* 음악 없이 진행 */ }).finally(() => { music.ready = true; });
 }
 
@@ -171,7 +177,11 @@ if (state.fatal) {
   window.addEventListener('resize', drawError);
 } else {
   const play = new ChartPlay(config, opts, clock, audio, hitSound);
-  play.onStart = (startAt, now) => music?.start(startAt, now);
+  play.onStart = (startAt, now) => {
+    if (!music) return;
+    if (songMeta.music) music.shiftSec = play.cutShiftSec || 0; // 연습 모드는 구간 시작 지점부터 (Day 69)
+    music.start(startAt, now);
+  };
   play.judge.noFail = opts.tutorial || !!opts.practice; // 튜토리얼(Day 26)·연습 모드(Day 27)는 실패 없음
   const tutorial = opts.tutorial ? new Tutorial(config.tutorial) : null;
 
@@ -239,6 +249,7 @@ if (state.fatal) {
   function finishSong() {
     const res = resultText(play, config, opts);
     const rec = recordResult(res); // 이전 최고 점수와 새 기록 여부 (Day 66)
+    music?.fadeOut(1.5); // 곡 음악은 결과로 넘어가며 스르륵 꺼짐 (Day 69)
     const j = play.judge;
     const p = loadProgress(config.progress);
     const out = onSongEnd(p, { songId, vol: songMeta.vol, rank: res.rank, failed: j.failed, auto: opts.autoMode, practice: !!opts.practice, tutorial: false });
@@ -363,7 +374,7 @@ if (state.fatal) {
     state.fps = Math.round((state.fps ?? 60) * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05); // 버벅임 확인용 (Day 20)
     state.message = statusText(play, opts, audio.ready);
     // 정식(개발자 모드 아님, Day 65): 아래 작은 글씨는 꼭 필요할 때만 (채보 오류, 불러오는 중, 소리가 잠겨 있을 때)
-    state.notice = play.status === 'error' || play.status === 'loading' ? state.message : play.status === 'ready' && !audio.ready ? '화면을 누르면 시작해요' : '';
+    state.notice = play.status === 'error' || play.status === 'loading' ? state.message : play.status === 'ready' && music && !music.ready ? '곡 불러오는 중…' : play.status === 'ready' && !audio.ready ? '화면을 누르면 시작해요' : '';
     state.pause = { mode: pause.mode, count: pause.mode === 'count' ? pause.countLeft() : 0, countLeftMs: pause.mode === 'count' ? config.pause.countdownSec * 1000 - (performance.now() - pause.countStart) : 0, buttons: pause.mode === 'menu' ? pause.buttons(state.layout) : null };
     const padLayout = state.vp && !state.layout.six ? { ...state.layout, center: { ...state.layout.center, x: state.vp.x, y: state.vp.y } } : state.layout; // 원근 변화(Day 39)
     state.pauseTarget = play.status === 'playing' && !pause.active ? { ...pause.target(padLayout), p: pause.holdProgress() } : null;

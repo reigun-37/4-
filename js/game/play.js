@@ -52,6 +52,7 @@ export class ChartPlay {
       // 연습 모드 (Day 27): 고른 마디 구간만 남김
       const p = this.opts.practice;
       this.chart = p ? cutSection(chart, p.from, p.to, this.config.practice.beatsPerBar) : chart;
+      this.cutShiftSec = p ? chart.offset - this.chart.offset : 0; // 곡의 몇 초 지점이 구간 0초인지 (음악 맞추기, Day 69)
       this.status = 'ready';
     }).catch((e) => {
       this.chartError = e.message;
