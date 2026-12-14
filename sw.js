@@ -63,7 +63,9 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith((async () => {
     try {
-      const res = await fetch(req);
+      // 폰·브라우저가 잠시 들고 있는 예전 파일(GitHub Pages는 10분) 대신 서버에 꼭 다시 확인 (Day 62 보완 4: 메뉴 화면이 늦게 바뀌던 것)
+      const fresh = req.mode === 'navigate' ? new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : new Request(req, { cache: 'no-cache' });
+      const res = await fetch(fresh);
       if (res.ok) {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
