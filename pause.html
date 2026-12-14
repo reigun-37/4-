@@ -19,6 +19,7 @@
   .veil.on { opacity: 1; pointer-events: auto; }
   .card { width: min(300px, 80%); text-align: center; transform: scale(.94); transition: transform .35s cubic-bezier(.2,1.2,.4,1); }
   .veil.on .card { transform: none; }
+  .veil.lay { position: fixed; inset: auto; left: 0; top: 0; transform-origin: 0 0; }
   .pz { font-family: 'Cinzel', serif; font-size: 26px; font-weight: 700; letter-spacing: .5em; padding-left: .5em; color: transparent; background: linear-gradient(180deg, #fffaf0, rgb(var(--glow))); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 10px rgba(var(--glow),.6)); }
   .line { width: 60%; height: 1px; margin: 8px auto 12px; background: linear-gradient(90deg, transparent, rgba(var(--soft),.8), transparent); }
   .song { font-size: 14px; font-weight: 700; letter-spacing: 1px; }
@@ -37,9 +38,10 @@
   .two { display: flex; gap: 8px; }
   .two .btn { flex: 1; }
   /* 6키(가로)는 카드를 가로로 넓게: 왼쪽 곡 정보, 오른쪽 버튼 */
-  body.six .card { width: min(520px, 86%); display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; align-items: center; text-align: left; }
-  body.six .card .info { text-align: center; }
-  body.six .card .acts .btn:first-child { margin-top: 0; }
+  /* 일시정지 화면은 늘 가로 (Day 50): 왼쪽 곡 정보, 오른쪽 버튼. 4면 세로 화면이면 일시정지 화면만 눕힘 */
+  .veil .card { width: min(520px, 86%); display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; align-items: center; text-align: left; }
+  .veil .card .info { text-align: center; }
+  .veil .card .acts .btn:first-child { margin-top: 0; }
   .ver { position: absolute; left: 0; right: 0; bottom: calc(6px + env(safe-area-inset-bottom)); text-align: center; font-family: system-ui, sans-serif; font-size: 9px; opacity: .3; pointer-events: none; }
   .hint { position: absolute; left: 0; right: 0; top: calc(10px + env(safe-area-inset-top)); text-align: center; font-family: system-ui, sans-serif; font-size: 11px; opacity: .45; pointer-events: none; transition: opacity .4s; }
   .mode { position: absolute; right: 8px; bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; gap: 4px; font-family: system-ui, sans-serif; font-size: 10px; }
@@ -148,6 +150,14 @@ function openPause() {
   $('veil').classList.add('on'); $('hint').style.opacity = 0;
 }
 // 다른 앱으로 가거나 화면이 꺼지면 자동으로 멈춤
+// 4면 세로 화면: 일시정지 화면만 가로로 눕힘 (6키는 화면 전체가 이미 가로)
+function layVeil() {
+  const v = document.getElementById('veil'), lay = !SIX && innerHeight > innerWidth;
+  v.classList.toggle('lay', lay);
+  v.style.width = lay ? innerHeight + 'px' : ''; v.style.height = lay ? innerWidth + 'px' : '';
+  v.style.transform = lay ? `translateX(${innerWidth}px) rotate(90deg)` : '';
+}
+addEventListener('resize', layVeil); layVeil();
 document.addEventListener('visibilitychange', () => { if (document.hidden && state !== 'pause') openPause(); });
 
 $('resume').addEventListener('click', () => { $('veil').classList.remove('on'); state = 'count'; countT = performance.now() / 1000; });
@@ -197,6 +207,7 @@ function drawCount(o, nowS) {
   ctx.font = `700 ${Math.round(rr * 0.9 * pop)}px Cinzel, serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = `rgba(255,248,232,${0.4 + 0.6 * Math.min(1, f * 3)})`;
+  if (!SIX && innerHeight > innerWidth) { ctx.translate(cx, cy); ctx.rotate(Math.PI / 2); ctx.translate(-cx, -cy); } // 4면 세로: 숫자도 가로 방향
   ctx.fillText(String(n), cx, cy + rr * 0.06);
   ctx.restore();
 }
