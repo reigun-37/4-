@@ -33,8 +33,20 @@ const CORE = [
   'js/game/clock.js', 'js/game/demo.js', 'js/game/judge.js', 'js/game/autoplay.js', 'js/game/play.js', 'js/game/view.js',
   'js/game/latency.js', 'js/game/pause.js', 'js/game/result.js', 'js/game/songs.js',
   'js/game/records.js', 'js/game/tutorial.js', 'js/game/practice.js', 'js/game/progress.js',
-  // 새 화면 (Day 52). 그림(assets)은 Day 58에 넣음
+  // 새 화면 (Day 52)
   'title.html', 'temple.html', 'hall.html', 'levels.html', 'select.html', 'settings.html', 'result.html', 'fonts/Cinzel.woff2', 'tb.js', 'vols.js',
+  'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
+  // 그림 (Day 58, 약 12MB): 구·신전·수녀·벽화 모자이크. 처음 설치 때 한 번 받음
+  'assets/mosaic/lv/0.jpg', 'assets/mosaic/lv/1.jpg', 'assets/mosaic/lv/10.jpg', 'assets/mosaic/lv/2.jpg', 'assets/mosaic/lv/3.jpg', 'assets/mosaic/lv/4.jpg', 'assets/mosaic/lv/5.jpg', 'assets/mosaic/lv/6.jpg', 'assets/mosaic/lv/7.jpg', 'assets/mosaic/lv/8.jpg', 'assets/mosaic/lv/9.jpg', 'assets/mosaic/lv/LV.jpg',
+  'assets/mosaic/vol1/k00.jpg', 'assets/mosaic/vol1/k01.jpg', 'assets/mosaic/vol1/k02.jpg', 'assets/mosaic/vol1/k03.jpg', 'assets/mosaic/vol1/k04.jpg', 'assets/mosaic/vol1/k05.jpg', 'assets/mosaic/vol1/k06.jpg', 'assets/mosaic/vol1/k07.jpg', 'assets/mosaic/vol1/k08.jpg', 'assets/mosaic/vol1/k09.jpg', 'assets/mosaic/vol1/k10.jpg',
+  'assets/mosaic/vol2/k00.jpg', 'assets/mosaic/vol2/k01.jpg', 'assets/mosaic/vol2/k02.jpg', 'assets/mosaic/vol2/k03.jpg', 'assets/mosaic/vol2/k04.jpg', 'assets/mosaic/vol2/k05.jpg', 'assets/mosaic/vol2/k06.jpg', 'assets/mosaic/vol2/k07.jpg', 'assets/mosaic/vol2/k08.jpg', 'assets/mosaic/vol2/k09.jpg', 'assets/mosaic/vol2/k10.jpg',
+  'assets/mosaic/vol3/k00.jpg', 'assets/mosaic/vol3/k01.jpg', 'assets/mosaic/vol3/k02.jpg', 'assets/mosaic/vol3/k03.jpg', 'assets/mosaic/vol3/k04.jpg', 'assets/mosaic/vol3/k05.jpg', 'assets/mosaic/vol3/k06.jpg', 'assets/mosaic/vol3/k07.jpg', 'assets/mosaic/vol3/k08.jpg', 'assets/mosaic/vol3/k09.jpg', 'assets/mosaic/vol3/k10.jpg',
+  'assets/mosaic/vol4/k00.jpg', 'assets/mosaic/vol4/k01.jpg', 'assets/mosaic/vol4/k02.jpg', 'assets/mosaic/vol4/k03.jpg', 'assets/mosaic/vol4/k04.jpg', 'assets/mosaic/vol4/k05.jpg', 'assets/mosaic/vol4/k06.jpg', 'assets/mosaic/vol4/k07.jpg', 'assets/mosaic/vol4/k08.jpg', 'assets/mosaic/vol4/k09.jpg', 'assets/mosaic/vol4/k10.jpg',
+  'assets/mosaic/vol5/k00.jpg', 'assets/mosaic/vol5/k01.jpg', 'assets/mosaic/vol5/k02.jpg', 'assets/mosaic/vol5/k03.jpg', 'assets/mosaic/vol5/k04.jpg', 'assets/mosaic/vol5/k05.jpg', 'assets/mosaic/vol5/k06.jpg', 'assets/mosaic/vol5/k07.jpg', 'assets/mosaic/vol5/k08.jpg', 'assets/mosaic/vol5/k09.jpg', 'assets/mosaic/vol5/k10.jpg',
+  'assets/mosaic/vol6/k00.jpg', 'assets/mosaic/vol6/k01.jpg', 'assets/mosaic/vol6/k02.jpg', 'assets/mosaic/vol6/k03.jpg', 'assets/mosaic/vol6/k04.jpg', 'assets/mosaic/vol6/k05.jpg', 'assets/mosaic/vol6/k06.jpg', 'assets/mosaic/vol6/k07.jpg', 'assets/mosaic/vol6/k08.jpg', 'assets/mosaic/vol6/k09.jpg', 'assets/mosaic/vol6/k10.jpg',
+  'assets/nun/nun.png',
+  'assets/orb/full.png', 'assets/orb/pur-000.png', 'assets/orb/pur-010.png', 'assets/orb/pur-020.png', 'assets/orb/pur-030.png', 'assets/orb/pur-040.png', 'assets/orb/pur-050.png', 'assets/orb/pur-060.png', 'assets/orb/pur-070.png', 'assets/orb/pur-080.png', 'assets/orb/pur-090.png', 'assets/orb/shard-02.png', 'assets/orb/shard-04.png', 'assets/orb/shard-06.png', 'assets/orb/shard-08.png', 'assets/orb/shard-10.png', 'assets/orb/shard-12.png', 'assets/orb/shard-14.png', 'assets/orb/shard-16.png', 'assets/orb/shard-18.png', 'assets/orb/shard-20.png',
+  'assets/temple/dark-1.jpg', 'assets/temple/dark-2.jpg', 'assets/temple/dark-3.jpg', 'assets/temple/dawn.jpg', 'assets/temple/layer-floor.png', 'assets/temple/layer-rubble.png', 'assets/temple/layer-sky.jpg', 'assets/temple/layer-temple.png', 'assets/temple/night.jpg', 'assets/temple/restored.jpg',
 ];
 
 self.addEventListener('install', (e) => {

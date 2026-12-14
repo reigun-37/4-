@@ -66,7 +66,7 @@
 
 ## 파일 구조
 
-현재 (Day 57):
+현재 (Day 58):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -138,8 +138,8 @@ js/editor/testbeat.js 시험 비트 만들기 (config.editor.testBeat의 정답 
 js/editor/autochart.js 자동 채보 (Day 47): 음악 분석(소리 튀어나오는 세기·크기), 오프셋 찾기, 난이도별 노트 놓기(config.editor.auto), 난이도별 기믹·함정·레이저·탭↔롱 변환(Day 48, config.editor.auto.gim, 켜짐/꺼짐). 에디터 채보 분류 "자동 4면/6키 만들기"
 js/editor/draw.js     에디터 타임라인 그리기 (아래→위로 흐름, 칸×박자 격자, 노트·롱노트, 다른 면 노트 표시, 면 띠, 파형, BPM 바뀌는 점)
 fonts/                영문·숫자 글꼴 Orbitron(Day 21, OFL 라이선스 파일 포함). css의 TBDisplay 이름으로 로고·판정 글자·콤보·점수에만. 한글은 기본 글꼴
-manifest.webmanifest  앱처럼 설치 (Day 46 PWA): 이름 TURNBEAT, 전체 화면, 세로 고정, 아이콘
-sw.js                 서비스 워커 (Day 46): 인터넷이 되면 최신 파일 먼저(보관본도 바꿈), 안 되면 보관본. 처음 설치 때 CORE 목록을 받아 둠
+manifest.webmanifest  앱처럼 설치 (Day 46 PWA): 이름 TURNBEAT, 전체 화면, 가로 고정(Day 58, 화면이 가로면 4면 판은 눕혀 그림: main.js relayout screenRot), 아이콘
+sw.js                 서비스 워커 (Day 46): 인터넷이 되면 최신 파일 먼저(보관본도 바꿈), 안 되면 보관본. 처음 설치 때 CORE 목록을 받아 둠 (Day 58부터 그림 assets 약 12MB 포함)
 icons/                앱 아이콘 (Day 46): 192·512·maskable 512·apple-touch-icon 180. 노트가 소실점에서 내려오는 모습
 .nojekyll             GitHub Pages가 파일을 그대로 배포하도록
 ```

@@ -37,6 +37,15 @@ export class Canvas2DRenderer {
       if (state.fatal) this.drawFatal(state.fatal, state.version, w, h);
       return;
     }
+    // 화면이 가로인 4면 (Day 58): 세로로 계산한 판을 눕혀 그림 (세로 왼쪽 면이 화면 아래)
+    if (layout.screenRot) { ctx.save(); ctx.transform(0, -1, 1, 0, 0, layout.width); }
+    this.drawBoard(state);
+    if (layout.screenRot) ctx.restore();
+  }
+
+  drawBoard(state) {
+    const { ctx, width: w, height: h } = this;
+    const { layout, style } = state;
     this.glow = state.look && state.glowOn ? state.look.glow : 0; // 빛 번짐 (설정)
     this.time = performance.now() / 1000; // 유리 속 물결 빛이 일렁이는 시각
     // 원근 변화 (Day 39): 노트·원근선·가운데 원은 옮긴 소실점(state.vp)으로. 판정선·누르는 칸·글자는 그대로

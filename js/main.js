@@ -170,7 +170,16 @@ if (state.fatal) {
   function relayout() {
     renderer.resize();
     state.safe = readSafeArea();
-    state.layout = (opts.sixMode ? computeLayout6 : computeLayout)(renderer.width, renderer.height, state.safe, state.style);
+    const W = renderer.width, H = renderer.height;
+    if (!opts.sixMode && W > H) {
+      // 4면인데 화면이 가로 (Day 58: 앱 가로 고정·회전 잠금 안 함): 세로 화면처럼 계산하고 눕혀 그림.
+      // 세로 기준 왼쪽 면이 화면 아래 = 폰을 전원 버튼 위로 들었을 때와 같은 모습. 세로 (x, y) → 화면 (y, H − x)
+      const s = state.safe;
+      const vs = { top: s.left, bottom: s.right, left: s.bottom, right: s.top };
+      state.layout = { ...computeLayout(H, W, vs, state.style), screenRot: true, toLocal: (X, Y) => ({ x: H - Y, y: X }) };
+    } else {
+      state.layout = (opts.sixMode ? computeLayout6 : computeLayout)(W, H, state.safe, state.style);
+    }
     play.layout = state.layout;
   }
   relayout();

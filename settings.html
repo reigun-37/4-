@@ -143,9 +143,9 @@ let page = 'play';
 function showPage(p) { page = p; document.querySelectorAll('#tabs span').forEach((t) => t.classList.toggle('on', t.dataset.p === p)); document.querySelectorAll('.pg').forEach((g) => g.classList.toggle('on', g.id === 'p-' + p)); }
 document.querySelectorAll('#tabs span').forEach((t) => (t.onclick = () => showPage(t.dataset.p)));
 // 노트 속도 0.1~15.0
-document.querySelectorAll('[data-spd]').forEach((b) => (b.onclick = () => { S.speed = Math.round(Math.max(0.1, Math.min(15, S.speed + +b.dataset.spd)) * 100) / 100; // 0.01 단위 (곡 시작 전 확인에서 ±0.01, Day 50) save(); render(); }));
+document.querySelectorAll('[data-spd]').forEach((b) => (b.onclick = () => { S.speed = Math.round(Math.max(0.1, Math.min(15, S.speed + +b.dataset.spd)) * 100) / 100; /* 0.01 단위 (곡 시작 전 확인에서 ±0.01, Day 50) */ save(); render(); }));
 document.querySelectorAll('[data-lat]').forEach((b) => (b.onclick = () => { lat = Math.max(-300, Math.min(300, lat + +b.dataset.lat)); save(); render(); }));
-$('calib').onclick = () => toast('실제 게임의 자동 보정 화면으로 연결할 예정이에요');
+$('calib').onclick = () => leave('index.html?calib=1'); // 소리 보정 화면으로 (Day 58)
 $('reset').onclick = () => { S = { ...S, ...DEF }; save(); render(); toast('기본값으로 되돌렸어요'); };
 document.querySelectorAll('.tog').forEach((el) => (el.onclick = () => { S[el.dataset.t] = !S[el.dataset.t]; save(); render(); }));
 

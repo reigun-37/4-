@@ -246,9 +246,9 @@ export function makeAutoChart(an, tempo, { level, mode, faceCols, sixCols, seed 
 
   // 면 전환 (4면): faceBars마디마다 다른 면으로. 전환 앞뒤 safe초는 비움 (폰 돌리는 시간)
   const switches = []; // { beat, t, face }
-  let faces = ['bottom'];
+  let faces = ['left']; // 첫 면은 왼쪽 (Day 57 보완, 4면도 가로로 들고 시작)
   if (mode === 4 && picked.length) {
-    let face = 'bottom';
+    let face = 'left';
     const startBar = Math.floor(picked[0].beat / 4) * 4;
     for (let b = startBar + P.faceBars * 4; b < lastBeat - 4; b += P.faceBars * 4) {
       const opts = ['bottom', 'top', 'left', 'right'].filter((f) => f !== face && (P.opposite || f !== OPP[face]));
@@ -263,7 +263,7 @@ export function makeAutoChart(an, tempo, { level, mode, faceCols, sixCols, seed 
     faces = switches.map((s) => s.face);
   }
   const faceAt = (t) => {
-    let f = 'bottom';
+    let f = 'left';
     for (const s of switches) if (t >= s.t - P.safe / 2) f = s.face;
     return f;
   };
