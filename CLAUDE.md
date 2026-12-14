@@ -87,7 +87,7 @@ js/game/play.js       채보 진행: 채보 읽기·시작·멈춤, 판정 연�
 js/game/view.js       화면 표시 정보: 노트 진행도, 가운데 글자, 안내 글자, 결과 (Day 9 분리)
 js/audio/hitsound.js  키 반응음 (Day 9 분리). Day 62 보완 2: 손뼉·Perfect 반짝·빛기둥 천사 화음
 js/audio/sfx.js       효과음 만들기 (Day 62 보완 2, 파일 없이 Web Audio): clap·sparkle·angel
-menusound.js          메뉴 화면 소리 (Day 62 보완 2): 유리 버튼 소리, 배경음 빛의 회랑. 메뉴 화면 7개가 tb.js 다음에 읽음
+menusound.js          메뉴 화면 소리 (Day 62 보완 2·3): 유리 버튼 소리, 구역별 배경음(타이틀 밤의 신전·신전 성가 숨결·회랑 오르골·곡 선택 빛의 회랑), 떠날 때 fadeOut, 다시 오면 흐른 시간만큼 이어서. 메뉴 화면 7개가 tb.js 다음에 읽음
 js/config.js          설정값 (판정 기준, 도달 시간, 지연 보정, 버전)
 js/audio/audio.js     Web Audio 래퍼 (터치 시 잠금 해제, 비프음)
 js/audio/music.js     곡 음악 재생 MusicTrack (Day 31): 채보 0초에 맞춰 게임 시계로 예약, 일시정지·이어하기. 에디터 음악 보관(IndexedDB)·해독. 지금은 에디터 해보기(채보 "music": true, "musicShift")에서만

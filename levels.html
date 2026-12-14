@@ -206,10 +206,10 @@ function enter() {
   el.style.transform = 'scale(1.6)';
   setTimeout(() => ($('fade').style.opacity = 1), 250);
   const q = keep(); q.set('lvf', V[i].n);
-  setTimeout(() => (location.href = 'select.html?' + q), 750);
+  window.TB_SOUND?.fadeOut(); setTimeout(() => (location.href = 'select.html?' + q), 750);
 }
 const keep = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended', 'gain', 'back', 'mode']) if (Q.has(k)) q.set(k, Q.get(k)); return q; };
-$('back').onclick = () => { const q = keep(); q.set('vol', 'lv'); $('fade').style.opacity = 1; setTimeout(() => (location.href = 'hall.html?' + q), 500); };
+$('back').onclick = () => { const q = keep(); q.set('vol', 'lv'); $('fade').style.opacity = 1; window.TB_SOUND?.fadeOut(); setTimeout(() => (location.href = 'hall.html?' + q), 500); };
 let tt = 0;
 function toast(m) { const e = $('toast'); e.textContent = m; e.style.opacity = 1; clearTimeout(tt); tt = setTimeout(() => (e.style.opacity = 0), 1400); }
 

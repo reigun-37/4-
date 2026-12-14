@@ -962,7 +962,7 @@ function goGame() {
   const q = new URLSearchParams({ phase: S.phase, count: S.count, clears: S.clears || 0, pur: S.pur.toFixed(2), ended: S.ended ? 1 : 0,
     back: location.pathname.split('/').pop() || 'index.html' });
   fadeEl.style.opacity = 1;
-  setTimeout(() => { location.href = 'beam.html?' + q; }, 500);
+  window.TB_SOUND?.fadeOut(); setTimeout(() => { location.href = 'beam.html?' + q; }, 500);
 }
 $('play').addEventListener('click', goGame);
 
@@ -975,7 +975,7 @@ function goSelect(page = 'hall.html', delay = 250, extra = {}) {
   const q = new URLSearchParams({ phase: S.phase, count: S.count, clears: S.clears || 0, pur: S.pur.toFixed(2), ended: S.ended ? 1 : 0,
     back: location.pathname.split('/').pop() || 'index.html', ...extra });
   setTimeout(() => { fadeEl.style.background = '#05050f'; fadeEl.style.opacity = 1; }, delay);
-  setTimeout(() => { location.href = page + '?' + q; }, delay + 500);
+  window.TB_SOUND?.fadeOut(delay); setTimeout(() => { location.href = page + '?' + q; }, delay + 500);
 }
 $('testBtn').addEventListener('click', () => $('ui').classList.toggle('open'));
 if (REAL) $('testBtn').style.display = 'none'; // 시험 버튼(컷씬·슬라이더)은 개발자 모드에서만 (Day 52)
@@ -987,7 +987,7 @@ $('tut').addEventListener('click', (e) => { if (e.target === $('tut')) $('tut').
 document.querySelectorAll('#tut .to').forEach((o) => o.addEventListener('click', () => {
   $('tut').classList.remove('on');
   // 정식 (Day 52): 실제 게임의 튜토리얼 (?tutorial=1, 6키는 &mode=6). 개발자 모드는 게임 화면 시험으로
-  if (REAL) { setTimeout(() => { fadeEl.style.background = '#05050f'; fadeEl.style.opacity = 1; }, 0); setTimeout(() => { location.href = 'index.html?play=1&tutorial=1' + (o.dataset.m === '6' ? '&mode=6' : ''); }, 500); return; }
+  if (REAL) { setTimeout(() => { fadeEl.style.background = '#05050f'; fadeEl.style.opacity = 1; }, 0); window.TB_SOUND?.fadeOut(); setTimeout(() => { location.href = 'index.html?play=1&tutorial=1' + (o.dataset.m === '6' ? '&mode=6' : ''); }, 500); return; }
   goSelect('beam.html', 0, { mode: o.dataset.m, tutorial: 1, song: '튜토리얼', cname: o.dataset.m === '6' ? '6키 기본' : '4면 기본', lv: 1 });
 }));
 // ---------- 오른쪽 빈자리 (Day 50): 기도하는 수녀 + 떠오르는 빛 알갱이 ----------

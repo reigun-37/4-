@@ -144,7 +144,7 @@ addEventListener('pointerdown', () => {
   $('stage').classList.add('go');
   $('bg').style.filter = 'brightness(.9) saturate(1)';
   setTimeout(() => ($('white').style.opacity = 1), 900);
-  setTimeout(() => (location.href = 'temple.html' + (location.search || '') + (location.search ? '&' : '?') + 'from=title'), 1900);
+  window.TB_SOUND?.fadeOut(); setTimeout(() => (location.href = 'temple.html' + (location.search || '') + (location.search ? '&' : '?') + 'from=title'), 1900);
 });
 requestAnimationFrame(() => ($('black').style.opacity = 0));
 }

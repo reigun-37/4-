@@ -304,7 +304,7 @@ function frame(now) {
 
 // 버튼: 다시 하기 = 같은 채보 처음부터 (게임 화면 시험), 곡 선택 = 곡 선택 화면
 const keep = () => { const q = new URLSearchParams(Q); q.delete('r'); q.delete('fall'); return q; };
-function leave(url) { $('white').style.background = '#05050f'; $('white').style.opacity = 1; setTimeout(() => (location.href = url), 500); }
+function leave(url) { $('white').style.background = '#05050f'; $('white').style.opacity = 1; window.TB_SOUND?.fadeOut(); setTimeout(() => (location.href = url), 500); }
 if (REAL) {
   // 실제 판 (Day 55): 다시 하기 = 같은 채보 바로, 곡 선택 = 그 곡을 골라 둔 곡 선택
   //  연습 모드: 다시 하기 · 구간 다시 고르기 · 메인(신전)

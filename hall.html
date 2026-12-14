@@ -229,12 +229,12 @@ function enter() {
   el.style.transform = 'scale(1.6)';
   setTimeout(() => ($('fade').style.opacity = 1), 250);
   const q = keep();
-  if (V[i].lv) { setTimeout(() => (location.href = 'levels.html?' + q), 750); return; } // 레벨 벽화 → 숫자 칸
+  if (V[i].lv) { window.TB_SOUND?.fadeOut(); setTimeout(() => (location.href = 'levels.html?' + q), 750); return; } // 레벨 벽화 → 숫자 칸
   q.set('vol', V[i].id);
-  setTimeout(() => (location.href = 'select.html?' + q), 750);
+  window.TB_SOUND?.fadeOut(); setTimeout(() => (location.href = 'select.html?' + q), 750);
 }
 const keep = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended', 'gain', 'back']) if (Q.has(k)) q.set(k, Q.get(k)); return q; };
-$('back').onclick = () => { const q = keep(); q.delete('back'); $('fade').style.opacity = 1; setTimeout(() => (location.href = (Q.get('back') || 'temple.html') + (q.toString() ? '?' + q : '')), 500); };
+$('back').onclick = () => { const q = keep(); q.delete('back'); $('fade').style.opacity = 1; window.TB_SOUND?.fadeOut(); setTimeout(() => (location.href = (Q.get('back') || 'temple.html') + (q.toString() ? '?' + q : '')), 500); };
 
 // ---------- 새 조각이 생기는 연출 (Day 50) ----------
 // 생기기 전·후 그림을 비교해 새로 생긴 조각 자리만 골라냄 → 금빛으로 차오르며 조각이 박히고, 빛 알갱이가 튐
