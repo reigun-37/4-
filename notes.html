@@ -222,38 +222,40 @@ function tubeStops(g, col, k) {
   g.addColorStop(0, `rgba(255,255,255,${0.32 * k})`); g.addColorStop(0.1, rgba(col, 0.1 * k)); g.addColorStop(0.5, rgba(col, 0.07 * k));
   g.addColorStop(0.85, rgba(col, 0.28 * k)); g.addColorStop(1, rgba(mixW(col, 0.6), 0.45 * k));
 }
+// 롱노트 몸통 = 속에 빛이 흐르는 유리 관. h1,h2 = 머리 쪽 양 끝, t1,t2 = 꼬리 쪽 양 끝 (레이저도 이걸 그대로 씀)
+function longTube(h1, h2, t2, t1, hold, t, k = 1) {
+  const col = '#ffffff';
+  ctx.save(); ctx.globalAlpha = k;
+  ctx.beginPath(); ctx.moveTo(h1.x, h1.y); ctx.lineTo(h2.x, h2.y); ctx.lineTo(t2.x, t2.y); ctx.lineTo(t1.x, t1.y); ctx.closePath();
+  { const g = ctx.createLinearGradient(h1.x, h1.y, h2.x, h2.y); tubeStops(g, col, hold ? 1.6 : 1); ctx.fillStyle = g; ctx.fill(); }
+  ctx.clip();
+  // 흐르는 빛 (꼬리 → 머리 쪽으로)
+  ctx.globalCompositeOperation = 'lighter';
+  const hm = { x: (h1.x + h2.x) / 2, y: (h1.y + h2.y) / 2 }, tm = { x: (t1.x + t2.x) / 2, y: (t1.y + t2.y) / 2 };
+  const hw = Math.hypot(h2.x - h1.x, h2.y - h1.y), tw = Math.hypot(t2.x - t1.x, t2.y - t1.y);
+  for (let j = 0; j < 3; j++) {
+    const u = ((t * 1.3 + j / 3) % 1);
+    const c1 = { x: tm.x + (hm.x - tm.x) * u, y: tm.y + (hm.y - tm.y) * u };
+    const g = ctx.createRadialGradient(c1.x, c1.y, 0, c1.x, c1.y, Math.max(8, (tw + (hw - tw) * u) * 0.6));
+    g.addColorStop(0, 'rgba(255,255,255,.45)'); g.addColorStop(0.4, rgba(col, 0.35)); g.addColorStop(1, rgba(col, 0));
+    ctx.fillStyle = g; ctx.fillRect(Math.min(h1.x, t1.x, h2.x, t2.x) - 40, Math.min(h1.y, t1.y, h2.y, t2.y) - 40, 9999, 9999);
+  }
+  ctx.restore();
+  // 관의 양옆 유리 테두리
+  ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = k;
+  for (const [p, q] of [[h1, t1], [h2, t2]]) {
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
+    ctx.strokeStyle = rgba(col, 0.5); ctx.lineWidth = 3; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawLongBody(n, t) {
-  // 머리(판정선 쪽)~꼬리(중앙 쪽) 사이: 속에 빛이 흐르는 유리 관
   const pH = Math.min(1, (t - n.t0) / ARRIVE), pT = Math.max(0, Math.min(1, (t - (n.tEnd - ARRIVE)) / ARRIVE));
   if (pH <= pT) return;
-  const sH = persp(pH), sT = persp(pT), col = noteCol(n);
+  const sH = persp(pH), sT = persp(pT);
   const segs = n.corner ? [[cornerPts(n.corner, 1)[0], cornerPts(n.corner, 1)[1]], [cornerPts(n.corner, 1)[1], cornerPts(n.corner, 1)[2]]] : [seg(n.side, n.lane)];
-  for (const [a0, b0] of segs) {
-    const h1 = toward(a0, sH), h2 = toward(b0, sH), t2 = toward(b0, sT), t1 = toward(a0, sT);
-    ctx.save();
-    ctx.beginPath(); ctx.moveTo(h1.x, h1.y); ctx.lineTo(h2.x, h2.y); ctx.lineTo(t2.x, t2.y); ctx.lineTo(t1.x, t1.y); ctx.closePath();
-    { const g = ctx.createLinearGradient(h1.x, h1.y, h2.x, h2.y); tubeStops(g, col, n.hold ? 1.6 : 1); ctx.fillStyle = g; ctx.fill(); }
-    ctx.clip();
-    // 흐르는 빛 (꼬리 → 머리 쪽으로)
-    ctx.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < 3; k++) {
-      const u = ((t * 1.3 + k / 3) % 1);
-      const s = sT + (sH - sT) * u, w = (sH - sT) * 0.12;
-      const c1 = toward({ x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 }, s);
-      const g = ctx.createRadialGradient(c1.x, c1.y, 0, c1.x, c1.y, Math.max(8, Math.hypot(h2.x - h1.x, h2.y - h1.y) * 0.6 * s / sH));
-      g.addColorStop(0, `rgba(255,255,255,${0.45})`); g.addColorStop(0.4, rgba(col, 0.35)); g.addColorStop(1, rgba(col, 0));
-      ctx.fillStyle = g; ctx.fillRect(Math.min(h1.x, t1.x, h2.x, t2.x) - 40, Math.min(h1.y, t1.y, h2.y, t2.y) - 40, 9999, 9999);
-    }
-    ctx.restore();
-    // 관의 양옆 유리 테두리
-    ctx.save(); ctx.lineCap = 'round';
-    for (const [p, q] of [[h1, t1], [h2, t2]]) {
-      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
-      ctx.strokeStyle = rgba(col, 0.5); ctx.lineWidth = 3; ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1; ctx.stroke();
-    }
-    ctx.restore();
-  }
+  for (const [a0, b0] of segs) longTube(toward(a0, sH), toward(b0, sH), toward(b0, sT), toward(a0, sT), n.hold, t);
 }
 
 function drawNotes(t) {
@@ -281,35 +283,14 @@ function hit(n, t) {
 }
 
 // 레이저 발사: 레이저 노트를 판정선에서 치면, 그 레인 판정선 → 반대편 같은 번호 레인 판정선까지 곧은 빛줄기
-// 레이저 = 누른 순간 아주 잠깐 롱노트로 바뀜: 레인 폭 그대로 반대편까지 롱노트와 같은 유리 관이 생기고 속이 빛으로 가득 참
-// A쪽 레인 선분(a1,b1) → B쪽(a2,b2), k = 세기
+// 레이저 = 누른 순간 아주 잠깐 롱노트로 바뀜: 롱노트와 똑같은 모양(머리 막대 + 빛이 흐르는 유리 관 + 꼬리 막대)이
+// 친 판정선에서 반대편 같은 번호 레인 판정선까지. a1,b1 = 친 쪽 레인 양 끝, a2,b2 = 반대편
 function laserBand(a1, b1, a2, b2, k, t) {
-  ctx.save();
-  ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(a2.x, a2.y); ctx.closePath();
-  { const g = ctx.createLinearGradient(a1.x, a1.y, b1.x, b1.y); tubeStops(g, '#ffffff', 2.2 * k); ctx.fillStyle = g; ctx.fill(); }
-  ctx.clip();
-  // 관 속을 채운 빛 (가운데가 가장 밝음)
-  ctx.globalCompositeOperation = 'lighter';
-  const m1 = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 }, m2 = { x: (a2.x + b2.x) / 2, y: (a2.y + b2.y) / 2 }, wid = Math.hypot(b1.x - a1.x, b1.y - a1.y);
-  ctx.lineCap = 'butt';
-  for (const [w, al] of [[wid * 0.6, 0.25], [wid * 0.25, 0.45], [wid * 0.07, 0.95]]) {
-    ctx.beginPath(); ctx.moveTo(m1.x, m1.y); ctx.lineTo(m2.x, m2.y);
-    ctx.strokeStyle = `rgba(255,255,255,${al * k})`; ctx.lineWidth = w; ctx.stroke();
-  }
-  ctx.restore();
-  // 관 양옆 유리 테두리 (롱노트와 같음)
-  ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = k;
-  for (const [p, q] of [[a1, a2], [b1, b2]]) {
-    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
-    ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1; ctx.stroke();
-  }
-  ctx.restore();
-  // 양 끝 유리 막대 (머리 = 친 판정선, 꼬리 = 반대편)
-  const th = Math.max(10, Math.min(W, H) * 0.032), along = [(b1.x - a1.x) / wid, (b1.y - a1.y) / wid], g = wid * 0.14;
+  longTube(a1, b1, b2, a2, true, t, k);
+  const th = Math.max(10, Math.min(W, H) * 0.032), wid = Math.hypot(b1.x - a1.x, b1.y - a1.y), along = [(b1.x - a1.x) / wid, (b1.y - a1.y) / wid], g = wid * 0.14;
   const cap = (p, q) => [{ x: p.x + along[0] * g, y: p.y + along[1] * g }, { x: q.x - along[0] * g, y: q.y - along[1] * g }];
-  glassBar(cap(a1, b1), th, '#ffffff', 'tap', k, t);
-  glassBar(cap(a2, b2), th * 0.7, '#ffffff', 'tap', k * 0.9, t);
+  glassBar(cap(a2, b2), th * 0.7, '#ffffff', 'tap', 0.85 * k, t); // 꼬리 (롱노트 끝과 같은 크기)
+  glassBar(cap(a1, b1), th, '#ffffff', 'tap', k, t);              // 머리
 }
 function drawLasers(t) {
   for (let i = lasers.length - 1; i >= 0; i--) {
