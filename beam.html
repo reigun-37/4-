@@ -38,7 +38,7 @@
     <button id="go">클리어 빛기둥</button>
     <button id="in">빛 들어오기</button>
   </div>
-  <div class="row" id="modeRow"><button data-mode="4">4면</button><button data-mode="6vp">6·소실점</button><button data-mode="6corner">6·모서리</button><button data-mode="6sun">6·해</button><button data-mode="6hide">6·숨김</button><button data-mode="6bottom">6·아래</button></div>
+  <div class="row" id="modeRow"><button data-mode="4">4면</button><button data-mode="6vp">6·소실점</button><button data-mode="6corner">6·모서리</button><button data-mode="6sun">6·해</button><button data-mode="6hide">6·숨김</button><button data-mode="6bottom">6·아래</button><button data-mode="6move">6·이동</button></div>
   <div class="row" id="backRow" style="display:none"><button id="back">메인 화면으로 ▶</button></div>
   <div class="hint">구 톡 = 빛 물결 · 클리어 빛기둥 = 쏘면 완전한 구로 · 빛 들어오기 = 한 단계 올라감(시험용: 실제로는 여러 번 모여야 한 단계)</div>
 </div>
@@ -50,8 +50,9 @@
 const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
 let W = 0, H = 0, dpr = 1;
 // 화면 종류: ?mode=4 (4면, 기본) | 6vp (가로 6키, 구 = 노트 나오는 위쪽 끝) | 6corner (가로 6키, 구 = 오른쪽 위 모서리, 지금 6키 일시정지 버튼 자리)
+//   6move (플레이 중엔 모서리에 작게, 곡이 끝나면 커지며 가운데로 와서 빛기둥)
 //   6sun (구를 레인 꼭대기 뒤에 해처럼 크게) | 6hide (플레이 중엔 모서리 작은 버튼만, 일시정지·클리어 때 구가 가운데 크게) | 6bottom (판정선 아래 가운데)
-const MODE = ['6vp', '6corner', '6sun', '6hide', '6bottom'].includes(new URLSearchParams(location.search).get('mode')) ? new URLSearchParams(location.search).get('mode') : '4';
+const MODE = ['6vp', '6corner', '6sun', '6hide', '6bottom', '6move'].includes(new URLSearchParams(location.search).get('mode')) ? new URLSearchParams(location.search).get('mode') : '4';
 const SIX = MODE !== '4';
 if (SIX) document.body.classList.add('six');
 const stageEl = document.getElementById('stage');
@@ -103,6 +104,11 @@ const orb = () => {
   if (MODE === '6sun') { const S = GN.sixGeom(); return { x: S.cx, y: S.spawnY, r: Math.max(26, Math.min(W, H) * 0.085) }; } // 레인 뒤 해
   if (MODE === '6hide') return { x: W / 2, y: H * 0.47, r: Math.max(26, Math.min(W, H) * 0.08) };                                // 나타날 때 가운데
   if (MODE === '6bottom') { const S = GN.sixGeom(); return { x: S.cx, y: (S.judgeY + H) / 2, r }; }                           // 판정선 아래
+  if (MODE === '6move') { // 모서리 → (클리어) 커지며 가운데로
+    const S = GN.sixGeom(), k = travel ? ease((now() - travel.t) / TRAVEL) : 0, R = Math.max(26, Math.min(W, H) * 0.08);
+    const ax = S.R - r * 2, ay = S.T + r * 2, bx = W / 2, by = H * 0.47;
+    return { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, r: r + (R - r) * k };
+  }
   if (MODE === '6corner') { const S = GN.sixGeom(); return { x: S.R - r * 2, y: S.T + r * 2, r }; } // 오른쪽 위 모서리
   const B = GN.box(); return { x: B.cx, y: B.cy, r }; // 4면: 노트가 모이는 가운데
 };
@@ -137,7 +143,15 @@ function drawPauseBtn() {
 // ---------- 빛기둥 ----------
 let beam = null; // { t }
 const sparks = [];
+// 6·이동: 클리어를 누르면 구가 TRAVEL초 동안 커지며 가운데로 온 뒤 빛기둥
+let travel = null; const TRAVEL = 0.7;
+sel.addEventListener('change', () => { travel = null; GN.playing = true; });
 document.getElementById('go').addEventListener('click', () => {
+  if (MODE === '6move') {
+    travel = { t: now() }; beam = null; GN.playing = false;
+    setTimeout(() => { beam = { t: now() }; sparks.length = 0; }, TRAVEL * 1000);
+    return;
+  }
   beam = { t: now() };
   sparks.length = 0;
   showTarget = 1; // 6·숨김: 클리어하면 구가 나타남
@@ -209,7 +223,7 @@ if (linked) {
   document.getElementById('go').addEventListener('click', () => {
     GN.playing = false; // 곡 끝: 새 노트 그침
     document.getElementById('go').disabled = true;
-    setTimeout(() => { document.querySelector('.row').style.display = 'none'; document.getElementById('backRow').style.display = 'flex'; }, 2600);
+    setTimeout(() => { document.querySelector('.row').style.display = 'none'; document.getElementById('backRow').style.display = 'flex'; }, MODE === '6move' ? 3300 : 2600);
   });
   document.getElementById('back').addEventListener('click', () => {
     Q.set('fall', '1');
@@ -386,7 +400,10 @@ function frame() {
       ctx.save(); ctx.globalAlpha = shown; ctx.translate(o.x, o.y); ctx.scale(k, k); ctx.translate(-o.x, -o.y);
       drawOrb(t); ctx.restore(); ctx.globalAlpha = 1;
     }
-  } else if (MODE !== '6sun') drawOrb(t);
+  } else if (MODE !== '6sun') {
+    if (MODE === '6move' && travel) { const k = ease((t - travel.t) / TRAVEL); ctx.fillStyle = `rgba(2,2,8,${0.5 * k})`; ctx.fillRect(0, 0, W, H); } // 곡 끝: 레인을 살짝 어둡게
+    drawOrb(t);
+  }
   drawBeam(t);
   drawIntake(t);
   drawSparks(t);
