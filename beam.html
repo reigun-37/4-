@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>TURNBEAT 빛기둥 시험</title>
+<title>TURNBEAT 게임 화면 시험</title>
 <meta name="claude:search" content="리듬게임 TURNBEAT 게임 화면 연출 시험. 가운데 일시정지 구(유리구슬 그림 21단계)를 누르면 말랑하게 눌리며 빛 물결이 퍼지고, 클리어하면 구에서 빛기둥이 위로 솟구치며 빛 알갱이가 흩날린다. Canvas 2D.">
 <!-- 게임 화면 빛기둥 시험 (Day 50)
      가운데 구 = 일시정지 구 그림(assets/orb). 구 톡 = 눌림 + 빛 물결. "클리어" = 빛기둥이 위로 솟음 -->
@@ -20,7 +20,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="top">TURNBEAT · LIGHT BEAM TEST</div>
+<div class="top">TURNBEAT · GAME SCREEN TEST</div>
 <div class="ui">
   <div class="row">
     <select id="state"></select>
@@ -30,6 +30,7 @@
   <div class="row" id="backRow" style="display:none"><button id="back">메인 화면으로 ▶</button></div>
   <div class="hint">구 톡 = 빛 물결 · 클리어 빛기둥 = 쏘면 완전한 구로 · 빛 들어오기 = 한 단계 올라감(시험용: 실제로는 여러 번 모여야 한 단계)</div>
 </div>
+<script src="glassnotes.js"></script>
 <script>
 'use strict';
 {
@@ -41,6 +42,8 @@ function resize() {
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
 }
 addEventListener('resize', resize); resize();
+// 유리 노트 (자동으로 떨어지고 판정선에서 자동으로 침). 곡 클리어를 누르면 새 노트가 그침
+const GN = makeGlassNotes(ctx);
 
 // 구 그림 21장
 const NAMES = [];
@@ -63,7 +66,7 @@ const ease = (x) => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
 const clamp01 = (x) => Math.min(Math.max(x, 0), 1);
 
 // 가운데 구 자리·크기 (게임 일시정지 구: 반지름 = 짧은 변 × 0.055, 최소 22)
-const orb = () => ({ x: W / 2, y: H / 2, r: Math.max(22, Math.min(W, H) * 0.055) });
+const orb = () => { GN.setSize(W, H); const B = GN.box(); return { x: B.cx, y: B.cy, r: Math.max(22, Math.min(W, H) * 0.055) }; }; // 노트가 모이는 가운데 = 구 자리
 
 // ---------- 구 누르기: 눌림 + 빛 물결 ----------
 let press = null; // { t, x, y } (구 중심 기준)
@@ -143,8 +146,9 @@ if (linked) {
   document.getElementById('go').textContent = ph === '1' ? 'SSS 클리어!' : '곡 클리어!';
   document.querySelector('.hint').textContent = ph === '1' ? '2회차: SSS를 내면 빛기둥 (정화 1%)' : '1회차: 곡을 깨면 빛기둥 (5번에 조각 1개)';
   document.getElementById('go').addEventListener('click', () => {
+    GN.playing = false; // 곡 끝: 새 노트 그침
     document.getElementById('go').disabled = true;
-    setTimeout(() => (document.getElementById('backRow').style.display = 'flex'), 2600);
+    setTimeout(() => { document.querySelector('.row').style.display = 'none'; document.getElementById('backRow').style.display = 'flex'; }, 2600);
   });
   document.getElementById('back').addEventListener('click', () => {
     Q.set('fall', '1');
@@ -310,7 +314,7 @@ function frame() {
   const t = now();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#04040c'; ctx.fillRect(0, 0, W, H);
-  drawGame(t);
+  GN.setSize(W, H); GN.frame(t);
   drawOrb(t);
   drawBeam(t);
   drawIntake(t);
