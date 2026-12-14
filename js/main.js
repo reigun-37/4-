@@ -18,7 +18,7 @@ import { updateView, statusText, resultText } from './game/view.js';
 import { setupTouch } from './input/touch.js';
 import { PauseControl } from './game/pause.js';
 import { resultButtons, RESULT_ITEMS, PRACTICE_ITEMS } from './game/result.js';
-import { loadLatency } from './game/latency.js';
+import { loadLatency, loadJudgeOffset } from './game/latency.js';
 import { loadProgress, saveProgress, onSongEnd } from './game/progress.js';
 import { createPauseMenu } from './ui/pausemenu.js';
 import { loadSettings, speedToTravelMs } from './settings.js';
@@ -32,6 +32,7 @@ const probe = document.getElementById('safe-probe');
 const audio = new AudioEngine();
 const clock = new GameClock(audio);
 clock.latencyMs = loadLatency(); // 소리 지연 보정 (Day 17, ?calib=1에서 잰 값)
+clock.judgeMs = loadJudgeOffset(); // 판정 보정 (Day 62, 설정 → 플레이)
 
 // 주소 뒤에 붙이는 시험 옵션
 const params = new URLSearchParams(location.search);
@@ -247,7 +248,7 @@ if (state.fatal) {
       sessionStorage.setItem('tb.result', JSON.stringify({
         song: songMeta.song || c?.title || '', chart: songMeta.chart || c?.name || '', lv: songMeta.lv || c?.difficulty || 0, six: opts.sixMode,
         rank: res.rank, score: j.score, acc: Number(res.accuracy), maxCombo: j.maxCombo, total: j.total, counts, fast: j.fast, slow: j.slow,
-        timing: { ...j.timingStats(), latency: clock.latencyMs, min: config.timing.minHits, tip: config.timing.tipMs }, // 내 타이밍 평균 (Day 60)
+        timing: { ...j.timingStats(), latency: clock.latencyMs, judge: clock.judgeMs, min: config.timing.minHits, tip: config.timing.tipMs }, // 내 타이밍 평균 (Day 60)
         failed: j.failed, practice: opts.practice ?? null, auto: opts.autoMode, light: out.light,
         prog: { phase: p.phase, ended: p.ended, lights: p.lights, fall: p.fall, pur: p.pur, shards: p.shards },
         retry: 'index.html' + location.search, select: selectUrl(), reselect: opts.practice ? selectUrl({ prac: `${opts.practice.from}-${opts.practice.to}` }) : null,

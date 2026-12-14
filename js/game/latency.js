@@ -26,3 +26,15 @@ export function saveLatency(ms) {
   try { localStorage.setItem(KEY, String(v)); } catch (e) { /* 저장 못 하면 이번만 적용 */ }
   return v;
 }
+
+// 판정 보정 (Day 62): 소리 보정과 따로, 판정만 옮기는 값 (+면 늦게 쳐도 맞게). 설정 → 플레이에서 바꿈
+const JKEY = 'rhythm4.judgeMs';
+export function loadJudgeOffset() {
+  try {
+    const { rangeMs, stepMs } = config.judgeOffset;
+    const v = Math.round((Number(localStorage.getItem(JKEY)) || 0) / stepMs) * stepMs;
+    return Math.max(-rangeMs, Math.min(rangeMs, v)) || 0;
+  } catch (e) {
+    return 0;
+  }
+}

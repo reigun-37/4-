@@ -214,10 +214,10 @@ function show() {
   const tm = REAL && !REAL.auto ? REAL.timing : null;
   $('tip').className = 'tip'; $('tip').textContent = '';
   if (tm && tm.n >= tm.min) {
-    const a = Math.round(tm.avg), r5 = Math.round((tm.latency + tm.avg) / 5) * 5;
+    const a = Math.round(tm.avg), r5 = Math.max(-150, Math.min(150, Math.round(((tm.judge ?? 0) + tm.avg) / 5) * 5));
     $('fs').innerHTML += `<span>평균<b>${a > 0 ? '+' : ''}${a}ms</b></span>`;
     $('tip').textContent = Math.abs(tm.avg) <= tm.tip ? `타이밍이 잘 맞아요 (평균 ${Math.abs(a)}ms ${a < 0 ? '빠름' : '느림'})`
-      : `평균 ${Math.abs(a)}ms ${a < 0 ? '빠르게' : '늦게'} 쳤어요 · 설정 → 소리 지연 보정 ${r5 > 0 ? '+' : ''}${Math.max(-300, Math.min(300, r5))}ms 추천 (지금 ${tm.latency > 0 ? '+' : ''}${tm.latency}ms)`;
+      : `평균 ${Math.abs(a)}ms ${a < 0 ? '빠르게' : '늦게'} 쳤어요 · 설정 → 판정 보정 ${r5 > 0 ? '+' : ''}${r5}ms 추천 (지금 ${tm.judge > 0 ? "+" : ""}${tm.judge ?? 0}ms)`;
   }
   // 이번 판까지 깬 수 = 신전에 있던 빛(clears) + 아직 안 내려온 빛(gain, 이번 판 포함)
   const gain = +Q.get('gain') || 1, clears = (+Q.get('clears') || 0) + gain - 1;

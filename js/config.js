@@ -81,6 +81,8 @@ export const config = {
   audioOffsetMs: 0,
   // 소리 지연 보정 (Day 17): 범위 ±rangeMs, stepMs 단위
   latency: { rangeMs: 300, stepMs: 5 },
+  // 판정 보정 (Day 62): 소리·노트 위치는 그대로 두고 판정만 옮김(손 버릇용). +면 늦게 쳐도 맞게. 범위 ±rangeMs, stepMs 단위
+  judgeOffset: { rangeMs: 150, stepMs: 5 },
   // 정밀도 (Day 59)
   //  input.eventTime: 판정에 "손가락이 닿은 순간"(터치 이벤트 시각)을 씀. 폰이 터치를 늦게 알려 줘도 그만큼 앞당김
   //  input.maxDelayMs: 알림이 이보다 늦으면(폰이 잠깐 멈춤 등) 믿지 않고 알림 받은 순간으로

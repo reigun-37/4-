@@ -15,6 +15,7 @@
 // 화면 시계(performance.now) + 그 차이로 시각을 낸다. 차이는 아주 천천히(driftPerSec) 내려가 두 시계가 벌어지는 것도 따라가고,
 // snapMs보다 크게 어긋나면(소리가 멈췄다 다시 등) 바로 소리 시계로 맞춘다.
 // 터치 시각 (Day 59): eventNow(e)는 폰이 터치를 늦게 알려 준 만큼(e.timeStamp 기준) 앞당긴 게임 시각.
+// 판정 보정 (Day 62): judgeMs만큼 더 앞당김 → 늘 늦게 치는 손 버릇을 판정에서만 맞춤 (소리·노트 위치는 그대로).
 
 import { config } from '../config.js';
 
@@ -25,6 +26,7 @@ export class GameClock {
     this.offset = 0;
     this.last = 0;
     this.latencyMs = 0;
+    this.judgeMs = 0;     // 판정 보정 (Day 62): 터치 시각만 이만큼 앞당김 (+면 늦게 쳐도 맞게)
     this.paused = false;
     this.pauseCont = 0;   // 멈춘 순간의 이어 붙인 시각
     this.pausedTotal = 0; // 지금까지 멈춰 있던 시간 합 (ms)
@@ -47,7 +49,7 @@ export class GameClock {
 
   // 터치 이벤트가 실제로 일어난 순간의 게임 시각 (Day 59). 폰이 늦게 알려 준 만큼 앞당김
   eventNow(e) {
-    const t = this.now();
+    const t = this.now() - this.judgeMs; // 판정 보정 (Day 62)
     const c = config.input;
     if (!c?.eventTime || !e || !(e.timeStamp > 0)) return t;
     const delay = performance.now() - e.timeStamp;

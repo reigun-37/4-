@@ -82,6 +82,8 @@
         <div class="row"><div class="n">소리 지연 보정<small>노트와 소리가 어긋날 때 (+는 판정을 늦게)</small></div>
           <div class="step"><i data-lat="-5">−5</i><span class="val" id="lat" style="font-size:17px"></span><i data-lat="5">+5</i></div>
           <span class="btn glass" id="calib">자동으로 재기</span></div>
+        <div class="row"><div class="n">판정 보정<small>소리는 맞는데 늘 빠르거나 늦게 칠 때 (+는 늦게 쳐도 맞게)</small></div>
+          <div class="step"><i data-jdg="-5">−5</i><span class="val" id="jdg" style="font-size:17px"></span><i data-jdg="5">+5</i></div></div>
         <div class="row"><div class="n">기본값으로<small>보정값은 그대로 둬요</small></div><span class="btn glass" id="reset">되돌리기</span></div>
       </div>
       <div class="pg" id="p-sound">
@@ -117,11 +119,12 @@
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 // 실제 게임(js/settings.js, js/game/latency.js)과 같은 저장 자리·기본값
-const KEY = 'rhythm4.settings', LKEY = 'rhythm4.latencyMs';
+const KEY = 'rhythm4.settings', LKEY = 'rhythm4.latencyMs', JKEY = 'rhythm4.judgeMs'; // 판정 보정 (Day 62)
 const DEF = { glow: true, speed: 5.0, musicVolume: 100, sfxVolume: 100, laneStripes: false, laneLights: false, timingBar: false };
 let S; try { S = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { S = { ...DEF }; }
+let jdg = 0; try { jdg = Math.max(-150, Math.min(150, Math.round((+localStorage.getItem(JKEY) || 0) / 5) * 5)); } catch (e) {}
 let lat = 0; try { lat = Math.max(-300, Math.min(300, Math.round((+localStorage.getItem(LKEY) || 0) / 5) * 5)); } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(LKEY, String(lat)); } catch (e) {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(LKEY, String(lat)); localStorage.setItem(JKEY, String(jdg)); } catch (e) {} };
 
 // 지금 상태(정화 정도)에 따라: 배경 신전 그림 + 유리판 빛 (오염 = 보랏빛 → 정화 = 금빛)
 {
@@ -143,6 +146,7 @@ function render() {
   $('spd').textContent = S.speed.toFixed(2);
   $('spdSub').textContent = `클수록 빠름 · ${(3500 / S.speed / 1000).toFixed(2)}초 만에 도착`;
   $('lat').innerHTML = (lat > 0 ? '+' : '') + lat + '<small> ms</small>';
+  $('jdg').innerHTML = (jdg > 0 ? '+' : '') + jdg + '<small> ms</small>';
   document.querySelectorAll('.slider').forEach((el) => { const v = S[el.dataset.k]; el.querySelector('.fi').style.width = v + '%'; el.querySelector('.kn').style.left = v + '%'; });
   document.querySelectorAll('[data-v]').forEach((el) => (el.textContent = S[el.dataset.v] + '%'));
   document.querySelectorAll('.tog').forEach((el) => el.classList.toggle('on', !!S[el.dataset.t]));
@@ -154,6 +158,7 @@ document.querySelectorAll('#tabs span').forEach((t) => (t.onclick = () => showPa
 // 노트 속도 0.1~15.0
 document.querySelectorAll('[data-spd]').forEach((b) => (b.onclick = () => { S.speed = Math.round(Math.max(0.1, Math.min(15, S.speed + +b.dataset.spd)) * 100) / 100; /* 0.01 단위 (곡 시작 전 확인에서 ±0.01, Day 50) */ save(); render(); }));
 document.querySelectorAll('[data-lat]').forEach((b) => (b.onclick = () => { lat = Math.max(-300, Math.min(300, lat + +b.dataset.lat)); save(); render(); }));
+document.querySelectorAll('[data-jdg]').forEach((b) => (b.onclick = () => { jdg = Math.max(-150, Math.min(150, jdg + +b.dataset.jdg)); save(); render(); }));
 $('calib').onclick = () => leave('index.html?calib=1'); // 소리 보정 화면으로 (Day 58)
 $('reset').onclick = () => { S = { ...S, ...DEF }; save(); render(); toast('기본값으로 되돌렸어요'); };
 document.querySelectorAll('.tog').forEach((el) => (el.onclick = () => { S[el.dataset.t] = !S[el.dataset.t]; save(); render(); }));
