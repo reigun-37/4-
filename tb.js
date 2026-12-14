@@ -15,6 +15,9 @@
   let dev = false;
   try { dev = localStorage.getItem(DEV_KEY) === '1'; } catch (e) { /* 정식 */ }
   window.TB_DEV = dev;
+  // Day 65: 정식이면 버전 글자(.ver)를 숨김 (버전은 설정 → 정보 탭에만). 개발자 모드는 그대로 보임
+  document.documentElement.classList.toggle('tbdev', dev);
+  if (!dev) { const st = document.createElement('style'); st.textContent = 'html:not(.tbdev) .ver { display: none !important; }'; (document.head || document.documentElement).appendChild(st); }
   // 인터넷 없이 실행·최신 파일 먼저 받기 (sw.js, Day 58 보완): 첫 화면이 타이틀이라 여기서도 등록
   try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) { /* 없음 */ }
   let p = {};
@@ -41,4 +44,17 @@ addEventListener('DOMContentLoaded', () => {
     const m = h.match(/<meta name="build" content="([^"]*)"/);
     if (m) els.forEach((e) => { e.textContent = m[1] + (window.TB_DEV ? ' · 개발자' : ''); });
   }).catch(() => {});
+});
+
+// 조작 안내 (Day 65): data-hint="이름"인 글자는 그 조작을 한 번 해 보기 전까지만 보임. 해 본 뒤엔 data-short 글자로 바뀜(없으면 숨김)
+//  화면에서 그 조작을 하면 TB_HINT_DONE('이름') → 폰에 기억(tb.hint.이름). 개발자 모드는 늘 보임
+window.TB_HINT_DONE = (name) => { try { localStorage.setItem('tb.hint.' + name, '1'); } catch (e) { /* 이번만 */ } };
+addEventListener('DOMContentLoaded', () => {
+  if (window.TB_DEV) return;
+  document.querySelectorAll('[data-hint]').forEach((el) => {
+    let done = false;
+    try { done = localStorage.getItem('tb.hint.' + el.dataset.hint) === '1'; } catch (e) { /* 보임 */ }
+    if (!done) return;
+    if (el.dataset.short != null) el.textContent = el.dataset.short; else el.style.display = 'none';
+  });
 });

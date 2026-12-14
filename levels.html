@@ -51,7 +51,7 @@
   <div class="dim"></div>
   <div id="box">
     <div class="back glass" id="back">‹ 회랑으로</div>
-    <div class="head">LEVEL<small>난이도의 방 · 칸을 꾹 눌러 들어가요</small></div>
+    <div class="head">LEVEL<small data-hint="levels" data-short="난이도의 방">난이도의 방 · 칸을 꾹 눌러 들어가요</small></div>
     <div class="toast" id="toast"></div>
     <div id="murals"></div>
     <canvas id="fx" width="1688" height="780"></canvas>
@@ -112,7 +112,7 @@ function layout() {
   const i = Math.round(pos), v = V[i];
   $('cV').textContent = `LEVEL ${v.n}`;
   $('cN').textContent = range(v.n);
-  $('cP').textContent = v.c4 || v.c6 ? `4면 채보 ${v.c4}개 · 6키 채보 ${v.c6}개` : '아직 이 난이도 채보가 없어요';
+  $('cP').textContent = v.c4 || v.c6 ? (window.TB_DEV ? `4면 채보 ${v.c4}개 · 6키 채보 ${v.c6}개` : `4면 ${v.c4} · 6키 ${v.c6}`) /* Day 65: 정식은 짧게 */ : '아직 이 난이도 채보가 없어요';
   [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === i));
 }
 
@@ -201,6 +201,7 @@ function drawFx(now) {
 }
 function enter() {
   window.TB_SOUND?.confirm(); // 들어갈 때 확인 소리 (Day 62 보완 2)
+  window.TB_HINT_DONE?.('levels'); // 꾹 누르기를 해 봤으니 안내 숨김 (Day 65)
   const i = Math.round(pos), el = els[i];
   el.style.transition = 'transform .7s cubic-bezier(.5,0,.8,.4)';
   el.style.transform = 'scale(1.6)';

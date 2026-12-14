@@ -51,7 +51,7 @@
   <div class="dim"></div>
   <div id="box">
     <div class="back glass" id="back">‹ 신전으로</div>
-    <div class="head">STOA<small>회랑 · 벽화를 꾹 눌러 들어가요</small></div>
+    <div class="head">STOA<small data-hint="hall" data-short="회랑">회랑 · 벽화를 꾹 눌러 들어가요</small></div>
     <div id="murals"></div>
     <canvas id="fx" width="1688" height="780"></canvas>
     <div class="cap"><div class="vol" id="cV"></div><div class="nm" id="cN"></div><div class="pr" id="cP"></div></div>
@@ -134,7 +134,7 @@ function layout() {
   } else {
     $('cV').textContent = `VOL. ${v.id} · ${v.en}`;
     $('cN').textContent = v.name;
-    $('cP').innerHTML = newMsg && newMsg.v === v ? `<b style="color:var(--acc)">새 조각이 생겼어요 · ${newMsg.n} / 10</b>` : `조각 ${v.shown ?? v.pieces} / 10 · 깬 곡 ${v.cleared} / ${v.songs} (${v.per}곡마다 조각 1개)`;
+    $('cP').innerHTML = newMsg && newMsg.v === v ? `<b style="color:var(--acc)">새 조각이 생겼어요 · ${newMsg.n} / 10</b>` : (window.TB_DEV ? `조각 ${v.shown ?? v.pieces} / 10 · 깬 곡 ${v.cleared} / ${v.songs} (${v.per}곡마다 조각 1개)` : `조각 ${v.shown ?? v.pieces} / 10 · ${v.cleared} / ${v.songs}곡`) /* Day 65: 정식은 짧게 */;
   }
   [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === i));
 }
@@ -224,6 +224,7 @@ function drawFx(now) {
 }
 function enter() {
   window.TB_SOUND?.confirm(); // 들어갈 때 확인 소리 (Day 62 보완 2)
+  window.TB_HINT_DONE?.('hall'); // 꾹 누르기를 해 봤으니 안내 숨김 (Day 65)
   const i = Math.round(pos), el = els[i];
   el.style.transition = 'transform .7s cubic-bezier(.5,0,.8,.4)';
   el.style.transform = 'scale(1.6)';

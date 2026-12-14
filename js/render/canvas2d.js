@@ -396,6 +396,8 @@ export class Canvas2DRenderer {
 
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
     ctx.font = font(0.028);
+    // 정식은 꼭 필요한 안내만, 버전·크기·fps 같은 개발용 글씨는 개발자 모드에서만 (Day 65)
+    if (!state.dev) { if (state.notice) ctx.fillText(state.notice, cx, cy + r + size * 0.28); return; }
     ctx.fillText(state.message, cx, cy + r + size * 0.28);
 
     ctx.fillStyle = 'rgba(255,255,255,0.2)';
@@ -550,6 +552,7 @@ export class Canvas2DRenderer {
       if (tw > b.w * 0.9) ctx.font = font((b.h * 0.38 * b.w * 0.9) / tw, true);
       ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2);
     }
+    if (!state.dev) return; // 버전은 개발자 모드에서만 (Day 65)
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
     ctx.font = font(size * 0.025);
     ctx.fillText(state.version, w / 2, h - Math.max(14, size * 0.03) - (state.safe?.bottom ?? 0));

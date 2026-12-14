@@ -42,6 +42,14 @@
   .lock { position: absolute; left: 0; right: 0; bottom: 6%; text-align: center; font-size: 9px; letter-spacing: .15em; color: #fff1d6; opacity: 0; pointer-events: none; animation: lockShow 1s 3s forwards; }
   @keyframes lockShow { to { opacity: .45; } }
   .go .lock { opacity: 0 !important; transition: opacity .3s; }
+  .rot { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(2,2,10,.45); z-index: 5; opacity: 0; transition: opacity .6s; }
+  .rot.on { display: flex; }
+  .rot.show { opacity: 1; }
+  .rot .card { width: min(340px, 80vw); padding: 22px 24px 18px; border-radius: 18px; text-align: center; background: linear-gradient(180deg, rgba(255,236,200,.16), rgba(255,214,150,.06)); border: 1px solid rgba(255,236,200,.5); box-shadow: 0 0 30px rgba(255,214,150,.25); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .rot b { display: block; font-size: 16px; letter-spacing: .05em; color: #fff3dc; }
+  .rot p { margin: 10px 0 6px; font-size: 13px; line-height: 1.6; opacity: .85; }
+  .rot small { display: block; font-size: 11px; opacity: .6; }
+  .rot .ok { margin: 14px auto 0; width: 120px; padding: 9px; border-radius: 12px; font-size: 14px; letter-spacing: .3em; padding-left: calc(9px + .3em); background: linear-gradient(180deg, rgba(255,236,200,.4), rgba(255,214,150,.15)); border: 1px solid rgba(255,236,200,.8); cursor: pointer; }
   .ver { position: absolute; right: calc(12px + var(--sa-right, env(safe-area-inset-right))); bottom: 8px; font-family: system-ui, sans-serif; font-size: 10px; opacity: .35; pointer-events: none; }
   .go .logo { transform: translateY(-30px); opacity: 0; }
   .go .touch { opacity: 0 !important; transition: opacity .3s; }
@@ -58,8 +66,9 @@
   <div class="vig"></div>
   <canvas id="fx"></canvas>
   <div class="logo"><h1>TURNBEAT</h1><div class="line"></div></div>
-  <div class="touch"><b>TOUCH TO START</b><span>화면을 눌러 시작하세요</span></div>
-  <div class="lock">화면 회전 잠금을 켜 주세요</div>
+  <div class="touch"><b>TOUCH TO START</b></div>
+  <!-- 회전 잠금 안내 (Day 65): 처음 켰을 때 한 번만 안내 창으로 (예전엔 TOUCH TO START 아래 작은 글씨). 확인하면 tb.hint.rotate 기억 -->
+  <div id="rot" class="rot"><div class="card"><b>화면 회전 잠금을 켜 주세요</b><p>폰을 직접 돌리며 플레이하는 게임이에요.<br>잠금을 켜야 화면이 따라 돌지 않아요.</p><small>제어 센터 → 화면 회전 잠금</small><div class="ok" id="rotOk">확인</div></div></div>
   <div class="ver" data-build></div>
 </div>
 <div id="white"></div>
@@ -139,8 +148,17 @@ requestAnimationFrame(frame);
 // 화면을 누르면: 로고가 떠오르며 사라지고 → 제단 빛이 터지며 하얗게 → 메인 신전
 let ready = false;
 setTimeout(() => (ready = true), 1200);
+// 회전 잠금 안내 창 (Day 65): 처음 한 번만. 떠 있는 동안은 TOUCH TO START가 안 먹음
+let rotOpen = false;
+try { rotOpen = localStorage.getItem('tb.hint.rotate') !== '1'; } catch (e) { rotOpen = false; }
+if (rotOpen) { $('rot').classList.add('on'); setTimeout(() => $('rot').classList.add('show'), 2600); }
+$('rotOk').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  window.TB_HINT_DONE?.('rotate');
+  $('rot').classList.remove('show'); setTimeout(() => { $('rot').classList.remove('on'); rotOpen = false; }, 600);
+});
 addEventListener('pointerdown', () => {
-  if (!ready || go) return;
+  if (!ready || go || rotOpen) return;
   go = performance.now();
   $('stage').classList.add('go');
   $('bg').style.filter = 'brightness(.9) saturate(1)';

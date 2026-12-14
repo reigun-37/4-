@@ -31,6 +31,7 @@ const canvas = document.getElementById('game');
 const probe = document.getElementById('safe-probe');
 const audio = new AudioEngine();
 const clock = new GameClock(audio);
+let devMode = false; try { devMode = localStorage.getItem('rhythm4.dev') === '1'; } catch (e) { /* 정식 */ }
 clock.latencyMs = loadLatency(); // 소리 지연 보정 (Day 17, ?calib=1에서 잰 값)
 clock.judgeMs = loadJudgeOffset(); // 판정 보정 (Day 62, 설정 → 플레이)
 
@@ -80,6 +81,7 @@ let songMeta = { song: '', chart: '', lv: 0, vol: null }; // 일시정지·결�
 // 화면에 그릴 정보: 그리기 코드와 분리해서 보관
 const state = {
   version: VERSION,
+  dev: devMode, // 개발자 모드면 화면 아래 개발용 글씨(안내·버전·크기·fps)를 보여 줌 (Day 65)
   latencyMs: clock.latencyMs, // 화면 아래 작은 글자로 표시 (Day 17)
   message: '',
   pulse: 0,
@@ -336,6 +338,8 @@ if (state.fatal) {
     state.audioState = audio.state;
     state.fps = Math.round((state.fps ?? 60) * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05); // 버벅임 확인용 (Day 20)
     state.message = statusText(play, opts, audio.ready);
+    // 정식(개발자 모드 아님, Day 65): 아래 작은 글씨는 꼭 필요할 때만 (채보 오류, 불러오는 중, 소리가 잠겨 있을 때)
+    state.notice = play.status === 'error' || play.status === 'loading' ? state.message : play.status === 'ready' && !audio.ready ? '화면을 누르면 시작해요' : '';
     state.pause = { mode: pause.mode, count: pause.mode === 'count' ? pause.countLeft() : 0, countLeftMs: pause.mode === 'count' ? config.pause.countdownSec * 1000 - (performance.now() - pause.countStart) : 0, buttons: pause.mode === 'menu' ? pause.buttons(state.layout) : null };
     const padLayout = state.vp && !state.layout.six ? { ...state.layout, center: { ...state.layout.center, x: state.vp.x, y: state.vp.y } } : state.layout; // 원근 변화(Day 39)
     state.pauseTarget = play.status === 'playing' && !pause.active ? { ...pause.target(padLayout), p: pause.holdProgress() } : null;
