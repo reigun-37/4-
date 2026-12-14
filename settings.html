@@ -182,7 +182,7 @@ function anim(tm) {
 requestAnimationFrame(anim);
 
 function leave(url) { $('fade').style.opacity = 1; setTimeout(() => (location.href = url), 500); }
-$('back').onclick = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended']) if (Q.has(k)) q.set(k, Q.get(k)); leave((Q.get('back') || 'temple.html') + (q.toString() ? '?' + q : '')); };
+$('back').onclick = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended', 'gain']) if (Q.has(k)) q.set(k, Q.get(k)); leave((Q.get('back') || 'temple.html') + (q.toString() ? '?' + q : '')); };
 
 render(); showPage(Q.get('tab') || 'play');
 requestAnimationFrame(() => ($('fade').style.opacity = 0));

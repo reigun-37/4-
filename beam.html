@@ -296,6 +296,7 @@ if (linked) {
     setTimeout(() => {
       fadeEl.style.background = '#fffaf0'; fadeEl.style.opacity = 1;
       const q = new URLSearchParams(Q); q.set('mode', MODE); q.set('r', ph === '1' ? 'SSS' : 'S');
+      q.set('gain', (+Q.get('gain') || 0) + 1); // 메인에 돌아가면 내려올 빛 수 (깬 만큼 쌓임)
       setTimeout(() => { location.href = 'result.html?' + q; }, 650);
     }, MODE === '6' ? 3000 : 2300);
   });

@@ -1001,10 +1001,15 @@ function drawMenu() {
     syncUI();
     history.replaceState(null, '', location.pathname);
     // 게임에서 클리어하고 돌아옴: 하얗게 밝아졌다가 → 빛이 내려옴
-    if (q.get('fall') === '1') {
-      fadeEl.style.transition = 'none'; fadeEl.style.opacity = 1;
-      requestAnimationFrame(() => { fadeEl.style.transition = 'opacity .8s'; fadeEl.style.opacity = 0; });
-      setTimeout(() => $('fall').click(), 1100);
+    // 깬 판 수(gain)만큼 빛이 하나씩 차례로 내려옴 (Day 50: 여러 곡을 깨고 돌아오면 깬 만큼)
+    let left = +q.get('gain') || 0;
+    if (left > 0) {
+      const next = () => {
+        if (left <= 0 || S.cut) return;
+        if (S.fall || S.appear) { setTimeout(next, 200); return; }
+        left--; $('fall').click(); setTimeout(next, 900);
+      };
+      setTimeout(next, 900);
     }
   }
 }

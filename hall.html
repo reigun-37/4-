@@ -187,7 +187,7 @@ function enter() {
   const q = keep(); q.set('vol', V[i].id);
   setTimeout(() => (location.href = 'select.html?' + q), 750);
 }
-const keep = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended', 'back']) if (Q.has(k)) q.set(k, Q.get(k)); return q; };
+const keep = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended', 'gain', 'back']) if (Q.has(k)) q.set(k, Q.get(k)); return q; };
 $('back').onclick = () => { const q = keep(); q.delete('back'); $('fade').style.opacity = 1; setTimeout(() => (location.href = (Q.get('back') || 'temple.html') + (q.toString() ? '?' + q : '')), 500); };
 
 function frame(now) {

@@ -149,7 +149,7 @@ let tt = 0;
 function toast(m) { const e = $('toast'); e.textContent = m; e.style.opacity = 1; clearTimeout(tt); tt = setTimeout(() => (e.style.opacity = 0), 1400); }
 
 function leave(url) { $('fade').style.opacity = 1; setTimeout(() => (location.href = url), 500); }
-const keep = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended']) if (Q.has(k)) q.set(k, Q.get(k)); return q; };
+const keep = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended', 'gain']) if (Q.has(k)) q.set(k, Q.get(k)); return q; };
 $('back').onclick = () => { const q = keep(); if (Q.has('back')) q.set('back', Q.get('back')); if (VOL) q.set('vol', VOL.id); leave('hall.html?' + q); };
 if (VOL) {
   $('vImg').src = `assets/mosaic/vol${VOL.id}/k${String(VOL.pieces).padStart(2, '0')}.jpg`;
