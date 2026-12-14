@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>TURNBEAT 유리 노트 시험</title>
-<meta name="claude:search" content="리듬게임 TURNBEAT 노트·판정선 디자인 시험. 하얀 반투명 유리 속에서 물결 같은 빛이 일렁이는 탭 노트, 모서리 ㄱ·ㄴ 노트, 롱노트(빛이 흐르는 유리 관), 함정 노트(어둠에 물든 유리), 레이저(곧은 빛줄기 롱노트), 유리 판정선. Canvas 2D 데모.">
+<meta name="claude:search" content="리듬게임 TURNBEAT 노트·판정선 디자인 시험. 하얀 반투명 유리 속에서 물결 같은 빛이 일렁이는 탭 노트, 모서리 ㄱ·ㄴ 노트, 롱노트(빛이 흐르는 유리 관), 함정 노트(어둠에 물든 유리), 레이저 노트(탭과 같은 모양, 칠 때 반대편까지 곧은 빛 발사), 유리 판정선. Canvas 2D 데모.">
 <!-- 유리 노트 시험 (Day 50). 게임 코드와 따로 떨어진 시험 화면: 중앙에서 노트가 4면 판정선으로 퍼짐 -->
 <style>
   html, body { margin: 0; height: 100%; background: #05010d; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
@@ -212,7 +212,7 @@ function spawn(t) {
   if (mode === 'mix') { const r = Math.random(); k = r < 0.45 ? 'tap' : r < 0.62 ? 'long' : r < 0.74 ? 'trap' : r < 0.87 ? 'laser' : 'corner'; }
   if (k === 'long') { base.kind = 'long'; base.tEnd = base.t1 + 0.7 + Math.random() * 0.8; }
   else if (k === 'trap') base.kind = 'trap';
-  else if (k === 'laser') { base.kind = 'laser'; base.tEnd = base.t1 + 0.6 + Math.random() * 0.7; }
+  else if (k === 'laser') base.kind = 'laser'; // 생김새는 탭과 같음, 칠 때 레이저만 발사
   else if (k === 'corner') { base.corner = ['tl', 'tr', 'bl', 'br'][(Math.random() * 4) | 0]; if (Math.random() < 0.4) { base.kind = 'long'; base.tEnd = base.t1 + 0.9; } }
   notes.push(base);
 }
@@ -256,36 +256,20 @@ function drawLongBody(n, t) {
   }
 }
 
-// 레이저 몸통: 머리~꼬리 사이를 레인 가운데 곧은 빛줄기로 (롱노트 관 대신)
-function drawLaserBody(n, t) {
-  const pH = Math.min(1, (t - n.t0) / ARRIVE), pT = Math.max(0, Math.min(1, (t - (n.tEnd - ARRIVE)) / ARRIVE));
-  if (pH <= pT) return;
-  const sH = persp(pH), sT = persp(pT);
-  const [a0, b0] = seg(n.side, n.lane), mid = { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 };
-  const H1 = toward(mid, sH), T1 = toward(mid, sT), wid = Math.hypot(b0.x - a0.x, b0.y - a0.y);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  const fl = 0.85 + 0.15 * Math.sin(t * 25);
-  for (const [w, al] of [[wid * 0.18, 0.12], [wid * 0.07, 0.3], [wid * 0.022, 0.95]]) {
-    ctx.beginPath(); ctx.moveTo(T1.x, T1.y); ctx.lineTo(H1.x, H1.y);
-    ctx.strokeStyle = `rgba(255,255,255,${al * fl})`; ctx.lineWidth = Math.max(1, w * (sH + sT) / 2); ctx.stroke();
-  }
-  ctx.restore();
-}
-
 function drawNotes(t) {
   const thBase = Math.max(10, Math.min(W, H) * 0.032);
   // 롱노트 몸통 먼저
-  for (const n of notes) if (n.kind === 'long') drawLongBody(n, t); else if (n.kind === 'laser') drawLaserBody(n, t);
+  for (const n of notes) if (n.kind === 'long') drawLongBody(n, t);
   for (const n of notes) {
     const p = (t - n.t0) / ARRIVE;
     // 끝 꼬리 (롱노트 끝도 작은 유리 막대)
-    if (n.kind === 'long' || n.kind === 'laser') {
+    if (n.kind === 'long') {
       const pe = (t - (n.tEnd - ARRIVE)) / ARRIVE;
-      if (pe > 0 && pe < 1) { const s = persp(pe); glassBar(notePts(n, s), thBase * s * 0.7, noteCol(n), n.kind === 'laser' ? 'laser' : 'tap', 0.85, t); }
+      if (pe > 0 && pe < 1) { const s = persp(pe); glassBar(notePts(n, s), thBase * s * 0.7, noteCol(n), 'tap', 0.85, t); }
     }
     if (p < 0 || p > 1) continue;
     const s = persp(p);
-    glassBar(notePts(n, s), thBase * s, noteCol(n), n.kind === 'long' ? 'tap' : n.kind, Math.min(1, p * 4), t);
+    glassBar(notePts(n, s), thBase * s, noteCol(n), n.kind === 'trap' ? 'trap' : 'tap', Math.min(1, p * 4), t);
   }
 }
 
@@ -293,26 +277,28 @@ function hit(n, t) {
   const pts = notePts(n, 1), col = noteCol(n);
   const segs = []; for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i], pts[i + 1]]);
   flash[n.side].push({ t, col, segs });
-  if (n.kind === 'laser' && !lasers.some((L) => L.n === n && t - L.t < 0.3)) lasers.push({ side: n.side, lane: n.lane, t, n });
+  if (n.kind === 'laser') lasers.push({ side: n.side, lane: n.lane, t });
 }
 
-// 레이저 빛줄기: 그 레인 판정선 → 반대편 같은 번호 레인 판정선까지 곧게
-function drawLasers(t) {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (let i = lasers.length - 1; i >= 0; i--) {
-    const L = lasers[i], a = 1 - (t - L.t) / 0.45;
-    if (a <= 0) { lasers.splice(i, 1); continue; }
-    const [a1, b1] = seg(L.side, L.lane), [a2, b2] = seg(OPP[L.side], L.lane), col = COL[L.side];
-    const g = (L.side === 'top' || L.side === 'bottom') ? ctx.createLinearGradient(a1.x, 0, b1.x, 0) : ctx.createLinearGradient(0, a1.y, 0, b1.y);
-    g.addColorStop(0, rgba(col, 0)); g.addColorStop(0.5, rgba(col, 0.4 * a)); g.addColorStop(1, rgba(col, 0));
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(a2.x, a2.y); ctx.closePath(); ctx.fill();
-    ctx.shadowColor = '#fff'; ctx.shadowBlur = 16 * a;
-    ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 3 + 3 * a;
-    ctx.beginPath(); ctx.moveTo((a1.x + b1.x) / 2, (a1.y + b1.y) / 2); ctx.lineTo((a2.x + b2.x) / 2, (a2.y + b2.y) / 2); ctx.stroke();
-    ctx.shadowBlur = 0;
+// 레이저 발사: 레이저 노트를 판정선에서 치면, 그 레인 판정선 → 반대편 같은 번호 레인 판정선까지 곧은 빛줄기
+function straightLight(A, B, wid, k) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const [w, al] of [[wid * 0.22, 0.12], [wid * 0.08, 0.3], [wid * 0.025, 0.95]]) {
+    ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y);
+    ctx.strokeStyle = `rgba(255,255,255,${al * k})`; ctx.lineWidth = Math.max(1.5, w); ctx.stroke();
   }
   ctx.restore();
+}
+function drawLasers(t) {
+  for (let i = lasers.length - 1; i >= 0; i--) {
+    const L = lasers[i], age = t - L.t, a = 1 - age / 0.5;
+    if (a <= 0) { lasers.splice(i, 1); continue; }
+    const [a1, b1] = seg(L.side, L.lane), [a2, b2] = seg(OPP[L.side], L.lane);
+    const A = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 }, Bf = { x: (a2.x + b2.x) / 2, y: (a2.y + b2.y) / 2 };
+    const reach = Math.min(1, age / 0.08); // 순간 쭉 뻗음
+    const B = { x: A.x + (Bf.x - A.x) * reach, y: A.y + (Bf.y - A.y) * reach };
+    straightLight(A, B, Math.hypot(b1.x - a1.x, b1.y - a1.y) * (1 + (1 - a) * 0.3), a * (0.85 + 0.15 * Math.sin(t * 40)));
+  }
 }
 
 // 가운데 구 (일시정지 자리) - 그림이 있으면 완전한 구
@@ -330,13 +316,13 @@ function drawGallery(t) {
   y += 60;
   // 2) 모서리 ㄱ 노트, 함정, 레이저 노트
   const c3 = cw / 3;
-  label('모서리 노트', x0 + c3 * 0.5, y); label('함정 노트', x0 + c3 * 1.5, y); label('탭 노트 (작게)', x0 + c3 * 2.5, y); y += 30;
+  label('모서리 노트', x0 + c3 * 0.5, y); label('함정 노트', x0 + c3 * 1.5, y); label('레이저 노트', x0 + c3 * 2.5, y); y += 30;
   glassBar([{ x: x0 + c3 * 0.85, y }, { x: x0 + c3 * 0.2, y }, { x: x0 + c3 * 0.2, y: y + c3 * 0.55 }], th, COL.top, 'tap', 1, t);
   glassBar([{ x: x0 + c3 * 1.2, y }, { x: x0 + c3 * 1.8, y }], th, COL.bottom, 'trap', 1, t);
-  glassBar([{ x: x0 + c3 * 2.3, y }, { x: x0 + c3 * 2.7, y }], th * 0.6, COL.left, 'tap', 1, t);
+  glassBar([{ x: x0 + c3 * 2.2, y }, { x: x0 + c3 * 2.8, y }], th, COL.left, 'tap', 1, t);
   y += c3 * 0.55 + 40;
   // 3) 롱노트 (머리 + 빛이 흐르는 유리 관 + 꼬리) 와 레이저 빛줄기
-  label('롱노트', x0 + cw * 0.3, y); label('레이저 (곧은 빛 롱노트)', x0 + cw * 0.78, y); y += 22;
+  label('롱노트', x0 + cw * 0.3, y); label('레이저 노트를 칠 때', x0 + cw * 0.78, y); y += 22;
   const lh = Math.min(H - y - 150, 260), lx1 = x0 + cw * 0.12, lx2 = x0 + cw * 0.48;
   {
     const col = COL.right, top = y + 10, bot = y + lh;
@@ -358,14 +344,15 @@ function drawGallery(t) {
     glassBar([{ x: lx1 + 10, y: bot }, { x: lx2 - 10, y: bot }], th, col, 'tap', 1, t);
   }
   {
-    const bx1 = x0 + cw * 0.6, bx2 = x0 + cw * 0.96, top = y + 10, bot = y + lh, fl = 0.85 + 0.15 * Math.sin(t * 25), cx = (bx1 + bx2) / 2, wid = bx2 - bx1;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    for (const [w, al] of [[wid * 0.18, 0.12], [wid * 0.07, 0.3], [wid * 0.022, 0.95]]) {
-      ctx.beginPath(); ctx.moveTo(cx, top); ctx.lineTo(cx, bot); ctx.strokeStyle = `rgba(255,255,255,${al * fl})`; ctx.lineWidth = w; ctx.stroke();
-    }
+    // 아래 판정선에서 레이저 노트(탭과 똑같이 생김)를 치는 순간 → 위쪽 반대편까지 곧은 빛
+    const bx1 = x0 + cw * 0.6, bx2 = x0 + cw * 0.96, top = y + 10, bot = y + lh, cx = (bx1 + bx2) / 2, wid = bx2 - bx1;
+    const cyc = t % 1.6, fallY = top + (bot - top) * Math.min(1, cyc / 0.8);
+    if (cyc < 0.8) glassBar([{ x: bx1 + 10, y: fallY }, { x: bx2 - 10, y: fallY }], th, '#ffffff', 'tap', 1, t);
+    else { const age = cyc - 0.8, a = Math.max(0, 1 - age / 0.5), reach = Math.min(1, age / 0.08);
+      if (a > 0) straightLight({ x: cx, y: bot }, { x: cx, y: bot - (bot - top) * reach }, wid, a); }
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (const yy of [top, bot]) { ctx.beginPath(); ctx.moveTo(bx1, yy); ctx.lineTo(bx2, yy); ctx.stroke(); }
     ctx.restore();
-    glassBar([{ x: bx1 + 10, y: top }, { x: bx2 - 10, y: top }], th * 0.75, '#ffffff', 'laser', 0.9, t);
-    glassBar([{ x: bx1 + 10, y: bot }, { x: bx2 - 10, y: bot }], th, '#ffffff', 'laser', 1, t);
   }
   y += lh + 40;
   // 4) 판정선
@@ -404,7 +391,7 @@ function frame(now) {
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];
     if (!n.hitDone && t >= n.t1) { n.hitDone = true; if (n.kind !== 'trap') hit(n, t); }
-    if ((n.kind === 'long' || n.kind === 'laser') && t >= n.t1 && t < n.tEnd) { n.hold = true; if (((t * 8) | 0) !== n.tick) { n.tick = (t * 8) | 0; hit(n, t); } }
+    if (n.kind === 'long' && t >= n.t1 && t < n.tEnd) { n.hold = true; if (((t * 8) | 0) !== n.tick) { n.tick = (t * 8) | 0; hit(n, t); } }
     if (t > (n.tEnd ?? n.t1) + 0.05) notes.splice(i, 1);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
