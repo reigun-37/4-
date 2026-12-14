@@ -17,7 +17,7 @@
   @keyframes drift { to { translate: -1.5% -0.8%; scale: 1.04; } }
   .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 30%, rgba(2,2,10,.85) 100%), linear-gradient(180deg, rgba(2,2,10,.35), rgba(2,2,10,0) 30%, rgba(2,2,10,.5)); pointer-events: none; }
   #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  .logo { position: absolute; left: 0; right: 0; top: 30%; text-align: center; pointer-events: none; transition: transform 1.2s cubic-bezier(.5,0,.3,1), opacity 1s; }
+  .logo { position: absolute; left: 0; right: 0; top: 8%; text-align: center; pointer-events: none; transition: transform 1.2s cubic-bezier(.5,0,.3,1), opacity 1s; }
   .logo h1 { margin: 0; font-family: 'Cinzel', serif; font-weight: 700; font-size: clamp(34px, 7.2vmax, 64px); letter-spacing: .28em; padding-left: .28em;
     background: linear-gradient(100deg, #c9a56a 0%, #fff3dc 35%, #ffffff 45%, #fff3dc 55%, #c9a56a 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
     filter: drop-shadow(0 0 14px rgba(255,210,140,.55)); opacity: 0; animation: rise 2.4s .4s cubic-bezier(.2,.7,.2,1) forwards, sweep 6s 2.8s linear infinite; }
@@ -75,12 +75,27 @@ const motes = Array.from({ length: 70 }, () => newMote(true));
 function newMote(any) {
   return { x: Math.random() * W, y: any ? Math.random() * H : H + 10, vy: 6 + Math.random() * 14, vx: (Math.random() - 0.5) * 6, r: 0.6 + Math.random() * 1.6, ph: Math.random() * 6.28, a: 0.25 + Math.random() * 0.6 };
 }
+// 구: 메인 화면과 같은 자리·같은 상태 그림 (주소의 phase·count·pur, 없으면 조각 6개)
+const ORB = new Image();
+{
+  const ph = Q.get('phase'), pur = +Q.get('pur') || 0;
+  let n;
+  if (ph === '1') n = pur >= 1 ? 'full' : 'pur-' + String(Math.min(90, Math.floor(pur * 10) * 10)).padStart(3, '0');
+  else n = 'shard-' + String(Math.min(20, Math.max(2, Math.round((+Q.get('count') || 6) / 2) * 2))).padStart(2, '0');
+  ORB.src = 'assets/orb/' + n + '.png';
+}
 let go = null, prev = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now; const t = now / 1000;
   g.clearRect(0, 0, W, H);
+  // 구 (천천히 위아래로 떠 있음). 그림 속 구 지름 = 그림 폭의 185/256
+  const bob = Math.sin(t * 1.2) * orbR * 0.04;
+  if (ORB.complete && ORB.naturalWidth) {
+    const S2 = orbR * 2 * 256 / 185;
+    g.drawImage(ORB, orb[0] - S2 / 2, orb[1] - S2 / 2 + bob, S2, S2);
+  }
   g.globalCompositeOperation = 'lighter';
-  // 제단의 희미한 빛 (구가 있던 자리)
+  // 구 둘레의 희미한 빛
   const k = go ? Math.min(1, (now - go) / 900) : 0;
   const pulse = 0.55 + 0.15 * Math.sin(t * 1.4);
   const R = orbR * (1.6 + k * 9);
@@ -92,7 +107,7 @@ function frame(now) {
     const bw = orbR * (0.15 + k * 0.5);
     const lg = g.createLinearGradient(orb[0] - bw, 0, orb[0] + bw, 0);
     lg.addColorStop(0, 'rgba(255,236,196,0)'); lg.addColorStop(0.5, `rgba(255,250,235,${k})`); lg.addColorStop(1, 'rgba(255,236,196,0)');
-    g.fillStyle = lg; g.fillRect(orb[0] - bw, 0, bw * 2, orb[1]);
+    g.fillStyle = lg; g.fillRect(orb[0] - bw, 0, bw * 2, orb[1] + bob);
   }
   for (const m of motes) {
     m.y -= m.vy * dt * (1 + k * 6); m.x += (m.vx + Math.sin(t + m.ph) * 4) * dt;
