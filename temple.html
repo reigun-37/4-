@@ -944,6 +944,57 @@ function goSelect(page = 'hall.html', delay = 250) {
 $('testBtn').addEventListener('click', () => $('ui').classList.toggle('open'));
 $('mSet').addEventListener('click', () => { if (!S.cut) goSelect('settings.html', 0); });
 $('mTut').addEventListener('click', () => toast('튜토리얼 (준비 중)'));
+// ---------- 오른쪽 빈자리 (Day 50): 기도하는 수녀 + 떠오르는 빛 알갱이 ----------
+// 수녀는 신전 그림 좌표(1340×640)에 붙여서 화면 크기·카메라가 바뀌어도 같은 자리. 구 쪽(왼쪽)에서 금빛이 비침
+const NUN = { x: 985, bottom: 612, h: 250 };   // 그림 좌표: 가운데 x, 발끝 y, 높이
+const nunImg = new Image(); nunImg.src = 'assets/nun/nun.png';
+let nunTex = null, nunDark = null;
+// 빛 색을 입힌 수녀: 금빛(평소) / 보랏빛·어둡게(오염). 오염 정도만큼 겹쳐 그림
+function tintNun(stops) {
+  const c = document.createElement('canvas'); c.width = nunImg.width; c.height = nunImg.height;
+  const x = c.getContext('2d'); x.drawImage(nunImg, 0, 0);
+  x.globalCompositeOperation = 'source-atop';
+  const g = x.createLinearGradient(0, 0, c.width, 0);
+  stops.forEach(([o, col]) => g.addColorStop(o, col));
+  x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+nunImg.onload = () => {
+  nunTex = tintNun([[0, 'rgba(255,214,150,.34)'], [0.35, 'rgba(255,214,150,.08)'], [0.6, 'rgba(14,18,48,.25)'], [1, 'rgba(10,12,36,.45)']]);
+  nunDark = tintNun([[0, 'rgba(150,90,255,.30)'], [0.35, 'rgba(40,20,70,.35)'], [1, 'rgba(10,6,24,.6)']]);
+};
+const motes = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), v: 0.012 + Math.random() * 0.03, r: 0.5 + Math.random() * 1.5, ph: Math.random() * 6.3, a: 0.3 + Math.random() * 0.6 }));
+let motePrev = performance.now();
+function drawNunMotes(cx, cy, R) {
+  const W = VW(), H = VH(), T = performance.now(), dt = Math.min(0.05, (T - motePrev) / 1000); motePrev = T;
+  const sc = R / IMG.orbR, show = S.cut ? 0 : 1;
+  if (!show) return;
+  // 수녀
+  if (nunTex) {
+    const h = NUN.h * sc, w = h * nunTex.width / nunTex.height;
+    const x = cx + (NUN.x - IMG.orb[0]) * sc - w / 2, y = cy + (NUN.bottom - IMG.orb[1]) * sc - h;
+    // 발밑 그림자
+    const sg = fctx.createRadialGradient(x + w * 0.5, y + h * 0.98, 0, x + w * 0.5, y + h * 0.98, w * 0.6);
+    sg.addColorStop(0, 'rgba(0,0,8,.45)'); sg.addColorStop(1, 'rgba(0,0,8,0)');
+    fctx.save(); fctx.translate(x + w * 0.5, y + h * 0.98); fctx.scale(1, 0.18); fctx.translate(-(x + w * 0.5), -(y + h * 0.98));
+    fctx.fillStyle = sg; fctx.fillRect(x - w * 0.2, y + h * 0.98 - w * 0.6, w * 1.4, w * 1.2); fctx.restore();
+    fctx.drawImage(nunTex, x, y, w, h);
+    const corN = S.phase === 1 && !S.ended ? 1 - S.pur : 0;
+    if (corN > 0 && nunDark) { fctx.globalAlpha = corN; fctx.drawImage(nunDark, x, y, w, h); fctx.globalAlpha = 1; }
+  }
+  // 빛 알갱이: 구 둘레와 오른쪽에서 천천히 떠오름 (오염 때는 보랏빛)
+  const cor = S.phase === 1 && !S.ended ? 1 - S.pur : 0;
+  const col = [255, 222, 160].map((v, i) => Math.round(v + ([175, 130, 255][i] - v) * cor)).join(',');
+  fctx.save(); fctx.globalCompositeOperation = 'lighter';
+  const t = T / 1000;
+  for (const m of motes) {
+    m.y -= m.v * dt; if (m.y < -0.03) { m.y = 1.03; m.x = Math.random(); }
+    const al = m.a * (0.55 + 0.45 * Math.sin(t * 1.8 + m.ph));
+    const px = m.x * W + Math.sin(t * 0.6 + m.ph) * 6, py = m.y * H;
+    fctx.fillStyle = `rgba(${col},${al})`; fctx.beginPath(); fctx.arc(px, py, m.r, 0, 6.29); fctx.fill();
+  }
+  fctx.restore();
+}
 function drawMenu() {
   const W = VW(), H = VH(), dpr = Math.min(devicePixelRatio || 1, 2);
   if (fx.width !== Math.round(W * dpr)) { fx.width = Math.round(W * dpr); fx.height = Math.round(H * dpr); }
@@ -954,6 +1005,7 @@ function drawMenu() {
   $('progT').innerHTML = S.ended ? '신성한 구 · <b>완전히 정화됨</b>' : ph ? `조각 <b>${S.count}</b> / 20 &nbsp; 빛 <b>${S.clears || 0}</b> / 5` : `정화 <b>${Math.round(S.pur * 100)}</b>%`;
   $('progB').style.width = (S.ended ? 100 : ph ? S.count / 20 * 100 : S.pur * 100) + '%';
   const [cx, cy] = LAY.c, R = LAY.r;
+  drawNunMotes(cx, cy, R);
   // 꾹 누르기 링
   const T = performance.now();
   if (hold.t && !hold.go) { hold.p = Math.min(1, (T - hold.t) / 1000 / HOLD); if (hold.p >= 1) { hold.go = T; goSelect(); } }
