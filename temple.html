@@ -946,7 +946,7 @@ $('mSet').addEventListener('click', () => { if (!S.cut) goSelect('settings.html'
 $('mTut').addEventListener('click', () => toast('튜토리얼 (준비 중)'));
 // ---------- 오른쪽 빈자리 (Day 50): 기도하는 수녀 + 떠오르는 빛 알갱이 ----------
 // 수녀는 신전 그림 좌표(1340×640)에 붙여서 화면 크기·카메라가 바뀌어도 같은 자리. 구 쪽(왼쪽)에서 금빛이 비침
-const NUN = { x: 985, bottom: 612, h: 250 };   // 그림 좌표: 가운데 x, 발끝 y, 높이
+const NUN = { x: 905, bottom: 520, h: 120 };   // 그림 좌표: 가운데 x, 발끝 y, 높이
 const nunImg = new Image(); nunImg.src = 'assets/nun/nun.png';
 let nunTex = null, nunDark = null;
 // 빛 색을 입힌 수녀: 금빛(평소) / 보랏빛·어둡게(오염). 오염 정도만큼 겹쳐 그림
@@ -960,8 +960,9 @@ function tintNun(stops) {
   return c;
 }
 nunImg.onload = () => {
-  nunTex = tintNun([[0, 'rgba(255,214,150,.34)'], [0.35, 'rgba(255,214,150,.08)'], [0.6, 'rgba(14,18,48,.25)'], [1, 'rgba(10,12,36,.45)']]);
-  nunDark = tintNun([[0, 'rgba(150,90,255,.30)'], [0.35, 'rgba(40,20,70,.35)'], [1, 'rgba(10,6,24,.6)']]);
+  // 작은 실루엣: 거의 검은 몸에 구 쪽(왼쪽) 가장자리만 빛이 살짝
+  nunTex = tintNun([[0, 'rgba(70,58,52,.80)'], [0.25, 'rgba(14,14,30,.90)'], [1, 'rgba(8,8,20,.94)']]);
+  nunDark = tintNun([[0, 'rgba(70,40,110,.82)'], [0.25, 'rgba(14,8,28,.92)'], [1, 'rgba(8,4,18,.95)']]);
 };
 const motes = Array.from({ length: 46 }, () => ({ x: Math.random(), y: Math.random(), v: 0.012 + Math.random() * 0.03, r: 0.5 + Math.random() * 1.5, ph: Math.random() * 6.3, a: 0.3 + Math.random() * 0.6 }));
 let motePrev = performance.now();
