@@ -24,7 +24,7 @@ import { createPauseMenu } from './ui/pausemenu.js';
 import { loadSettings, speedToTravelMs } from './settings.js';
 import { loadSongs, findChart } from './game/songs.js';
 import { MusicTrack, loadEditorMusic, decodeMusic } from './audio/music.js';
-import { recordId, saveRecord } from './game/records.js';
+import { recordId, saveRecord, loadRecords } from './game/records.js';
 import { Tutorial } from './game/tutorial.js';
 
 const canvas = document.getElementById('game');
@@ -96,6 +96,7 @@ const state = {
   laneStripes: settings.laneStripes, // 레인 구분 보조 (Day 23 설정, 기본 꺼짐)
   laneLights: settings.laneLights,
   timingBar: settings.timingBar, // 타이밍 막대 (Day 60)
+  sparksOn: settings.sparks, sparksCfg: config.sparks, // 빛 조각 (Day 67, 설정에서 끄기)
   noteThickness: config.noteThickness,
   longBodyAlpha: config.longNote.bodyAlpha,
   gaugeBar: config.gaugeBar, // 게이지 막대 색·크기 (Day 24 보완)
@@ -237,7 +238,7 @@ if (state.fatal) {
   let ending = null;
   function finishSong() {
     const res = resultText(play, config, opts);
-    recordResult(res);
+    const rec = recordResult(res); // 이전 최고 점수와 새 기록 여부 (Day 66)
     const j = play.judge;
     const p = loadProgress(config.progress);
     const out = onSongEnd(p, { songId, vol: songMeta.vol, rank: res.rank, failed: j.failed, auto: opts.autoMode, practice: !!opts.practice, tutorial: false });
@@ -253,6 +254,7 @@ if (state.fatal) {
         song: songMeta.song || c?.title || '', chart: songMeta.chart || c?.name || '', lv: songMeta.lv || c?.difficulty || 0, six: opts.sixMode,
         rank: res.rank, score: j.score, acc: Number(res.accuracy), maxCombo: j.maxCombo, total: j.total, counts, fast: j.fast, slow: j.slow,
         timing: { ...j.timingStats(), latency: clock.latencyMs, judge: clock.judgeMs, min: config.timing.minHits, tip: config.timing.tipMs }, // 내 타이밍 평균 (Day 60)
+        fc: !j.failed && j.total > 0 && j.maxCombo === j.total, rec, // FULL COMBO·NEW RECORD (Day 66)
         failed: j.failed, practice: opts.practice ?? null, auto: opts.autoMode, light: out.light,
         prog: { phase: p.phase, ended: p.ended, lights: p.lights, fall: p.fall, pur: p.pur, shards: p.shards },
         retry: 'index.html' + location.search, select: selectUrl(), reselect: opts.practice ? selectUrl({ prac: `${opts.practice.from}-${opts.practice.to}` }) : null,
@@ -295,12 +297,33 @@ if (state.fatal) {
 
   // 최고 기록 (Day 25): 한 판이 끝나면 한 번만 저장. 자동 플레이·실패한 판은 넣지 않음
   let recorded = false;
+  //  돌려주는 값 (Day 66): { prev: 이전 최고 점수(처음이면 null), isNew: 이전보다 높으면 true }. 기록 안 남는 판은 null
   function recordResult(res) {
-    if (recorded) return;
+    if (recorded) return null;
     recorded = true;
-    if (opts.autoMode || opts.tutorial || opts.practice || opts.editorTest || res.failed) return;
+    if (opts.autoMode || opts.tutorial || opts.practice || opts.editorTest || res.failed) return null;
     const j = play.judge;
-    saveRecord(recordId(songId, chartId), { score: j.score, rank: res.rank, fullCombo: j.total > 0 && j.maxCombo === j.total });
+    const id = recordId(songId, chartId);
+    const old = loadRecords()[id];
+    saveRecord(id, { score: j.score, rank: res.rank, fullCombo: j.total > 0 && j.maxCombo === j.total });
+    const prev = old ? old.score : null;
+    return { prev, isNew: prev === null || j.score > prev };
+  }
+
+  // 곡 시작 카드 (Day 68): 곡이 시작되면(처음부터 다시 포함) 가운데에 곡 제목·채보 이름·난이도(연습이면 마디).
+  //  첫 노트가 가운데에서 나오기 직전에 사라짐. 튜토리얼·데모는 없음. 판정·대기 시간은 그대로
+  function titleCardAt(now) {
+    const C = config.titleCard, c = play.chart;
+    if (opts.tutorial || opts.demoMode || !c || play.status !== 'playing') return null;
+    const s0 = play.startAt - config.chartLeadMs;
+    const first = c.notes.length ? play.startAt + c.notes[0].time - opts.travelMs : play.startAt;
+    const end = s0 + Math.max(C.minMs, Math.min(C.maxMs, first - s0));
+    if (now < s0 || now >= end) return null;
+    const a = Math.min(1, (now - s0) / C.inMs, (end - now) / C.outMs);
+    const name = songMeta.chart || c.name || '';
+    const lv = songMeta.lv || c.difficulty || 0;
+    const sub = `${opts.sixMode ? '6키' : '4면'}${name ? ' · ' + name : ''}` + (opts.practice ? ` · 연습 ${opts.practice.from}~${opts.practice.to}마디` : lv ? ` · Lv.${(lv / 10).toFixed(1)}` : '');
+    return { title: songMeta.song || c.title || '', sub, a: Math.max(0, a) };
   }
 
   let last = performance.now();
@@ -335,6 +358,7 @@ if (state.fatal) {
       state.guide = tutorial.showing ? { ...tutorial.showing, buttons: tutorial.buttons(uiLayout(state.layout)) } : null;
     }
     updateView(state, play, t, config, opts);
+    state.titleCard = titleCardAt(t);
     state.audioState = audio.state;
     state.fps = Math.round((state.fps ?? 60) * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05); // 버벅임 확인용 (Day 20)
     state.message = statusText(play, opts, audio.ready);

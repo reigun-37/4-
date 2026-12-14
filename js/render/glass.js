@@ -164,3 +164,31 @@ export function hitGlow(ctx, segs, th, a) {
   }
   ctx.restore();
 }
+
+// 빛 조각 (Day 67): 맞힌 판정선(segs)에서 금빛 유리 조각이 튀어 흩어짐. 대부분 안쪽(to 쪽)으로, 일부는 바깥으로
+//  k = 0(막 튐) → 1(사라짐), seed = 조각마다 같은 모양이 되게 하는 수, cfg = config.sparks.perfect / great
+export function sparkBurst(ctx, segs, to, th, k, seed, cfg) {
+  if (k >= 1 || !segs.length) return;
+  let s = seed >>> 0 || 1;
+  const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const e = 1 - Math.pow(1 - k, 3), a = Math.pow(1 - k, 1.4);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < cfg.n; i++) {
+    const [p, q] = segs[Math.floor(rnd() * segs.length)];
+    const u = 0.1 + rnd() * 0.8, x0 = p.x + (q.x - p.x) * u, y0 = p.y + (q.y - p.y) * u;
+    const len = Math.hypot(q.x - p.x, q.y - p.y) || 1, tx = (q.x - p.x) / len, ty = (q.y - p.y) / len;
+    let nx = -ty, ny = tx;
+    if ((to.x - x0) * nx + (to.y - y0) * ny < 0) { nx = -nx; ny = -ny; } // 안쪽을 향하게
+    const side = rnd() < 0.75 ? 1 : -0.45, sp = (rnd() - 0.5) * 1.4;
+    const dist = cfg.speed * th * (0.55 + rnd() * 0.7) * e;
+    const x = x0 + (nx * side + tx * sp) * dist, y = y0 + (ny * side + ty * sp) * dist;
+    const r = cfg.size * th * (0.6 + rnd() * 0.7) * (1 - k * 0.5), rot = rnd() * 6.28 + k * (rnd() - 0.5) * 8;
+    const c = Math.cos(rot), sn = Math.sin(rot), w = r * 0.45;
+    const dia = (rr, ww) => { ctx.beginPath(); ctx.moveTo(x + c * rr, y + sn * rr); ctx.lineTo(x - sn * ww, y + c * ww); ctx.lineTo(x - c * rr, y - sn * rr); ctx.lineTo(x + sn * ww, y - c * ww); ctx.closePath(); };
+    ctx.shadowColor = rgba(HOLY, 1); ctx.shadowBlur = th * 0.9 * a;
+    dia(r, w); ctx.fillStyle = rgba(HOLY, 0.85 * a); ctx.fill();
+    ctx.shadowBlur = 0;
+    dia(r * 0.5, w * 0.5); ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fill();
+  }
+  ctx.restore();
+}

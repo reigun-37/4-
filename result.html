@@ -55,6 +55,15 @@
   @keyframes prism { to { background-position: -200% 0; } }
   .rank.low { background: linear-gradient(180deg, #f2f2f6, #b9bccb); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 8px rgba(255,255,255,.3)); }
   .rank.fail { background: linear-gradient(180deg, #e6d6ff, #8c6ad8); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 14px rgba(150,90,255,.8)); }
+  /* FULL COMBO·ALL PERFECT·NEW RECORD (Day 66) */
+  .rkc { display: flex; flex-direction: column; align-items: center; min-width: 132px; }
+  .badge { margin-top: 4px; font-family: 'Cinzel', serif; font-size: 11px; font-weight: 700; letter-spacing: 2px; white-space: nowrap; opacity: 0; transform: scale(.6); transition: opacity .4s, transform .5s cubic-bezier(.2,1.5,.4,1); color: #ffe9c2; text-shadow: 0 0 8px rgba(var(--glow),.95), 0 0 2px #fff; }
+  .badge.on { opacity: 1; transform: none; }
+  .badge.ap { color: transparent; background: linear-gradient(100deg, #ffd6f2, #fff6d8 25%, #c8f7ff 50%, #e3d4ff 75%, #ffd6f2); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; text-shadow: none; filter: drop-shadow(0 0 6px rgba(255,255,255,.9)); animation: prism 3s linear infinite; }
+  .newRec { height: 15px; margin-top: 2px; font-family: 'Cinzel', serif; font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #ffe9c2; text-shadow: 0 0 8px rgba(var(--glow),.9); opacity: 0; transform: translateX(-6px); transition: opacity .4s, transform .4s; }
+  .newRec.on { opacity: 1; transform: none; animation: shine 1.6s ease-in-out infinite alternate; }
+  .newRec span { margin-left: 6px; font-size: 12px; color: #fff6e6; }
+  @keyframes shine { from { text-shadow: 0 0 4px rgba(var(--glow),.6); } to { text-shadow: 0 0 12px rgba(var(--glow),1), 0 0 2px #fff; } }
   .sc .lab { font-family: 'Cinzel', serif; font-size: 10px; letter-spacing: 3px; opacity: .6; }
   .sc .num { font-family: 'Cinzel', serif; font-size: 38px; font-weight: 700; letter-spacing: 1px; line-height: 1.1; }
   .failTag { font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 4px; color: #c9a8ff; margin-bottom: 2px; }
@@ -103,11 +112,12 @@
     </div>
     <div class="panel glass">
       <div class="head">
-        <div class="rank" id="rank"></div>
+        <div class="rkc"><div class="rank" id="rank"></div><div class="badge" id="badge"></div></div>
         <div class="sc">
           <div class="failTag" id="failTag" style="display:none">FAILED</div>
           <div class="lab">SCORE</div>
           <div class="num" id="score">0</div>
+          <div class="newRec" id="newRec"></div>
         </div>
       </div>
       <div class="acc">
@@ -203,6 +213,12 @@ function show() {
   const R = $('rank'); R.className = 'rank'; R.textContent = rank; void R.offsetWidth;
   if (rank === 'SSS') R.classList.add('sss'); else if (rank === 'F') R.classList.add('fail'); else if ('BCD'.includes(rank)) R.classList.add('low');
   $('failTag').style.display = j.failed ? '' : 'none';
+  // FULL COMBO·ALL PERFECT·NEW RECORD (Day 66). 전부 Perfect면 ALL PERFECT만. 새 기록 = 이전 최고보다 높거나 처음 깬 채보
+  const ap = rank === 'SSS', fc = REAL ? !!REAL.fc : !j.failed && j.maxCombo === TOTAL;
+  const rec = REAL ? REAL.rec : kind === 'SSS' ? { prev: 987660, isNew: true } : null;
+  const B = $('badge'); B.className = 'badge' + (ap ? ' ap' : ''); B.textContent = ap ? 'ALL PERFECT' : fc ? 'FULL COMBO' : '';
+  const NR = $('newRec'); NR.className = 'newRec';
+  NR.innerHTML = rec && rec.isNew ? 'NEW RECORD' + (rec.prev != null ? `<span>+${(score - rec.prev).toLocaleString()}</span>` : '') : '';
   $('score').textContent = '0'; $('acc').textContent = '0.0%'; $('accBar').style.width = '0';
   $('combo').textContent = `${j.maxCombo}/${TOTAL}`;
   $('btns').className = 'btns'; $('prog').className = 'prog glass';
@@ -251,6 +267,8 @@ function show() {
   T0 = performance.now();
   later(500, () => { R.classList.add('on'); flash = performance.now(); });
   later(700, () => countUp(score, acc));
+  if (B.textContent) later(950, () => B.classList.add('on'));
+  if (NR.innerHTML) later(1750, () => NR.classList.add('on'));
   [...$('grid').children].forEach((d, i) => later(900 + i * 90, () => d.classList.add('on')));
   later(1350, () => { $('fs').classList.add('on'); $('tip').classList.add('on'); });
   later(2000, () => $('prog').classList.add('on'));

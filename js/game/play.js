@@ -21,6 +21,7 @@ export class ChartPlay {
     this.notes = [];                  // { key, time, judged(판정 이름, 없으면 아직) } (+ 롱노트 칸)
     this.judge = new Judge(config);   // 판정·콤보·점수 (롱노트 틱·끝 포함)
     this.flashes = [];                // 맞힌 노트 번쩍임 { key, at, soft }
+    this.sparks = [];                 // 빛 조각 (Day 67) { key, at, big(Perfect), seed }
     this.lasers = [];                 // 레이저 발사 연출 { key, at } (Day 43)
     this.scroll = new ScrollMap();    // 노트 화면 위치 (배속 1). 채보를 시작하면 기믹 타임라인(pos가 같음)으로 바뀜 (Day 36)
     this.timeline = null;             // 기믹 타임라인 (Day 36, js/game/timeline.js)
@@ -90,6 +91,7 @@ export class ChartPlay {
     this.judge.showTickText = this.opts.tickText;
     this.judge.setTotal(Judge.unitCount(this.notes));
     this.flashes = [];
+    this.sparks = [];
     this.nextClick = 0;
     this.status = 'playing';
     this.onStart?.(this.startAt, now); // 음악 맞춰 틀기 (Day 31, 에디터 해보기)
@@ -115,12 +117,21 @@ export class ChartPlay {
     const note = this.judge.press(this.notes, k, now);
     if (note) this.flashes.push({ key: note.key, at: now });
     if (note?.judged === 'Perfect') this.hitSound.perfect(this.opts.autoMode ? now : null); // Perfect 반짝 (Day 62 보완 2)
+    if (note) this.spark(note.key, now);
     if (note?.laser) this.lasers.push({ key: note.key, at: now }); // 레이저 (Day 43): Miss만 빼고 맞히면 발사
   }
 
   // 키를 뗌 (롱노트 판정, Day 8)
   release(k, now) {
     this.judge.release(this.notes, k, now);
+    this.spark(k, now); // 롱노트 끝을 Perfect·Great로 뗐으면 빛 조각
+  }
+
+  // 빛 조각 (Day 67): 방금(now) 나온 판정이 Perfect·Great면 그 키 판정선에서 튐. 틱·다시 잡기는 판정 글자가 새로 안 생겨 안 튐
+  spark(key, now) {
+    const l = this.judge.last;
+    if (!l || l.at !== now || (l.name !== 'Perfect' && l.name !== 'Great')) return;
+    this.sparks.push({ key, at: now, big: l.name === 'Perfect', seed: (Math.random() * 1e9) | 0 });
   }
 
   // 이 키의 롱노트를 지금 누르고 있는지
@@ -179,6 +190,7 @@ export class ChartPlay {
       return !n.judged || ((n.judged === 'Miss' || n.judged === 'pass') && n.time + config.notePassMs > now); // pass = 안 밟고 지나간 함정 (Day 41)
     });
     this.flashes = this.flashes.filter((f) => now - f.at < config.hitFlashMs);
+    this.sparks = this.sparks.filter((f) => now - f.at < config.sparks.ms);
     this.lasers = this.lasers.filter((l) => now - l.at < config.laser.ms);
   }
 }

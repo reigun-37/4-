@@ -51,6 +51,10 @@
   .volInfo .mt b.on { opacity: 1; background: rgba(var(--soft),.22); border-color: rgba(var(--soft),.75); }
   .ch .rec { font-size: 10px; opacity: .8; display: flex; align-items: center; gap: 5px; }
   .ch .rk { font-family: 'Cinzel', serif; color: #ffe9c2; }
+  /* 깬 표시 (Day 66): CLEAR · FC(풀콤보) · AP(전부 Perfect) */
+  .ch .mk { font-family: 'Cinzel', serif; font-size: 8px; font-weight: 700; letter-spacing: 1px; padding: 1px 5px; border-radius: 999px; border: 1px solid rgba(var(--soft),.45); color: rgba(255,246,230,.85); }
+  .ch .mk.fc { border-color: rgba(var(--glow),.9); color: #ffe9c2; box-shadow: 0 0 6px rgba(var(--glow),.55); }
+  .ch .mk.ap { border-color: rgba(255,255,255,.9); color: #fff; background: linear-gradient(100deg, rgba(255,214,242,.35), rgba(200,247,255,.35), rgba(227,212,255,.35)); box-shadow: 0 0 8px rgba(255,255,255,.6); }
   .ch .orb { width: 16px; height: 16px; background: url(assets/orb/full.png) center/260% no-repeat; border-radius: 50%; }
   .opts { display: flex; gap: 6px; margin-top: 10px; font-size: 10px; opacity: .85; }
   .opts span { padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(255,240,210,.25); cursor: pointer; }
@@ -165,7 +169,7 @@ const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 // 예시 곡 (실제 곡은 songs/songs.json에서 읽게 바꿀 예정). r = 최고 랭크, 채보 [레벨, 이름, 점수, 랭크]
 const SONGS_DEMO = [
-  { t: '새벽의 기도', a: 'Suno', bpm: 128, len: '2:14', c4: [[8, '순례', 995210, 'S'], [27, '기도', 0, ''], [52, '성전', 0, '']], c6: [[10, '순례', 0, ''], [31, '기도', 0, '']] },
+  { t: '새벽의 기도', a: 'Suno', bpm: 128, len: '2:14', c4: [[8, '순례', 995210, 'S', null, true], [27, '기도', 0, ''], [52, '성전', 0, '']], c6: [[10, '순례', 0, ''], [31, '기도', 0, '']] },
   { t: '무너진 제단', a: 'Suno', bpm: 142, len: '2:31', c4: [[12, '순례', 982140, 'S'], [35, '기도', 911302, 'A'], [68, '성전', 0, '']], c6: [[15, '순례', 970002, 'S'], [40, '기도', 0, '']] },
   { t: '빛의 잔향', a: 'Suno', bpm: 156, len: '2:05', c4: [[18, '순례', 0, ''], [44, '기도', 0, ''], [79, '성전', 0, '']], c6: [[22, '순례', 0, '']] },
   { t: '별이 내리는 밤', a: 'Suno', bpm: 110, len: '2:48', c4: [[6, '순례', 0, ''], [30, '기도', 0, '']], c6: [[9, '순례', 0, '']] },
@@ -226,10 +230,10 @@ function render() {
   $('dT').textContent = s.t; $('dA').textContent = `BPM ${s.bpm} · ${s.len} · ${s.a}`;
   document.querySelectorAll('#tabs span').forEach((t) => t.classList.toggle('on', t.dataset.m === mode));
   const C = $('charts'); C.innerHTML = '';
-  cs.forEach(([lv, name, sc, rk], i) => {
+  cs.forEach(([lv, name, sc, rk, , fc], i) => {
     const d = document.createElement('div'); d.className = 'ch' + (i === chart ? ' on' : '') + (LVF !== null && !inLv(lv) ? ' out' : '');
     // 이미 깬 채보는 작은 완전한 구 표시 (게임에서도 완전한 구로 나옴)
-    d.innerHTML = `<span class="lv">${fmt(lv)}</span><span>${name}</span><span class="rec">${sc ? sc.toLocaleString() + `<span class="rk">${rk}</span><span class="orb"></span>` : '–'}</span>`;
+    d.innerHTML = `<span class="lv">${fmt(lv)}</span><span>${name}</span><span class="rec">${sc ? sc.toLocaleString() + `<span class="rk">${rk}</span>${rk === 'SSS' ? '<span class="mk ap">AP</span>' : fc ? '<span class="mk fc">FC</span>' : '<span class="mk">CLEAR</span>'}<span class="orb"></span>` : '–'}</span>`;
     d.onclick = () => { chart = i; render(); };
     C.appendChild(d);
   });

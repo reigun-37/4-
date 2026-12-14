@@ -10,6 +10,8 @@ export function updateView(state, play, now, config, opts) {
   // 롱노트 틱 번쩍임(soft)은 누르고 있는 동안 계속 나오므로 연하게
   // 레이저 발사 (Day 43): 0.2초 동안 진하게 시작해서 사라짐
   state.lasers = (play.lasers ?? []).map((l) => ({ key: l.key, a: Math.max(0, 1 - (now - l.at) / config.laser.ms) * config.laser.alpha }));
+  // 빛 조각 (Day 67): k = 0(막 튐)~1(사라짐). 설정에서 끄면 없음
+  state.sparks = state.sparksOn === false ? [] : (play.sparks ?? []).filter((f) => now >= f.at).map((f) => ({ key: f.key, k: (now - f.at) / config.sparks.ms, big: f.big, seed: f.seed }));
   state.flashes = play.flashes.map((f) => ({ key: f.key, a: (1 - (now - f.at) / config.hitFlashMs) * (f.soft ? 0.35 : 1) }));
 
   const { travelMs } = opts;

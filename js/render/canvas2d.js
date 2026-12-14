@@ -2,7 +2,7 @@
 // 나중에 WebGL로 바꿀 때는 같은 메서드를 가진 다른 렌더러를 만들어 바꿔 끼운다.
 // Day 53: 4면은 「무너진 신전의 신성한 구」 그림 (하얀 유리 판정선, 금빛 유리 노트, 가운데 구). 유리 그리기 도구는 glass.js
 //  (가로 6키는 canvas2d-six.js가 따로 그림. Day 54에 바꿈)
-import { glassBar, longTube, laserBand, judgeTube, hitGlow } from './glass.js';
+import { glassBar, longTube, laserBand, judgeTube, hitGlow, sparkBurst } from './glass.js';
 import { LightBeam, ease } from './beam.js';
 import { landView } from '../game/layout.js';
 
@@ -62,6 +62,7 @@ export class Canvas2DRenderer {
     this.drawNotes(fl, style, { ...state, notes: withLongTails(state.notes) });
     this.drawLasers(fl, style, state);
     this.drawFlashes(fl, style, state);
+    this.drawSparks(fl, state);
     // 4면 가로 보기 (Day 57): 세로 화면이면 구·빛기둥·가운데 글자·결과·안내를 눕혀서 그림 (폰을 가로로 들고 함)
     const land = landView(layout);
     if (land) { ctx.save(); land.apply(ctx); }
@@ -70,6 +71,7 @@ export class Canvas2DRenderer {
     // 클리어 빛기둥 (Day 55): 가운데 구에서 위로
     if (state.beamAt != null) this.beam.draw(ctx, { x: lf.center.x, y: lf.center.y, r: Math.max(15, Math.min(w, h) * 0.036) }, state.beamAt, ll.width);
     this.drawText(ll, state);
+    this.drawTitleCard(ll, state);
     this.drawResult(ll, state);
     this.drawGuide(ll, state);
     if (land) ctx.restore();
@@ -325,6 +327,19 @@ export class Canvas2DRenderer {
     }
   }
 
+  // 빛 조각 (Day 67): 맞힌 판정선에서 가운데 쪽으로 튀는 금빛 유리 조각
+  drawSparks(layout, state) {
+    if (!state.sparks?.length) return;
+    const th = this.tubeTh(layout), c = state.sparksCfg, to = layout.center;
+    for (const f of state.sparks) {
+      const key = layout.keys[f.key];
+      if (!key) continue;
+      const pts = this.notePts(layout, key, 1, 0), segs = [];
+      for (let i = 0; i < pts.length - 1; i++) segs.push([pts[i], pts[i + 1]]);
+      sparkBurst(this.ctx, segs, to, th, f.k, f.seed, f.big ? c.perfect : c.great);
+    }
+  }
+
   // 중앙 생성 영역 (터치하면 퍼지는 원)
   drawSpawn(layout, pulse, color = '#ffffff') {
     const { ctx } = this;
@@ -349,6 +364,37 @@ export class Canvas2DRenderer {
   }
 
   // 글자 UI: 중앙에 연하게 (설계 원칙 6)
+  // 곡 시작 카드 (Day 68): 가운데에 유리 카드로 곡 제목, 아래에 4면/6키 · 채보 이름 · 난이도. 살짝 떠오르며 나타났다 사라짐
+  drawTitleCard(layout, state) {
+    const tc = state.titleCard;
+    if (!tc || tc.a <= 0 || !tc.title) return;
+    const { ctx } = this;
+    const size = Math.min(layout.width, layout.height);
+    const cx = layout.center.x, cy = layout.center.y - (1 - tc.a) * size * 0.02;
+    ctx.save();
+    ctx.globalAlpha = tc.a;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tFont = `bold ${Math.round(size * 0.058)}px system-ui, sans-serif`, sFont = `${Math.round(size * 0.03)}px system-ui, sans-serif`;
+    ctx.font = tFont; const tw = ctx.measureText(tc.title).width;
+    ctx.font = sFont; const sw = ctx.measureText(tc.sub).width;
+    const w = Math.min(layout.width * 0.86, Math.max(tw, sw) + size * 0.16), h = size * 0.2;
+    const x = cx - w / 2, y = cy - h / 2;
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, 'rgba(255,250,240,0.16)'); g.addColorStop(1, 'rgba(255,236,200,0.05)');
+    ctx.fillStyle = 'rgba(6,6,18,0.55)';
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, h * 0.22); ctx.fill();
+    ctx.fillStyle = g; ctx.fill();
+    ctx.shadowColor = 'rgba(255,214,150,0.5)'; ctx.shadowBlur = size * 0.03;
+    ctx.strokeStyle = 'rgba(255,236,200,0.4)'; ctx.lineWidth = Math.max(1, size * 0.003); ctx.stroke();
+    ctx.shadowBlur = size * 0.02;
+    ctx.fillStyle = '#fff6e6'; ctx.font = tFont;
+    ctx.fillText(tc.title, cx, cy - h * 0.14, w - size * 0.06);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,226,176,0.85)'; ctx.font = sFont;
+    ctx.fillText(tc.sub, cx, cy + h * 0.25, w - size * 0.06);
+    ctx.restore();
+  }
+
   drawText(layout, state) {
     if (state.result || state.beamAt != null) return; // 결과 화면(Day 24)·클리어 빛기둥(Day 55) 때는 가운데 글자를 숨김
     const { ctx } = this;

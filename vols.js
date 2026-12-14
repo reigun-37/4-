@@ -38,7 +38,7 @@ window.fakeVolSongs = function (vol) {
     const mk = (n, names) => names.slice(0, n).map((nm, k) => {
       const lv = Math.min(100, base + k * (12 + Math.floor(r() * 15)) + 1);
       const sc = done && k === 0 ? 900000 + Math.floor(r() * 100000) : 0;
-      return [lv, nm, sc, sc ? (sc >= 1000000 ? 'SSS' : sc >= 950000 ? 'S' : 'A') : ''];
+      return [lv, nm, sc, sc ? (sc >= 1000000 ? 'SSS' : sc >= 950000 ? 'S' : 'A') : '', null, sc >= 970000]; // 예시 풀콤보 (Day 66)
     });
     list.push({ vol: vol.id, t: `${t}`, a: 'Suno', bpm, len: `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`,
       c4: mk(2 + Math.floor(r() * 2), ['순례', '기도', '성전']), c6: mk(1 + Math.floor(r() * 2), ['순례', '기도']) });

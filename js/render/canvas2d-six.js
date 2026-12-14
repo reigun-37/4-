@@ -6,7 +6,7 @@ import { Canvas2DRenderer, scaleAt, withLongTails } from './canvas2d.js';
 import { ease } from './beam.js';
 
 const TRAVEL = 0.7; // 클리어 때 구가 가운데로 오는 시간(초). 그 뒤 빛기둥 (Day 55)
-import { glassBar, longTube, laserBand, judgeTube, hitGlow } from './glass.js';
+import { glassBar, longTube, laserBand, judgeTube, hitGlow, sparkBurst } from './glass.js';
 
 export class Canvas2DSixRenderer extends Canvas2DRenderer {
   draw(state) {
@@ -31,6 +31,7 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     this.drawSixNotes(fl, { ...state, notes: withLongTails(state.notes) });
     this.drawSixLasers(fl, state);
     this.drawSixFlashes(sw, state);
+    this.drawSixSparks(sw, state);
     // 구 (Day 54): 오른쪽 위 모서리에 작게 (일시정지 버튼 자리, Day 50 시험 화면과 같은 자리·크기)
     // 클리어 (Day 55): 구가 0.7초 동안 커지며 가운데로 온 뒤 빛기둥. 레인은 살짝 어둡게
     const short = Math.min(layout.width, layout.height), r0 = Math.max(15, short * 0.036);
@@ -42,6 +43,7 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     this.drawOrbAt(o.x, o.y, o.r, { ...state, beamAt: ba });
     if (ba != null) this.beam.draw(ctx, o, ba, layout.width);
     this.drawText(layout, state);
+    this.drawTitleCard(layout, state);
     this.drawResult(layout, state);
     this.drawGuide(layout, state);
     this.drawPause(layout, { ...state, orbCorner: true });
@@ -128,6 +130,17 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
       if (!key) continue;
       const [a1, b1] = this.lanePts(layout, key, 1, 0.06), [a2, b2] = this.lanePts(layout, key, s0, 0.06);
       laserBand(this.ctx, a1, b1, a2, b2, state.noteThickness, l.a, this.time);
+    }
+  }
+
+  // 빛 조각 (Day 67): 맞힌 레인 판정선에서 소실점 쪽으로
+  drawSixSparks(layout, state) {
+    if (!state.sparks?.length) return;
+    const th = this.tubeTh(layout), c = state.sparksCfg;
+    for (const f of state.sparks) {
+      const key = layout.keys[f.key];
+      if (!key) continue;
+      sparkBurst(this.ctx, [this.lanePts(layout, key, 1, 0.02)], layout.vanish, th, f.k, f.seed, f.big ? c.perfect : c.great);
     }
   }
 

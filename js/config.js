@@ -54,6 +54,12 @@ export const config = {
   judgeTextMs: 600,
   // 맞힌 노트가 판정선에서 번쩍이는 시간 (ms)
   hitFlashMs: 180,
+  // 빛 조각 (Day 67): Perfect·Great로 맞히면 판정선에서 금빛 유리 조각이 튐. 롱노트 중간 틱·Good·Bad는 안 튐
+  //  ms 사라지는 시간, n 조각 수, speed 튀는 거리(판정선 두께 배수), size 조각 크기(판정선 두께 배수)
+  // 곡 시작 카드 (Day 68): 곡이 시작될 때 가운데에 곡 제목·채보 카드. 첫 노트가 가운데에서 나오기 전에 사라짐
+  //  inMs 나타나는 시간, outMs 사라지는 시간, maxMs 가장 오래 보이는 시간, minMs 가장 짧게 보이는 시간
+  titleCard: { inMs: 250, outMs: 400, maxMs: 2600, minMs: 900 },
+  sparks: { ms: 450, perfect: { n: 10, speed: 6, size: 0.7 }, great: { n: 6, speed: 4, size: 0.5 } },
   // 키 반응음 (누를 때마다). 나중에 다른 소리(파일 등)로 바꿀 때 여기만 고친다.
   // 키 소리 (Day 62 보완 2: 손뼉 K5, Perfect 반짝 P1, 빛기둥 천사 화음 B7 — js/audio/sfx.js). 크기 배율, 설정의 효과음 크기를 곱함
   hitSound: { volume: 1, perfect: 1, beam: 1 },

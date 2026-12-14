@@ -5,6 +5,7 @@
 //  - musicVolume, sfxVolume: 음악·효과음 크기 0~100 (Day 23, %. 음악은 곡이 들어오면 적용)
 //  - laneStripes, laneLights: 레인 구분 보조 (Day 23, 바닥 줄무늬·노트 레인 빛, 기본 꺼짐. 4면에 적용)
 //  - timingBar: 타이밍 막대 (Day 60, 판정 글자 아래 친 타이밍 표시, 기본 꺼짐)
+//  - sparks: 빛 조각 (Day 67, Perfect·Great로 맞히면 판정선에서 금빛 조각이 튐, 기본 켜짐)
 
 import { config } from './config.js';
 
@@ -14,6 +15,7 @@ export const DEFAULTS = {
   musicVolume: 100, sfxVolume: 100,
   laneStripes: config.laneStripes, laneLights: config.laneLights,
   timingBar: false, // 타이밍 막대 (Day 60, 기본 꺼짐)
+  sparks: true, // 빛 조각 (Day 67, 기본 켜짐)
 };
 
 // 노트 속도 → 도달 시간 (ms)
