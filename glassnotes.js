@@ -1,5 +1,5 @@
 // 유리 노트 그리기 (Day 50 시험): notes.html의 노트·판정선·레이저 그리기를 그대로 옮겨 게임 시험 화면(beam.html)에서 씀
-// makeGlassNotes(ctx) → { setSize(w, h), box, frame(t), playing }
+// makeGlassNotes(ctx) → { setSize(w, h), box, frame(t), playing, six(가로 6키로 그림), sixGeom }
 'use strict';
 function makeGlassNotes(ctx) {
 let W = 0, H = 0;
@@ -278,11 +278,111 @@ function drawLasers(t) {
 }
 
 
+// ---------- 가로 6키 (Day 50 시험): 실제 게임 6키 배치(data/layout6.json, js/game/layout6.js)와 같은 계산 ----------
+// 아래쪽 판정선 6레인, 위쪽 끝(노트 생성)에서 판정선 폭의 0.3배로 좁아지는 사다리꼴
+const L6 = { lanes: 6, fieldWidth: 0.88, topRatio: 0.3, topInset: 0.04, lineInset: 0.10, edgeMargin: 16 };
+function six() {
+  const short = Math.min(W, H), m = L6.edgeMargin;
+  const L = m, R = W - m, T = m, Bt = H - m;
+  const judgeY = Bt - Math.round(short * L6.lineInset), spawnY = T + Math.round(short * L6.topInset);
+  const cx = (L + R) / 2, fw = (R - L) * L6.fieldWidth, x1 = cx - fw / 2;
+  const xs = Array.from({ length: L6.lanes + 1 }, (_, i) => x1 + (fw * i) / L6.lanes);
+  const r0 = L6.topRatio, vy = (spawnY - r0 * judgeY) / (1 - r0);
+  return { L, R, T, B: Bt, judgeY, spawnY, cx, xs, vy, r0, short };
+}
+const persp6 = (p) => { const r0 = L6.topRatio; return 1 / (1 + (1 / r0 - 1) * (1 - p)); };
+const tow6 = (S, x, s) => ({ x: S.cx + (x - S.cx) * s, y: S.vy + (S.judgeY - S.vy) * s });
+function lane6(S, i, s, gap = 0.14) { const a = S.xs[i], b = S.xs[i + 1], g = (b - a) * gap; return [tow6(S, a + g, s), tow6(S, b - g, s)]; }
+const notes6 = [], lasers6 = [], flash6 = [];
+function spawn6(t) {
+  const lane = (Math.random() * 6) | 0, r = Math.random();
+  const n = { lane, t0: t, t1: t + ARRIVE, kind: r < 0.5 ? 'tap' : r < 0.7 ? 'long' : r < 0.82 ? 'trap' : 'laser' };
+  if (n.kind === 'long') n.tEnd = n.t1 + 0.7 + Math.random() * 0.8;
+  notes6.push(n);
+}
+function hit6(n, t) {
+  const S = six(); flash6.push({ t, seg: lane6(S, n.lane, 1, 0.02) });
+  if (n.kind === 'laser') lasers6.push({ lane: n.lane, t });
+}
+function drawField6(t) {
+  const S = six(), th = Math.max(7, S.short * 0.02);
+  // 레인 바닥 (아주 연하게 번갈아) + 레인 경계
+  for (let i = 0; i < 6; i++) {
+    const a = tow6(S, S.xs[i], S.r0), b = tow6(S, S.xs[i + 1], S.r0);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(S.xs[i + 1], S.judgeY); ctx.lineTo(S.xs[i], S.judgeY); ctx.closePath();
+    ctx.fillStyle = i % 2 ? 'rgba(255,236,200,.025)' : 'rgba(255,236,200,.05)'; ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 6; i++) { const a = tow6(S, S.xs[i], S.r0); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(S.xs[i], S.judgeY); ctx.stroke(); }
+  // 판정선: 하얀 유리 관 (4면과 같은 모양)
+  const a = { x: S.xs[0], y: S.judgeY }, b = { x: S.xs[6], y: S.judgeY };
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+  ctx.shadowColor = '#ffffff'; ctx.shadowBlur = th * 1.4; ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = th * 1.3; ctx.stroke();
+  ctx.shadowBlur = 0;
+  { const g = ctx.createLinearGradient(0, S.judgeY - th / 2, 0, S.judgeY + th / 2);
+    g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.2, 'rgba(255,255,255,.25)'); g.addColorStop(0.55, 'rgba(255,255,255,.15)'); g.addColorStop(0.85, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,.85)');
+    ctx.strokeStyle = g; ctx.lineWidth = th; ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(a.x, a.y - th * 0.18); ctx.lineTo(b.x, b.y - th * 0.18); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = th * 0.14; ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  for (let i = 1; i < 6; i++) { ctx.beginPath(); ctx.arc(S.xs[i], S.judgeY, th * 0.16, 0, Math.PI * 2); ctx.fill(); }
+  // 맞힌 자리 빛
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (let i = flash6.length - 1; i >= 0; i--) {
+    const f = flash6[i], k = 1 - (t - f.t) / 0.35;
+    if (k <= 0) { flash6.splice(i, 1); continue; }
+    const [p, q] = f.seg;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
+    ctx.shadowColor = '#ffffff'; ctx.shadowBlur = th * 3 * k;
+    ctx.strokeStyle = `rgba(255,255,255,${0.9 * k})`; ctx.lineWidth = th * (1.2 + (1 - k) * 1.2); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,255,255,${k})`; ctx.lineWidth = th * 0.35; ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawNotes6(t) {
+  const S = six(), thBase = Math.max(10, S.short * 0.032);
+  for (const n of notes6) if (n.kind === 'long') {
+    const pH = Math.min(1, (t - n.t0) / ARRIVE), pT = Math.max(0, Math.min(1, (t - (n.tEnd - ARRIVE)) / ARRIVE));
+    if (pH <= pT) continue;
+    const [h1, h2] = lane6(S, n.lane, persp6(pH), 0.06), [t1, t2] = lane6(S, n.lane, persp6(pT), 0.06);
+    longTube(h1, h2, t2, t1, n.hold, t);
+  }
+  for (const n of notes6) {
+    if (n.kind === 'long') { const pe = (t - (n.tEnd - ARRIVE)) / ARRIVE; if (pe > 0 && pe < 1) { const s = persp6(pe); glassBar(lane6(S, n.lane, s), thBase * s * 0.7, '#ffffff', 'tap', 0.85, t); } }
+    const p = (t - n.t0) / ARRIVE;
+    if (p < 0 || p > 1) continue;
+    const s = persp6(p);
+    glassBar(lane6(S, n.lane, s), thBase * s, '#ffffff', n.kind === 'trap' ? 'trap' : 'tap', Math.min(1, p * 4), t);
+  }
+  // 레이저: 친 레인을 판정선부터 위쪽 끝까지 롱노트 모양으로 채움 (0.2초)
+  for (let i = lasers6.length - 1; i >= 0; i--) {
+    const Lz = lasers6[i], age = t - Lz.t, k = age < 0.14 ? 1 : 1 - (age - 0.14) / 0.06;
+    if (k <= 0) { lasers6.splice(i, 1); continue; }
+    const reach = Math.min(1, age / 0.05), s2 = 1 + (S.r0 - 1) * reach;
+    const [a1, b1] = lane6(S, Lz.lane, 1, 0.06), [a2, b2] = lane6(S, Lz.lane, s2, 0.06);
+    laserBand(a1, b1, a2, b2, k, t);
+  }
+}
+
 // 매 프레임: 노트 만들기(자동), 판정선 도착 = 자동으로 침, 그리기
 const api = { playing: true };
 api.setSize = (w, h) => { W = w; H = h; };
 api.box = box;
+api.six = false;
+api.sixGeom = six;
 api.frame = (t) => {
+  if (api.six) {
+    if (api.playing && t > nextAt) { spawn6(t); nextAt = t + 0.28 + Math.random() * 0.25; }
+    for (let i = notes6.length - 1; i >= 0; i--) {
+      const n = notes6[i];
+      if (!n.hitDone && t >= n.t1) { n.hitDone = true; if (n.kind !== 'trap') hit6(n, t); }
+      if (n.kind === 'long' && t >= n.t1 && t < n.tEnd) { n.hold = true; if (((t * 8) | 0) !== n.tick) { n.tick = (t * 8) | 0; hit6(n, t); } }
+      if (t > (n.tEnd ?? n.t1) + 0.05) notes6.splice(i, 1);
+    }
+    drawField6(t); drawNotes6(t);
+    return;
+  }
   if (api.playing && t > nextAt) { spawn(t); nextAt = t + 0.28 + Math.random() * 0.25; }
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];
