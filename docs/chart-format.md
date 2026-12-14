@@ -117,7 +117,7 @@
 {
   "songs": [
     {
-      "id": "test", "title": "시험 곡", "folder": "songs/test", "suno": false,
+      "id": "test", "title": "시험 곡", "folder": "songs/test", "vol": 1, "suno": false,
       "charts": [
         { "id": "beat", "file": "chart-beat.json", "mode": 4, "name": "기본 테스트", "sub": "4면 · 탭", "level": 3, "bpm": 120, "sec": 30 }
       ]
@@ -131,6 +131,7 @@
 | `id` | 곡 이름표 (영문). 주소 `?song=`과 최고 기록에 쓰임. 한번 정하면 바꾸지 않기 (바꾸면 기록이 따로 잡힘) |
 | `title` | 곡 선택·크레딧에 나오는 제목 |
 | `folder` | 곡 폴더 (음원과 채보 파일이 있는 곳) |
+| `vol` | 곡 묶음 Vol 번호 (1~6, `data/vols.json`). 회랑 벽화에 들어감. 서로 다른 곡을 깰 때마다 벽화 조각이 채워짐 (Day 51) |
 | `suno` | `true`면 크레딧에 제목과 "Suno 사용"이 나옴 |
 | `charts` | 채보 목록, 곡당 최대 10개 |
 | 채보 `id` | 채보 이름표 (영문). 주소 `?chart=`과 최고 기록에 쓰임 |

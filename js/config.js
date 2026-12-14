@@ -87,6 +87,9 @@ export const config = {
   // 일시정지 (Day 22): holdMs 동안 길게 눌러야 멈춤(0이면 누르는 순간 바로, Day 22 보완), 이어하기 전 countdownSec초 세기,
   // gapMs 넘게 화면이 멈췄다 돌아오면 자동 일시정지
   pause: { holdMs: 0, countdownSec: 3, gapMs: 500 },
+  // 진행 (Day 50 결정, Day 51 저장): 1회차 빛 lightsPerShard개 = 구 조각 1개, 조각 shards개면 2회차. 2회차 SSS 1번 = 정화 1% (purMax에서 엔딩)
+  //  Vol 벽화 정보(조각 수·몇 곡마다 조각)는 data/vols.json
+  progress: { key: 'rhythm4.progress', lightsPerShard: 5, shards: 20, purMax: 100, vols: 'data/vols.json' },
   // 채보 에디터 (Day 29, editor.html): 화면 1초당 px(zoom, 손가락 두 개 대신 ± 버튼으로 바꿈), 재생 위치 줄 높이(아래에서 비율),
   //  느리게 재생 배율, 메트로놈 미리 예약 시간(초), 파형 처음에 보이기(showWave, 기본 꺼짐, ♩ 옆 〰 버튼),
   //  시험 비트(정답 BPM·오프셋을 일부러 기본값 120·0과 다르게), 파형 계산 칸 크기(초)

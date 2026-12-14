@@ -4,6 +4,7 @@
       "id": "test",
       "title": "시험 곡",
       "folder": "songs/test",
+      "vol": 1,
       "suno": false,
       "charts": [
         { "id": "beat", "file": "chart-beat.json", "mode": 4, "name": "기본 테스트", "sub": "4면 · 탭", "level": 3, "bpm": 120, "sec": 30 },

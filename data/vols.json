@@ -1,0 +1,12 @@
+{
+  "_설명": "곡 묶음 Vol = 회랑의 모자이크 벽화 (Day 50 결정, Day 51 데이터). songs: 이 Vol에 들어갈 곡 수, per: 서로 다른 곡을 몇 곡 깰 때마다 벽화 조각 1개, pieces: 벽화 조각 수, free: 무료(true)·유료(false, 아직 안 씀). 그림은 assets/mosaic/vol<id>/k00~k10.jpg",
+  "pieces": 10,
+  "vols": [
+    { "id": 1, "name": "수녀의 기도", "en": "THE PRAYER", "songs": 50, "per": 5, "free": true },
+    { "id": 2, "name": "어둠을 막아서는 빛", "en": "THE WARD", "songs": 30, "per": 3, "free": true },
+    { "id": 3, "name": "모은 두 손", "en": "THE HANDS", "songs": 30, "per": 3, "free": true },
+    { "id": 4, "name": "솟아오르는 빛기둥", "en": "THE PILLAR", "songs": 30, "per": 3, "free": true },
+    { "id": 5, "name": "완전한 구슬", "en": "THE ORB", "songs": 30, "per": 3, "free": true },
+    { "id": 6, "name": "새벽의 신전", "en": "THE DAWN", "songs": 30, "per": 3, "free": true }
+  ]
+}

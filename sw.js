@@ -17,6 +17,7 @@ const CORE = [
   'data/layout-test.json',
   'data/layout6.json',
   'data/themes.json',
+  'data/vols.json',
   'songs/songs.json',
   'songs/test/chart-beat.json',
   'songs/test/chart-long.json',
@@ -32,7 +33,7 @@ const CORE = [
   'js/game/layout.js', 'js/game/layout6.js', 'js/game/scrollmap.js', 'js/game/timeline.js', 'js/game/swap.js',
   'js/game/clock.js', 'js/game/demo.js', 'js/game/judge.js', 'js/game/autoplay.js', 'js/game/play.js', 'js/game/view.js',
   'js/game/latency.js', 'js/game/theme.js', 'js/game/pause.js', 'js/game/result.js', 'js/game/songs.js',
-  'js/game/records.js', 'js/game/tutorial.js', 'js/game/practice.js',
+  'js/game/records.js', 'js/game/tutorial.js', 'js/game/practice.js', 'js/game/progress.js',
 ];
 
 self.addEventListener('install', (e) => {
