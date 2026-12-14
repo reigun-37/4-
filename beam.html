@@ -18,7 +18,7 @@
   /* 가로 6키: 폰이 세로면 #stage를 통째로 눕힘 (전원 버튼 위, 실제 6키 모드와 같은 방향) */
   #stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; transform-origin: 0 0; }
   #stage canvas, #stage .ui, #stage .top { position: absolute; }
-  #modeRow button { padding: 6px 10px; font-size: 12px; opacity: .55; }
+  #modeRow button { padding: 5px 8px; font-size: 11px; opacity: .55; }
   #modeRow button.on { opacity: 1; }
   /* 4면: 화면 종류 버튼은 위쪽 글자 자리에 (아래 버튼이 판정선을 가리지 않게) */
   body:not(.six) #modeRow { position: absolute; white-space: nowrap; font-family: system-ui, -apple-system, sans-serif; top: calc(4px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%) scale(.8); transform-origin: 50% 0; }
@@ -38,7 +38,7 @@
     <button id="go">클리어 빛기둥</button>
     <button id="in">빛 들어오기</button>
   </div>
-  <div class="row" id="modeRow"><button data-mode="4">4면</button><button data-mode="6vp">6키 · 소실점</button><button data-mode="6corner">6키 · 모서리</button></div>
+  <div class="row" id="modeRow"><button data-mode="4">4면</button><button data-mode="6vp">6·소실점</button><button data-mode="6corner">6·모서리</button><button data-mode="6sun">6·해</button><button data-mode="6hide">6·숨김</button><button data-mode="6bottom">6·아래</button></div>
   <div class="row" id="backRow" style="display:none"><button id="back">메인 화면으로 ▶</button></div>
   <div class="hint">구 톡 = 빛 물결 · 클리어 빛기둥 = 쏘면 완전한 구로 · 빛 들어오기 = 한 단계 올라감(시험용: 실제로는 여러 번 모여야 한 단계)</div>
 </div>
@@ -50,7 +50,8 @@
 const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
 let W = 0, H = 0, dpr = 1;
 // 화면 종류: ?mode=4 (4면, 기본) | 6vp (가로 6키, 구 = 노트 나오는 위쪽 끝) | 6corner (가로 6키, 구 = 오른쪽 위 모서리, 지금 6키 일시정지 버튼 자리)
-const MODE = ['6vp', '6corner'].includes(new URLSearchParams(location.search).get('mode')) ? new URLSearchParams(location.search).get('mode') : '4';
+//   6sun (구를 레인 꼭대기 뒤에 해처럼 크게) | 6hide (플레이 중엔 모서리 작은 버튼만, 일시정지·클리어 때 구가 가운데 크게) | 6bottom (판정선 아래 가운데)
+const MODE = ['6vp', '6corner', '6sun', '6hide', '6bottom'].includes(new URLSearchParams(location.search).get('mode')) ? new URLSearchParams(location.search).get('mode') : '4';
 const SIX = MODE !== '4';
 if (SIX) document.body.classList.add('six');
 const stageEl = document.getElementById('stage');
@@ -99,16 +100,39 @@ const orb = () => {
   GN.setSize(W, H);
   const r = Math.max(15, Math.min(W, H) * 0.036);
   if (MODE === '6vp') { const S = GN.sixGeom(); return { x: S.cx, y: S.spawnY, r }; }       // 노트가 나오는 위쪽 끝
+  if (MODE === '6sun') { const S = GN.sixGeom(); return { x: S.cx, y: S.spawnY, r: Math.max(26, Math.min(W, H) * 0.085) }; } // 레인 뒤 해
+  if (MODE === '6hide') return { x: W / 2, y: H * 0.47, r: Math.max(26, Math.min(W, H) * 0.08) };                                // 나타날 때 가운데
+  if (MODE === '6bottom') { const S = GN.sixGeom(); return { x: S.cx, y: (S.judgeY + H) / 2, r }; }                           // 판정선 아래
   if (MODE === '6corner') { const S = GN.sixGeom(); return { x: S.R - r * 2, y: S.T + r * 2, r }; } // 오른쪽 위 모서리
   const B = GN.box(); return { x: B.cx, y: B.cy, r }; // 4면: 노트가 모이는 가운데
 };
 
 // ---------- 구 누르기: 눌림 + 빛 물결 ----------
 let press = null; // { t, x, y } (구 중심 기준)
+// 6·숨김: 플레이 중엔 모서리 작은 일시정지 버튼만. 누르면(또는 클리어 때) 구가 가운데에 크게 나타남
+let shown = 0, showTarget = 0;
+const pauseBtn = () => { const S = GN.sixGeom(), r = Math.max(14, S.short * 0.035); return { x: S.R - r * 1.6, y: S.T + r * 1.6, r }; };
 canvas.addEventListener('pointerdown', (e) => {
   const P = local(e), o = orb(), dx = P.x - o.x, dy = P.y - o.y;
+  if (MODE === '6hide' && shown < 0.5) {
+    const b = pauseBtn(); if (Math.hypot(P.x - b.x, P.y - b.y) < b.r * 1.6) showTarget = 1;
+    return;
+  }
   if (Math.hypot(dx, dy) < o.r * 1.6) press = { t: now(), x: dx / o.r, y: dy / o.r };
+  else if (MODE === '6hide' && !beam) showTarget = 0; // 구 밖을 누르면 다시 플레이로
 });
+function drawPauseBtn() {
+  const b = pauseBtn(), a = 1 - shown;
+  if (a <= 0.01) return;
+  ctx.save(); ctx.globalAlpha = a;
+  const g = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.3, 0, b.x, b.y, b.r);
+  g.addColorStop(0, 'rgba(255,250,235,.35)'); g.addColorStop(1, 'rgba(255,230,180,.08)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,240,210,.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,248,230,.9)';
+  ctx.fillRect(b.x - b.r * 0.32, b.y - b.r * 0.38, b.r * 0.22, b.r * 0.76); ctx.fillRect(b.x + b.r * 0.1, b.y - b.r * 0.38, b.r * 0.22, b.r * 0.76);
+  ctx.restore();
+}
 
 // ---------- 빛기둥 ----------
 let beam = null; // { t }
@@ -116,6 +140,7 @@ const sparks = [];
 document.getElementById('go').addEventListener('click', () => {
   beam = { t: now() };
   sparks.length = 0;
+  showTarget = 1; // 6·숨김: 클리어하면 구가 나타남
 });
 
 // ---------- 빛 들어오기: 위에서 빛이 내려와 구에 닿으면 한 단계 올라감 ----------
@@ -126,6 +151,7 @@ document.getElementById('in').addEventListener('click', () => {
   const i = NAMES.findIndex(([n]) => n === sel.value);
   const to = sel.value === 'shard-20' || sel.value === 'full' ? sel.value : NAMES[i + 1][0];
   whole = 0;
+  showTarget = 1;
   intake = { t: now(), from: sel.value, to };
 });
 function drawIntake(t) {
@@ -349,8 +375,18 @@ function frame() {
   const t = now();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#04040c'; ctx.fillRect(0, 0, W, H);
+  if (MODE === '6sun') drawOrb(t); // 해: 레인 뒤에 먼저 그림
   GN.setSize(W, H); GN.frame(t);
-  drawOrb(t);
+  if (MODE === '6hide') {
+    shown += (showTarget - shown) * Math.min(1, (t - (frame.last ?? t)) * 8); frame.last = t;
+    drawPauseBtn();
+    if (shown > 0.01) {
+      ctx.fillStyle = `rgba(2,2,8,${0.6 * shown})`; ctx.fillRect(0, 0, W, H);
+      const o = orb(), k = 0.6 + 0.4 * shown;
+      ctx.save(); ctx.globalAlpha = shown; ctx.translate(o.x, o.y); ctx.scale(k, k); ctx.translate(-o.x, -o.y);
+      drawOrb(t); ctx.restore(); ctx.globalAlpha = 1;
+    }
+  } else if (MODE !== '6sun') drawOrb(t);
   drawBeam(t);
   drawIntake(t);
   drawSparks(t);
