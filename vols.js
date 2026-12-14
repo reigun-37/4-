@@ -1,0 +1,36 @@
+// 곡 묶음 Vol = 모자이크 벽화 (Day 50 시험 데이터). 회랑(hall.html)과 곡 선택(select.html)이 같이 씀
+// 규칙: Vol 하나 = 조각 10개. Vol.1은 50곡 중 5곡 깰 때마다 1조각, Vol.2~6은 30곡 중 3곡마다 1조각 (채보 난이도 상관없음)
+// 곡과 기록은 아직 예시(가짜). free = 무료로 풀지(true) 팔지(false) 나중에 정함
+'use strict';
+window.VOLS = [
+  { id: 1, name: '수녀의 기도', en: 'THE PRAYER', songs: 50, per: 5, cleared: 21, free: true },
+  { id: 2, name: '어둠을 막아서는 빛', en: 'THE WARD', songs: 30, per: 3, cleared: 7, free: true },
+  { id: 3, name: '모은 두 손', en: 'THE HANDS', songs: 30, per: 3, cleared: 0, free: true },
+  { id: 4, name: '솟아오르는 빛기둥', en: 'THE PILLAR', songs: 30, per: 3, cleared: 0, free: true },
+  { id: 5, name: '완전한 구슬', en: 'THE ORB', songs: 30, per: 3, cleared: 0, free: true },
+  { id: 6, name: '새벽의 신전', en: 'THE DAWN', songs: 30, per: 3, cleared: 0, free: true },
+];
+for (const v of window.VOLS) v.pieces = Math.min(10, Math.floor(v.cleared / v.per));
+
+// 예시 곡 이름 만들기 (Vol마다 늘 같은 목록)
+window.volSongs = function (vol) {
+  const A = ['새벽의', '무너진', '빛의', '별이 내리는', '잠든', '잊힌', '고요한', '타오르는', '은빛', '부서진', '맑은', '깊은 밤의', '바람의', '마지막', '첫'];
+  const B = ['기도', '제단', '잔향', '회랑', '종소리', '성가', '등불', '순례', '맹세', '찬가', '기둥', '창', '물결', '날개', '노래'];
+  let s = vol.id * 9973;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const list = [];
+  for (let i = 0; i < vol.songs; i++) {
+    const t = A[Math.floor(r() * A.length)] + ' ' + B[Math.floor(r() * B.length)];
+    const bpm = 90 + Math.floor(r() * 100), sec = 100 + Math.floor(r() * 80);
+    const base = Math.floor(r() * 20) + vol.id * 4;
+    const done = i < vol.cleared;   // 앞에서부터 cleared곡을 깬 것으로
+    const mk = (n, names) => names.slice(0, n).map((nm, k) => {
+      const lv = Math.min(100, base + k * (12 + Math.floor(r() * 15)) + 1);
+      const sc = done && k === 0 ? 900000 + Math.floor(r() * 100000) : 0;
+      return [lv, nm, sc, sc ? (sc >= 1000000 ? 'SSS' : sc >= 950000 ? 'S' : 'A') : ''];
+    });
+    list.push({ t: `${t}`, a: 'Suno', bpm, len: `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`,
+      c4: mk(2 + Math.floor(r() * 2), ['순례', '기도', '성전']), c6: mk(1 + Math.floor(r() * 2), ['순례', '기도']) });
+  }
+  return list;
+};

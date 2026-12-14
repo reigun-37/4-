@@ -19,7 +19,7 @@
   #box { position: absolute; left: 50%; top: 50%; width: 844px; height: 390px; transform-origin: 50% 50%; }
   .glass { background: linear-gradient(180deg, rgba(255,250,240,.16), rgba(var(--soft),.06)); border: 1px solid rgba(var(--soft),.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 18px rgba(var(--glow),.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .back { position: absolute; left: 18px; top: 14px; font-size: 13px; letter-spacing: 2px; color: rgba(255,240,215,.9); padding: 6px 10px; border-radius: 999px; cursor: pointer; }
-  .list { position: absolute; left: 300px; top: 24px; width: 236px; height: 342px; overflow-y: auto; padding: 6px 14px 6px 14px; display: flex; flex-direction: column; gap: 7px; scrollbar-width: none; touch-action: pan-y; }
+  .list { position: absolute; left: 300px; top: 24px; width: 236px; height: 342px; overflow-y: auto; padding: 6px 14px 6px 14px; display: flex; flex-direction: column; gap: 7px; scrollbar-width: none; touch-action: none; }
   .list::-webkit-scrollbar { display: none; }
   .song { flex: none; border-radius: 12px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; transition: transform .25s, opacity .25s, background .25s; cursor: pointer; }
   .song .t { font-size: 13px; font-weight: 600; }
@@ -33,7 +33,7 @@
   .tabs { display: flex; gap: 6px; margin: 12px 0 8px; }
   .tabs span { font-size: 11px; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255,240,210,.3); opacity: .7; cursor: pointer; }
   .tabs span.on { opacity: 1; background: rgba(var(--soft),.25); border-color: rgba(var(--soft),.7); }
-  .charts { display: flex; flex-direction: column; gap: 5px; height: 160px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; }
+  .charts { display: flex; flex-direction: column; gap: 5px; height: 160px; overflow-y: auto; scrollbar-width: none; touch-action: none; }
   .charts::-webkit-scrollbar { display: none; }
   .ch { flex: none; display: grid; grid-template-columns: 34px 1fr auto; align-items: center; font-size: 12px; padding: 5px 9px; border-radius: 9px; border: 1px solid rgba(255,240,210,.15); cursor: pointer; }
   .ch.on { border-color: rgba(var(--soft),.7); background: rgba(var(--soft),.14); }
@@ -46,6 +46,16 @@
   .start { position: absolute; left: 16px; right: 16px; bottom: 14px; text-align: center; padding: 10px; border-radius: 14px; font-size: 16px; font-weight: 700; letter-spacing: 6px; background: linear-gradient(180deg, rgba(var(--soft),.6), rgba(var(--glow),.28)); box-shadow: 0 0 18px rgba(var(--glow),.5), inset 0 1px 0 rgba(255,255,255,.6); text-shadow: 0 0 8px rgba(var(--glow),.9); cursor: pointer; }
   .start:active { transform: scale(.97); }
   .note { position: absolute; left: 18px; bottom: 12px; font-size: 10px; opacity: .5; letter-spacing: 1px; font-family: system-ui, sans-serif; }
+  .detail { transition: opacity .35s, transform .35s; }
+  #box:not(.picked) .detail { opacity: 0; transform: translateX(30px); pointer-events: none; }
+  .list { transition: left .35s; }
+  #box:not(.picked) .list { left: 304px; }
+  #box.picked .list { left: 292px; }
+  .volInfo { position: absolute; left: 30px; top: 70px; width: 230px; text-align: center; }
+  .volInfo img { width: 170px; height: 170px; display: block; margin: 0 auto 10px; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+  .volInfo .vol { font-family: 'Cinzel', serif; font-size: 10px; letter-spacing: 3px; color: var(--acc); }
+  .volInfo .nm { font-size: 15px; letter-spacing: 2px; margin-top: 2px; }
+  .volInfo .pr { font-size: 10px; opacity: .7; margin-top: 3px; }
   /* 들어올 때 */
   .in .list, .in .detail { animation: slideIn .6s cubic-bezier(.2,.8,.2,1) both; }
   .in .detail { animation-delay: .08s; }
@@ -59,9 +69,10 @@
   <div class="bg" id="bg"></div>
   <div class="dim"></div>
   <div id="box" class="in">
-    <div class="back glass" id="back">‹ 신전으로</div>
+    <div class="back glass" id="back">‹ 회랑으로</div>
+    <div class="volInfo" id="volInfo"><img id="vImg" alt=""><div class="vol" id="vV"></div><div class="nm" id="vN"></div><div class="pr" id="vP"></div></div>
     <div class="list" id="list"></div>
-    <div class="detail glass">
+    <div class="detail glass" id="detail">
       <h2 id="dT"></h2><div class="a" id="dA"></div>
       <div class="tabs" id="tabs"><span data-m="4">4면</span><span data-m="6">6키</span></div>
       <div class="charts" id="charts"></div>
@@ -72,13 +83,14 @@
   </div>
 </div>
 <div id="fade"></div>
+<script src="vols.js"></script>
 <script>
 'use strict';
 {
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 // 예시 곡 (실제 곡은 songs/songs.json에서 읽게 바꿀 예정). r = 최고 랭크, 채보 [레벨, 이름, 점수, 랭크]
-const SONGS = [
+const SONGS_DEMO = [
   { t: '새벽의 기도', a: 'Suno', bpm: 128, len: '2:14', c4: [[8, '순례', 995210, 'S'], [27, '기도', 0, ''], [52, '성전', 0, '']], c6: [[10, '순례', 0, ''], [31, '기도', 0, '']] },
   { t: '무너진 제단', a: 'Suno', bpm: 142, len: '2:31', c4: [[12, '순례', 982140, 'S'], [35, '기도', 911302, 'A'], [68, '성전', 0, '']], c6: [[15, '순례', 970002, 'S'], [40, '기도', 0, '']] },
   { t: '빛의 잔향', a: 'Suno', bpm: 156, len: '2:05', c4: [[18, '순례', 0, ''], [44, '기도', 0, ''], [79, '성전', 0, '']], c6: [[22, '순례', 0, '']] },
@@ -86,7 +98,10 @@ const SONGS = [
   { t: '어둠을 걷는 자', a: 'Suno', bpm: 174, len: '2:22', c4: [[25, '순례', 0, ''], [58, '기도', 0, ''], [91, '성전', 0, '']], c6: [[30, '순례', 0, ''], [62, '기도', 0, '']] },
   { t: '시험 곡', a: 'TURNBEAT', bpm: 120, len: '0:40', c4: [[1, '박자', 1000000, 'SSS'], [3, '롱노트', 1000000, 'SSS'], [5, '면 전환', 0, '']], c6: [[2, '6키', 1000000, 'SSS']] },
 ];
-let cur = 1, mode = Q.get('mode') === '6' ? '6' : '4', chart = 1;
+// 회랑에서 고른 Vol의 곡 목록 (예시). vol이 없으면 예전 예시 곡
+const VOL = window.VOLS.find((v) => v.id === +Q.get('vol'));
+const SONGS = VOL ? window.volSongs(VOL) : SONGS_DEMO;
+let cur = -1, mode = Q.get('mode') === '6' ? '6' : '4', chart = 1;
 const best = (s) => { const all = [...s.c4, ...s.c6].filter((c) => c[3]); const order = ['SSS', 'S', 'A', 'B', 'C', 'D']; all.sort((x, y) => order.indexOf(x[3]) - order.indexOf(y[3])); return all[0]?.[3] || '–'; };
 
 // 배경: 메인 신전 지금 모습 (1회차 밤, 2회차 정화 정도만큼 어둠, 엔딩 뒤 되살아난 신전)
@@ -104,13 +119,17 @@ const best = (s) => { const all = [...s.c4, ...s.c6].filter((c) => c[3]); const 
 }
 
 function render() {
-  const L = $('list'); L.innerHTML = '';
+  const L = $('list'), keepTop = L.scrollTop; L.innerHTML = '';
   SONGS.forEach((s, i) => {
     const d = document.createElement('div'); d.className = 'song glass' + (i === cur ? ' on' : '');
     d.innerHTML = `<div><div class="t">${s.t}</div><div class="a">${s.a}</div></div><div class="r">${best(s)}</div>`;
     d.onclick = () => { if (cur !== i) { cur = i; chart = 0; render(); } };
     L.appendChild(d);
   });
+  L.scrollTop = keepTop;
+  // 곡을 누르기 전엔 곡 목록만, 누르면 곡 선택창이 옆에 뜸
+  $('box').classList.toggle('picked', cur >= 0);
+  if (cur < 0) return;
   const s = SONGS[cur], cs = mode === '6' ? s.c6 : s.c4;
   chart = Math.min(chart, cs.length - 1);
   $('dT').textContent = s.t; $('dA').textContent = `BPM ${s.bpm} · ${s.len} · ${s.a}`;
@@ -131,7 +150,12 @@ function toast(m) { const e = $('toast'); e.textContent = m; e.style.opacity = 1
 
 function leave(url) { $('fade').style.opacity = 1; setTimeout(() => (location.href = url), 500); }
 const keep = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended']) if (Q.has(k)) q.set(k, Q.get(k)); return q; };
-$('back').onclick = () => { const q = keep(); leave((Q.get('back') || 'temple.html') + (q.toString() ? '?' + q : '')); };
+$('back').onclick = () => { const q = keep(); if (Q.has('back')) q.set('back', Q.get('back')); if (VOL) q.set('vol', VOL.id); leave('hall.html?' + q); };
+if (VOL) {
+  $('vImg').src = `assets/mosaic/vol${VOL.id}/k${String(VOL.pieces).padStart(2, '0')}.jpg`;
+  $('vV').textContent = `VOL. ${VOL.id} · ${VOL.en}`; $('vN').textContent = VOL.name;
+  $('vP').textContent = `조각 ${VOL.pieces} / 10 · 깬 곡 ${VOL.cleared} / ${VOL.songs}`;
+} else $('volInfo').style.display = 'none';
 $('start').onclick = () => {
   const q = keep(); q.set('back', Q.get('back') || 'temple.html'); q.set('mode', mode);
   if (!q.has('phase')) { q.set('phase', '0'); q.set('count', '6'); q.set('pur', '0'); q.set('ended', '0'); }
@@ -148,6 +172,21 @@ function fit() {
   $('box').style.transform = `translate(-50%, -50%) scale(${k})`;
 }
 addEventListener('resize', fit); fit();
+// 목록 끌어 올리기·내리기: 화면을 눕혀 그려서 폰 기본 스크롤 대신 직접 (눕힌 화면 기준 위아래)
+const boxY = (e) => { const W = ROT() ? innerHeight : innerWidth, H = ROT() ? innerWidth : innerHeight, k = Math.min(W / 844, H / 390); const y = ROT() ? innerWidth - e.clientX : e.clientY; return (y - H / 2) / k; };
+let sc = null, vel = 0;
+for (const el of [$('list'), $('charts')]) {
+  el.addEventListener('pointerdown', (e) => { sc = { el, y0: boxY(e), st0: el.scrollTop, moved: false, last: boxY(e), t: performance.now() }; vel = 0; });
+}
+addEventListener('pointermove', (e) => {
+  if (!sc) return;
+  const y = boxY(e), dy = y - sc.y0;
+  if (Math.abs(dy) > 6) sc.moved = true;
+  if (sc.moved) { sc.el.scrollTop = sc.st0 - dy; const now = performance.now(); vel = (sc.last - y) / Math.max(1, now - sc.t) * 16; sc.last = y; sc.t = now; }
+});
+addEventListener('pointerup', () => { if (sc && sc.moved) { const el = sc.el; window.__noClick = performance.now(); (function glide() { if (Math.abs(vel) < 0.3) return; el.scrollTop += vel; vel *= 0.94; requestAnimationFrame(glide); })(); } sc = null; });
+// 끌고 난 뒤의 톡은 고르기로 치지 않음
+addEventListener('click', (e) => { if (window.__noClick && performance.now() - window.__noClick < 80) { e.stopPropagation(); e.preventDefault(); } }, true);
 render();
 requestAnimationFrame(() => ($('fade').style.opacity = 0));
 }
