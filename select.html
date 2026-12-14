@@ -33,7 +33,7 @@
   .tabs { display: flex; gap: 6px; margin: 12px 0 8px; }
   .tabs span { font-size: 11px; padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255,240,210,.3); opacity: .7; cursor: pointer; }
   .tabs span.on { opacity: 1; background: rgba(255,236,200,.25); border-color: rgba(255,236,200,.7); }
-  .charts { display: flex; flex-direction: column; gap: 5px; height: 132px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; }
+  .charts { display: flex; flex-direction: column; gap: 5px; height: 160px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; }
   .charts::-webkit-scrollbar { display: none; }
   .ch { flex: none; display: grid; grid-template-columns: 34px 1fr auto; align-items: center; font-size: 12px; padding: 5px 9px; border-radius: 9px; border: 1px solid rgba(255,240,210,.15); cursor: pointer; }
   .ch.on { border-color: rgba(255,236,200,.7); background: rgba(255,236,200,.14); }
@@ -65,7 +65,6 @@
       <h2 id="dT"></h2><div class="a" id="dA"></div>
       <div class="tabs" id="tabs"><span data-m="4">4면</span><span data-m="6">6키</span></div>
       <div class="charts" id="charts"></div>
-      <div class="opts"><span id="oPrac">연습 구간</span><span id="oSpd">속도 5.0</span></div>
       <div class="start" id="start">시 작</div>
     </div>
     <div class="note">곡 목록은 예시예요</div>
@@ -122,8 +121,6 @@ document.querySelectorAll('#tabs span').forEach((t) => (t.onclick = () => { mode
 
 let tt = 0;
 function toast(m) { const e = $('toast'); e.textContent = m; e.style.opacity = 1; clearTimeout(tt); tt = setTimeout(() => (e.style.opacity = 0), 1400); }
-$('oPrac').onclick = () => toast('연습 구간 (준비 중)');
-$('oSpd').onclick = () => toast('속도 (준비 중)');
 
 function leave(url) { $('fade').style.opacity = 1; setTimeout(() => (location.href = url), 500); }
 const keep = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended']) if (Q.has(k)) q.set(k, Q.get(k)); return q; };

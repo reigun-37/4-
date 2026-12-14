@@ -47,9 +47,6 @@
   .mm .icons div { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9px; color: rgba(255,240,215,.75); }
   .mm .ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(180deg, rgba(255,250,240,.16), rgba(255,236,200,.06)); border: 1px solid rgba(255,240,210,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 18px rgba(255,210,140,.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .mm .ic svg { width: 18px; height: 18px; stroke: #fff1d6; fill: none; stroke-width: 1.6; }
-  .mm .cap { position: absolute; transform: translateX(-50%); font-size: 13px; letter-spacing: 4px; color: #fff3dc; text-shadow: 0 0 10px rgba(255,214,150,.9), 0 1px 3px #000; white-space: nowrap; text-align: center; animation: capPulse 2.6s ease-in-out infinite; }
-  .mm .cap small { display: block; font-family: 'Cinzel', serif; font-size: 9px; letter-spacing: 3px; opacity: .7; margin-top: 2px; }
-  @keyframes capPulse { 50% { opacity: .55; } }
   #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   /* 시험 버튼은 "시험" 단추를 눌러야 보임 */
   .ui { display: none; }
@@ -96,7 +93,6 @@
     <div id="mTut"><span class="ic"><svg><use href="#i-book"/></svg></span>튜토리얼</div>
     <div id="mSet"><span class="ic"><svg><use href="#i-gear"/></svg></span>설정</div>
   </div>
-  <div class="cap" id="cap">구를 꾹 눌러 기도를 올리세요<small>HOLD THE ORB</small></div>
 </div>
 <button class="testBtn" id="testBtn">시험</button>
 <div class="toast" id="toast"></div>
@@ -958,37 +954,40 @@ function drawMenu() {
   $('progT').innerHTML = S.ended ? '신성한 구 · <b>완전히 정화됨</b>' : ph ? `조각 <b>${S.count}</b> / 20 &nbsp; 빛 <b>${S.clears || 0}</b> / 5` : `정화 <b>${Math.round(S.pur * 100)}</b>%`;
   $('progB').style.width = (S.ended ? 100 : ph ? S.count / 20 * 100 : S.pur * 100) + '%';
   const [cx, cy] = LAY.c, R = LAY.r;
-  const capEl = $('cap'); capEl.style.left = cx + 'px'; capEl.style.top = Math.min(H - 34, cy + R * 1.75) + 'px';
   // 꾹 누르기 링
   const T = performance.now();
   if (hold.t && !hold.go) { hold.p = Math.min(1, (T - hold.t) / 1000 / HOLD); if (hold.p >= 1) { hold.go = T; goSelect(); } }
   else if (!hold.go) hold.p = Math.max(0, hold.p - 0.08);
   if (hold.p <= 0 && !hold.go) return;
   const p = hold.p, sp = T / 1000, r = R * 1.25;
+  // 링 색: 1회차·엔딩 = 금빛, 2회차(오염) = 보랏빛 → 정화될수록 금빛으로
+  const cor = S.phase === 1 && !S.ended ? 1 - S.pur : 0;
+  const mixC = (a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * cor)).join(',');
+  const cGlow = mixC([255, 220, 160], [150, 80, 255]), cRing = mixC([255, 236, 196], [205, 165, 255]), cShadow = mixC([255, 214, 150], [140, 70, 255]), cDot = mixC([255, 250, 235], [235, 215, 255]);
   fctx.save(); fctx.globalCompositeOperation = 'lighter'; fctx.lineCap = 'round';
   // 은은한 빛 무리
   const g = fctx.createRadialGradient(cx, cy, R * 0.8, cx, cy, R * 2);
-  g.addColorStop(0, `rgba(255,220,160,${0.25 * p})`); g.addColorStop(1, 'rgba(255,220,160,0)');
+  g.addColorStop(0, `rgba(${cGlow},${0.25 * p})`); g.addColorStop(1, `rgba(${cGlow},0)`);
   fctx.fillStyle = g; fctx.fillRect(cx - R * 2, cy - R * 2, R * 4, R * 4);
   // 링 세 겹: 서로 다른 방향·속도로 돌면서 길이가 p만큼 차오름
   const rings = [[r, 1, 5.5, 2.2], [r * 1.12, -1, 4.0, 1.4], [r * 0.9, 1, 7.0, 1.0]];
   for (const [rr, dir, spd, w] of rings) {
     const a0 = dir * sp * spd, len = Math.PI * 2 * (0.15 + 0.85 * p);
     fctx.beginPath(); fctx.arc(cx, cy, rr, a0, a0 + len * dir, dir < 0);
-    fctx.shadowColor = 'rgba(255,214,150,.9)'; fctx.shadowBlur = 10;
-    fctx.strokeStyle = `rgba(255,236,196,${0.35 + 0.55 * p})`; fctx.lineWidth = w; fctx.stroke();
+    fctx.shadowColor = `rgba(${cShadow},.9)`; fctx.shadowBlur = 10;
+    fctx.strokeStyle = `rgba(${cRing},${0.35 + 0.55 * p})`; fctx.lineWidth = w; fctx.stroke();
     // 링 끝 반짝 점
     const ex = cx + Math.cos(a0 + len * dir) * rr, ey = cy + Math.sin(a0 + len * dir) * rr;
-    fctx.fillStyle = `rgba(255,250,235,${0.9 * p})`; fctx.beginPath(); fctx.arc(ex, ey, w * 1.6, 0, Math.PI * 2); fctx.fill();
+    fctx.fillStyle = `rgba(${cDot},${0.9 * p})`; fctx.beginPath(); fctx.arc(ex, ey, w * 1.6, 0, Math.PI * 2); fctx.fill();
   }
   // 다 차면: 링이 빛나며 퍼짐
   if (hold.go) {
     const k = Math.min(1, (T - hold.go) / 600);
     fctx.shadowBlur = 0;
-    fctx.strokeStyle = `rgba(255,240,210,${1 - k})`; fctx.lineWidth = 3 * (1 - k) + 0.5;
+    fctx.strokeStyle = `rgba(${cRing},${1 - k})`; fctx.lineWidth = 3 * (1 - k) + 0.5;
     fctx.beginPath(); fctx.arc(cx, cy, r * (1 + k * 2.5), 0, Math.PI * 2); fctx.stroke();
     const g2 = fctx.createRadialGradient(cx, cy, 0, cx, cy, R * 3);
-    g2.addColorStop(0, `rgba(255,250,235,${0.8 * (1 - k * 0.5)})`); g2.addColorStop(1, 'rgba(255,230,180,0)');
+    g2.addColorStop(0, `rgba(${cDot},${0.8 * (1 - k * 0.5)})`); g2.addColorStop(1, `rgba(${cGlow},0)`);
     fctx.fillStyle = g2; fctx.fillRect(cx - R * 3, cy - R * 3, R * 6, R * 6);
   }
   fctx.restore();
