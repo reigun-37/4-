@@ -19,7 +19,7 @@
   #box { position: absolute; left: 50%; top: 50%; width: 844px; height: 390px; transform-origin: 50% 50%; }
   .glass { background: linear-gradient(180deg, rgba(255,250,240,.16), rgba(var(--soft),.06)); border: 1px solid rgba(var(--soft),.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 18px rgba(var(--glow),.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .back { position: absolute; left: 18px; top: 14px; font-size: 13px; letter-spacing: 2px; color: rgba(255,240,215,.9); padding: 6px 10px; border-radius: 999px; cursor: pointer; }
-  .list { position: absolute; left: 300px; top: 24px; width: 236px; height: 342px; overflow-y: auto; padding: 6px 14px 6px 14px; display: flex; flex-direction: column; gap: 7px; scrollbar-width: none; touch-action: none; }
+  .list { position: absolute; left: 300px; top: 40px; width: 236px; height: 336px; overflow-y: auto; padding: 6px 14px 6px 14px; display: flex; flex-direction: column; gap: 7px; scrollbar-width: none; touch-action: none; }
   .list::-webkit-scrollbar { display: none; }
   .song { flex: none; border-radius: 12px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; transition: transform .25s, opacity .25s, background .25s; cursor: pointer; }
   .song .t { font-size: 13px; font-weight: 600; }
@@ -65,6 +65,35 @@
   .in .detail { animation-delay: .08s; }
   @keyframes slideIn { from { opacity: 0; transform: translateX(40px); } }
   .toast { position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%); background: rgba(10,10,30,.85); color: #fff; padding: 10px 16px; border-radius: 12px; font-family: system-ui, sans-serif; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  /* 정렬 (Day 50): 이름순·난이도순 */
+  .sort { position: absolute; top: 14px; width: 236px; display: flex; justify-content: center; gap: 6px; font-size: 10px; transition: left .35s; z-index: 2; }
+  #box:not(.picked) .sort { left: 304px; } #box.picked .sort { left: 292px; }
+  .sort span { padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(var(--soft),.25); opacity: .65; cursor: pointer; letter-spacing: 1px; }
+  .sort span.on { opacity: 1; background: rgba(var(--soft),.2); border-color: rgba(var(--soft),.7); }
+  /* 곡 시작 전 확인 (Day 50): 노트 속도 ±1 · ±0.1 · ±0.01 */
+  .pre { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(4,4,14,.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 8; }
+  .pre.on { opacity: 1; pointer-events: auto; }
+  .pre .card { width: 560px; border-radius: 18px; padding: 18px 24px 16px; transform: translateY(10px); transition: transform .35s cubic-bezier(.2,1.2,.4,1); }
+  .pre.on .card { transform: none; }
+  .pre .tt { text-align: center; font-size: 18px; font-weight: 700; letter-spacing: 2px; }
+  .pre .sub { text-align: center; font-size: 11px; opacity: .7; margin-top: 3px; letter-spacing: 1px; }
+  .pre .sub b { font-family: 'Cinzel', serif; color: var(--acc); }
+  .pre .sp { display: grid; grid-template-columns: 1fr 70px; gap: 18px; align-items: center; margin: 16px 0 14px; }
+  .pre .lab { font-family: 'Cinzel', serif; font-size: 10px; letter-spacing: 3px; opacity: .6; text-align: center; }
+  .pre .val { font-family: 'Cinzel', serif; font-size: 40px; font-weight: 700; text-align: center; line-height: 1.15; text-shadow: 0 0 14px rgba(var(--glow),.6); }
+  .pre .arr { text-align: center; font-size: 10px; opacity: .6; margin-bottom: 8px; }
+  .pre .steps { display: flex; justify-content: center; gap: 6px; }
+  .pre .steps i { font-style: normal; font-family: 'Cinzel', serif; font-size: 12px; min-width: 54px; padding: 7px 0; text-align: center; border-radius: 10px; border: 1px solid rgba(var(--soft),.3); background: rgba(255,255,255,.05); cursor: pointer; }
+  .pre .steps i:active { background: rgba(var(--soft),.3); }
+  .pre .steps i.big { border-color: rgba(var(--soft),.55); }
+  .pre .steps .gap { width: 8px; }
+  .pre .pv { position: relative; height: 120px; border-radius: 10px; background: linear-gradient(180deg, rgba(255,255,255,.02), rgba(var(--glow),.08)); border: 1px solid rgba(var(--soft),.15); overflow: hidden; }
+  .pre .pv .ln { position: absolute; left: 6px; right: 6px; bottom: 16px; height: 2px; background: rgba(255,250,235,.9); box-shadow: 0 0 8px rgba(var(--glow),1); }
+  .pre .pv .nt { position: absolute; left: 50%; width: 46px; height: 7px; margin-left: -23px; border-radius: 4px; background: linear-gradient(180deg, #fffaf0, rgb(var(--soft))); box-shadow: 0 0 8px rgba(var(--glow),.9); }
+  .pre .btns { display: flex; gap: 10px; }
+  .pre .btn { flex: 1; text-align: center; padding: 10px; border-radius: 12px; font-size: 14px; font-weight: 700; letter-spacing: 3px; cursor: pointer; }
+  .pre .btn.main { flex: 1.6; background: linear-gradient(180deg, rgba(var(--soft),.6), rgba(var(--glow),.28)); box-shadow: 0 0 18px rgba(var(--glow),.5), inset 0 1px 0 rgba(255,255,255,.6); text-shadow: 0 0 8px rgba(var(--glow),.9); border: 1px solid rgba(var(--soft),.8); letter-spacing: 6px; }
+  .pre .hint { text-align: center; font-size: 9px; opacity: .45; margin-top: 8px; font-family: system-ui, sans-serif; }
   #fade { position: fixed; inset: 0; background: #05050f; opacity: 1; pointer-events: none; transition: opacity .5s; z-index: 9; }
 </style>
 </head>
@@ -75,6 +104,7 @@
   <div id="box" class="in">
     <div class="back glass" id="back">‹ 회랑으로</div>
     <div class="volInfo" id="volInfo"><img id="vImg" alt=""><div class="vol" id="vV"></div><div class="nm" id="vN"></div><div class="pr" id="vP"></div></div>
+    <div class="sort" id="sort"><span data-s="name">이름순</span><span data-s="lv">난이도순</span></div>
     <div class="list" id="list"></div>
     <div class="detail glass" id="detail">
       <h2 id="dT"></h2><div class="a" id="dA"></div>
@@ -84,6 +114,16 @@
     </div>
     <div class="note">곡 목록은 예시예요</div>
     <div class="toast" id="toast"></div>
+    <div class="pre" id="pre"><div class="card glass">
+      <div class="tt" id="pT"></div><div class="sub" id="pS"></div>
+      <div class="sp">
+        <div><div class="lab">NOTE SPEED · 노트 속도</div><div class="val" id="pV"></div><div class="arr" id="pA"></div>
+          <div class="steps"><i class="big" data-d="-1">−1</i><i data-d="-0.1">−0.1</i><i data-d="-0.01">−0.01</i><span class="gap"></span><i data-d="0.01">+0.01</i><i data-d="0.1">+0.1</i><i class="big" data-d="1">+1</i></div></div>
+        <div class="pv"><div class="nt" id="pN"></div><div class="ln"></div></div>
+      </div>
+      <div class="btns"><div class="btn glass" id="pNo">돌아가기</div><div class="btn main" id="pGo">시 작</div></div>
+      <div class="hint">설정에서도 바꿀 수 있어요</div>
+    </div></div>
   </div>
 </div>
 <div id="fade"></div>
@@ -128,6 +168,16 @@ const best = (s) => { const all = [...s.c4, ...s.c6].filter((c) => c[3]); const 
   B.setProperty('--acc', `rgb(${mix([255, 226, 176], [215, 190, 255]).join(',')})`);
 }
 
+// 정렬 (Day 50): 이름순(기본) · 난이도순(지금 4면/6키 채보 중 가장 쉬운 것, 레벨 폴더면 그 범위 채보)
+let sortBy = 'name';
+const keyLv = (s) => { const cs = s['c' + mode].filter((c) => LVF === null || inLv(c[0])); return cs.length ? Math.min(...cs.map((c) => c[0])) : 999; };
+function sortSongs() {
+  const pick = SONGS[cur];
+  SONGS.sort(sortBy === 'name' ? (a, b) => a.t.localeCompare(b.t, 'ko') : (a, b) => keyLv(a) - keyLv(b) || a.t.localeCompare(b.t, 'ko'));
+  cur = pick ? SONGS.indexOf(pick) : -1;
+  document.querySelectorAll('#sort span').forEach((x) => x.classList.toggle('on', x.dataset.s === sortBy));
+}
+document.querySelectorAll('#sort span').forEach((x) => (x.onclick = () => { sortBy = x.dataset.s; sortSongs(); $('list').scrollTop = 0; render(); }));
 function render() {
   const L = $('list'), keepTop = L.scrollTop; L.innerHTML = '';
   SONGS.forEach((s, i) => {
@@ -157,7 +207,7 @@ function render() {
 function setMode(m) {
   mode = m; chart = 0;
   if (LVF !== null) { // 레벨 폴더: 4면/6키를 바꾸면 그 난이도 채보가 있는 곡만 다시 고름
-    const keepSong = SONGS[cur]; SONGS = pool(); cur = SONGS.indexOf(keepSong);
+    const keepSong = SONGS[cur]; SONGS = pool(); cur = SONGS.indexOf(keepSong); sortSongs();
     if (cur >= 0) chart = Math.max(0, SONGS[cur]['c' + mode].findIndex((c) => inLv(c[0])));
     lvInfo();
   }
@@ -185,14 +235,41 @@ function lvInfo() {
   $('vP').innerHTML = `<span class="mt">${['4', '6'].map((m) => `<b data-m="${m}" class="${m === mode ? 'on' : ''}">${m === '4' ? '4면' : '6키'}</b>`).join('')}</span><br>채보 ${n}개 · 곡 ${SONGS.length}개`;
   document.querySelectorAll('#vP [data-m]').forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
 }
+// 곡 시작 전 확인 (Day 50): 시작을 누르면 노트 속도를 마지막으로 고르고 → 게임
+const SKEY = 'rhythm4.settings';
+const loadS = () => { try { return JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch (e) { return {}; } };
+let spd = +loadS().speed || 5;
+function showSpeed() {
+  $('pV').textContent = spd.toFixed(2);
+  $('pA').textContent = `${(3500 / spd / 1000).toFixed(2)}초 만에 판정선에 닿아요 · 클수록 빠름`;
+}
+document.querySelectorAll('#pre [data-d]').forEach((b) => (b.onclick = () => {
+  spd = Math.round(Math.max(0.1, Math.min(15, spd + +b.dataset.d)) * 100) / 100;
+  const S = loadS(); S.speed = spd; localStorage.setItem(SKEY, JSON.stringify(S)); showSpeed();
+}));
+(function pvAnim(tm) { // 그 속도의 도달 시간만큼 걸려 판정선에 닿음 (멀리서 작게 → 가까이 크게)
+  const travel = 3500 / spd, p = (tm % (travel + 300)) / travel, n = $('pN');
+  if (p <= 1) { const k = 1 / (1 + 3 * (1 - p)); n.style.opacity = Math.min(1, p * 4); n.style.top = (6 + (100 - 6) * (k - 0.25) / 0.75) + 'px'; n.style.transform = `scaleX(${0.35 + 0.65 * k})`; }
+  else n.style.opacity = 0;
+  requestAnimationFrame(pvAnim);
+})(0);
+$('pNo').onclick = () => $('pre').classList.remove('on');
 $('start').onclick = () => {
+  if (cur < 0) return;
+  const s = SONGS[cur], c = (s['c' + mode] || [])[chart];
+  $('pT').textContent = s.t;
+  $('pS').innerHTML = `${mode === '6' ? '6키' : '4면'} · ${c ? c[1] : ''} <b>Lv.${c ? fmt(c[0]) : ''}</b>`;
+  spd = +loadS().speed || 5; showSpeed();
+  $('pre').classList.add('on');
+};
+$('pGo').onclick = () => {
   const q = keep(); q.set('back', Q.get('back') || 'temple.html'); q.set('mode', mode);
   if (!q.has('phase')) { q.set('phase', '0'); q.set('count', '6'); q.set('pur', '0'); q.set('ended', '0'); }
   // 결과·일시정지 화면에 보일 곡 이름·채보 (Day 50)
   const s = SONGS[cur], c = s && (s['c' + mode] || [])[chart];
   if (s) q.set('song', s.t);
   if (c) { q.set('cname', c[1]); q.set('lv', c[0]); }
-  if (VOL) q.set('vol', VOL.id);
+  if (VOL) q.set('vol', VOL.id); else if (s && s.vol) q.set('vol', s.vol);
   if (LVF !== null) q.set('lvf', LVF);
   leave('beam.html?' + q);
 };
@@ -222,6 +299,7 @@ addEventListener('pointermove', (e) => {
 addEventListener('pointerup', () => { if (sc && sc.moved) { const el = sc.el; window.__noClick = performance.now(); (function glide() { if (Math.abs(vel) < 0.3) return; el.scrollTop += vel; vel *= 0.94; requestAnimationFrame(glide); })(); } sc = null; });
 // 끌고 난 뒤의 톡은 고르기로 치지 않음
 addEventListener('click', (e) => { if (window.__noClick && performance.now() - window.__noClick < 80) { e.stopPropagation(); e.preventDefault(); } }, true);
+sortSongs();
 render();
 requestAnimationFrame(() => ($('fade').style.opacity = 0));
 }

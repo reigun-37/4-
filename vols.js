@@ -10,6 +10,15 @@ window.VOLS = [
   { id: 5, name: '완전한 구슬', en: 'THE ORB', songs: 30, per: 3, cleared: 0, free: true },
   { id: 6, name: '새벽의 신전', en: 'THE DAWN', songs: 30, per: 3, cleared: 0, free: true },
 ];
+// 시험용 (Day 50): 게임 화면 시험에서 곡을 깨면 폰에 쌓아 둠. tb.test.volCleared = Vol마다 깬 곡 수, tb.test.volPend = 회랑에서 아직 안 보여 준 새로 깬 곡 수
+window.volStore = {
+  get(k) { try { return JSON.parse(localStorage.getItem('tb.test.' + k) || '{}'); } catch (e) { return {}; } },
+  set(k, v) { localStorage.setItem('tb.test.' + k, JSON.stringify(v)); },
+};
+{
+  const saved = window.volStore.get('volCleared');
+  for (const v of window.VOLS) if (saved[v.id] != null) v.cleared = Math.min(v.songs, saved[v.id]);
+}
 for (const v of window.VOLS) v.pieces = Math.min(10, Math.floor(v.cleared / v.per));
 
 // 예시 곡 이름 만들기 (Vol마다 늘 같은 목록)
@@ -29,7 +38,7 @@ window.volSongs = function (vol) {
       const sc = done && k === 0 ? 900000 + Math.floor(r() * 100000) : 0;
       return [lv, nm, sc, sc ? (sc >= 1000000 ? 'SSS' : sc >= 950000 ? 'S' : 'A') : ''];
     });
-    list.push({ t: `${t}`, a: 'Suno', bpm, len: `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`,
+    list.push({ vol: vol.id, t: `${t}`, a: 'Suno', bpm, len: `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`,
       c4: mk(2 + Math.floor(r() * 2), ['순례', '기도', '성전']), c6: mk(1 + Math.floor(r() * 2), ['순례', '기도']) });
   }
   return list;

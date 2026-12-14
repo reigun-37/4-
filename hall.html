@@ -22,6 +22,8 @@
   .head small { display: block; font-family: 'Noto Serif KR', 'AppleMyungjo', serif; font-size: 10px; letter-spacing: 4px; opacity: .65; margin-top: 2px; }
   .mural { position: absolute; left: 422px; top: 192px; width: 250px; height: 250px; margin: -125px 0 0 -125px; will-change: transform, opacity; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
   .mural img { width: 100%; height: 100%; display: block; pointer-events: none; }
+  .mural .pc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .tbtn { position: absolute; right: 14px; bottom: 10px; font-family: system-ui, sans-serif; font-size: 10px; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.2); opacity: .6; cursor: pointer; z-index: 6; }
   .cap { position: absolute; left: 0; right: 0; top: 322px; text-align: center; pointer-events: none; }
   .cap .vol { font-family: 'Cinzel', serif; font-size: 11px; letter-spacing: 4px; color: var(--acc); }
   .cap .nm { font-size: 17px; letter-spacing: 3px; margin-top: 1px; text-shadow: 0 0 10px rgba(var(--glow),.5); }
@@ -44,6 +46,7 @@
     <canvas id="fx" width="1688" height="780"></canvas>
     <div class="cap"><div class="vol" id="cV"></div><div class="nm" id="cN"></div><div class="pr" id="cP"></div></div>
     <div class="dots" id="dots"></div>
+    <div class="tbtn" id="tPiece">시험: 조각 생기기</div>
   </div>
 </div>
 <div id="fade"></div>
@@ -70,15 +73,29 @@ const V = [{ lv: true }, ...window.VOLS];
 }
 const GLOW = getComputedStyle(document.body).getPropertyValue('--glow').trim();
 
-// 벽화 6장 (지금 모은 조각 수만큼 채워진 그림)
+// ---------- 새로 깬 곡 반영 (Day 50 시험): 게임에서 깬 곡 수를 Vol에 더하고, 조각이 늘었으면 연출 순서에 넣음 ----------
+const NEWP = [];   // [{ v, from, to }]
+{
+  const pend = window.volStore.get('volPend'), saved = window.volStore.get('volCleared');
+  for (const v of window.VOLS) {
+    const n = pend[v.id] || 0; if (!n) continue;
+    const from = v.pieces;
+    v.cleared = Math.min(v.songs, v.cleared + n); saved[v.id] = v.cleared;
+    v.pieces = Math.min(10, Math.floor(v.cleared / v.per));
+    if (v.pieces > from) { NEWP.push({ v, from, to: v.pieces }); v.shown = from; }
+  }
+  window.volStore.set('volCleared', saved); window.volStore.set('volPend', {});
+}
+// 벽화 (지금 모은 조각 수만큼 채워진 그림. 새 조각이 생길 벽화는 생기기 전 그림부터)
 const els = V.map((v) => {
   const d = document.createElement('div'); d.className = 'mural';
-  d.innerHTML = v.lv ? '<img src="assets/mosaic/lv/LV.jpg" alt="">' : `<img src="assets/mosaic/vol${v.id}/k${String(v.pieces).padStart(2, '0')}.jpg" alt="">`;
+  const nw = NEWP.find((x) => x.v === v);
+  d.innerHTML = v.lv ? '<img src="assets/mosaic/lv/LV.jpg" alt="">' : `<img src="assets/mosaic/vol${v.id}/k${String(nw ? nw.from : v.pieces).padStart(2, '0')}.jpg" alt=""><canvas class="pc" width="512" height="512"></canvas>`;
   $('murals').appendChild(d); return d;
 });
 V.forEach(() => $('dots').appendChild(document.createElement('i')));
 
-let pos = Q.get('vol') === 'lv' ? 0 : Math.max(1, Math.min(V.length - 1, +Q.get('vol') || 1)); // 지금 보이는 자리 (소수 = 넘기는 중)
+let pos = NEWP.length ? V.indexOf(NEWP[0].v) : Q.get('vol') === 'lv' ? 0 : Math.max(1, Math.min(V.length - 1, +Q.get('vol') || 1)); // 지금 보이는 자리 (소수 = 넘기는 중)
 let target = pos;
 const GAP = 300;
 function layout() {
@@ -98,7 +115,7 @@ function layout() {
   } else {
     $('cV').textContent = `VOL. ${v.id} · ${v.en}`;
     $('cN').textContent = v.name;
-    $('cP').textContent = `조각 ${v.pieces} / 10 · 깬 곡 ${v.cleared} / ${v.songs} (${v.per}곡마다 조각 1개)`;
+    $('cP').innerHTML = newMsg && newMsg.v === v ? `<b style="color:var(--acc)">새 조각이 생겼어요 · ${newMsg.n} / 10</b>` : `조각 ${v.shown ?? v.pieces} / 10 · 깬 곡 ${v.cleared} / ${v.songs} (${v.per}곡마다 조각 1개)`;
   }
   [...$('dots').children].forEach((d, k) => d.classList.toggle('on', k === i));
 }
@@ -199,10 +216,89 @@ function enter() {
 const keep = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended', 'gain', 'back']) if (Q.has(k)) q.set(k, Q.get(k)); return q; };
 $('back').onclick = () => { const q = keep(); q.delete('back'); $('fade').style.opacity = 1; setTimeout(() => (location.href = (Q.get('back') || 'temple.html') + (q.toString() ? '?' + q : '')), 500); };
 
+// ---------- 새 조각이 생기는 연출 (Day 50) ----------
+// 생기기 전·후 그림을 비교해 새로 생긴 조각 자리만 골라냄 → 금빛으로 차오르며 조각이 박히고, 빛 알갱이가 튐
+let newMsg = null;
+const sparks = [];
+const loadImg = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = src; });
+const kSrc = (v, k) => `assets/mosaic/vol${v.id}/k${String(k).padStart(2, '0')}.jpg`;
+async function growPiece(el, v, k) {
+  const [A, B] = await Promise.all([loadImg(kSrc(v, k - 1)), loadImg(kSrc(v, k))]);
+  const N = 512, c1 = document.createElement('canvas'); c1.width = c1.height = N;
+  const x1 = c1.getContext('2d'); x1.drawImage(A, 0, 0, N, N); const a = x1.getImageData(0, 0, N, N);
+  x1.drawImage(B, 0, 0, N, N); const b = x1.getImageData(0, 0, N, N);
+  const piece = x1.createImageData(N, N), glow = x1.createImageData(N, N);
+  let sx = 0, sy = 0, cnt = 0;
+  for (let i = 0; i < N * N; i++) {
+    const j = i * 4, d = Math.abs(a.data[j] - b.data[j]) + Math.abs(a.data[j + 1] - b.data[j + 1]) + Math.abs(a.data[j + 2] - b.data[j + 2]);
+    if (d > 60) {
+      piece.data[j] = b.data[j]; piece.data[j + 1] = b.data[j + 1]; piece.data[j + 2] = b.data[j + 2]; piece.data[j + 3] = 255;
+      glow.data[j] = 255; glow.data[j + 1] = 236; glow.data[j + 2] = 190; glow.data[j + 3] = 255;
+      sx += i % N; sy += (i / N) | 0; cnt++;
+    }
+  }
+  const P = document.createElement('canvas'); P.width = P.height = N; P.getContext('2d').putImageData(piece, 0, 0);
+  const G = document.createElement('canvas'); G.width = G.height = N; G.getContext('2d').putImageData(glow, 0, 0);
+  const cx = cnt ? sx / cnt : N / 2, cy = cnt ? sy / cnt : N / 2;
+  const cv = el.querySelector('.pc'), g2 = cv.getContext('2d'), img = el.querySelector('img');
+  const t0 = performance.now(), D = 1700;
+  return new Promise((done) => {
+    let swapped = false, burst = false;
+    (function step(now) {
+      const t = (now - t0) / D;
+      g2.clearRect(0, 0, N, N);
+      // 0~0.3: 빈 벽 위에 조각 자리가 금빛으로 차오름 / 0.3~0.45: 조각이 살짝 커졌다 박힘 / 그 뒤: 빛이 빠지며 원래 색
+      const fillA = Math.min(1, t / 0.3);
+      const pop = t < 0.3 ? 1.06 : t < 0.45 ? 1.06 - (t - 0.3) / 0.15 * 0.06 : 1;
+      g2.save(); g2.translate(cx, cy); g2.scale(pop, pop); g2.translate(-cx, -cy);
+      g2.globalAlpha = t < 0.3 ? fillA * 0.9 : 1; g2.drawImage(P, 0, 0);
+      const gl = t < 0.3 ? fillA : Math.max(0, 1 - (t - 0.3) / 0.6);
+      if (gl > 0) { g2.globalAlpha = gl * 0.85; g2.globalCompositeOperation = 'lighter'; g2.drawImage(G, 0, 0); }
+      g2.restore();
+      if (!burst && t >= 0.3) {
+        burst = true;
+        newMsg = { v, n: k }; v.shown = k;
+        const bx = 422 - 125 + cx * 250 / N, by = 192 - 125 + cy * 250 / N;
+        for (let i = 0; i < 26; i++) { const an = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 160; sparks.push({ x: bx, y: by, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, life: 0.6 + Math.random() * 0.6, age: 0, s: 1 + Math.random() * 1.8 }); }
+      }
+      if (!swapped && t >= 0.45) { swapped = true; img.src = kSrc(v, k); }
+      if (t < 1) requestAnimationFrame(step); else { g2.clearRect(0, 0, N, N); done(); }
+    })(t0);
+  });
+}
+async function playNew() {
+  for (const nw of NEWP) {
+    const i = V.indexOf(nw.v); target = i;
+    await new Promise((r) => setTimeout(r, 700));
+    for (let k = nw.from + 1; k <= nw.to; k++) { await growPiece(els[i], nw.v, k); await new Promise((r) => setTimeout(r, 250)); }
+  }
+  setTimeout(() => (newMsg = null), 2200);
+}
+if (NEWP.length) setTimeout(playNew, 600);
+// 시험 버튼: 지금 벽화에 조각 하나가 생길 만큼 깬 곡을 더하고 다시 열기
+$('tPiece').onclick = () => {
+  const v = V[Math.round(pos)]; if (!v || v.lv) return;
+  if (v.pieces >= 10) { v.cleared = 0; const sv = window.volStore.get('volCleared'); sv[v.id] = 0; window.volStore.set('volCleared', sv); location.reload(); return; }
+  const P = window.volStore.get('volPend'); P[v.id] = (P[v.id] || 0) + (v.per - (v.cleared % v.per)); window.volStore.set('volPend', P);
+  const q = new URLSearchParams(location.search); q.set('vol', v.id); location.search = q;
+};
+let sprev = performance.now();
+function drawSparks(now) {
+  const dt = Math.min(0.05, (now - sprev) / 1000); sprev = now;
+  if (!sparks.length) return;
+  g.save(); g.setTransform(2, 0, 0, 2, 0, 0); g.globalCompositeOperation = 'lighter';
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const p = sparks[i]; p.age += dt; if (p.age > p.life) { sparks.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96;
+    g.fillStyle = `rgba(255,238,200,${1 - p.age / p.life})`; g.beginPath(); g.arc(p.x, p.y, p.s, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+}
 function frame(now) {
   if (!drag && !going) pos += (target - pos) * 0.18;
   if (!going) layout();
   drawFx(now);
+  drawSparks(now);
   requestAnimationFrame(frame);
 }
 layout();

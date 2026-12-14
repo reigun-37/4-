@@ -308,6 +308,9 @@ if (linked) {
       fadeEl.style.background = '#fffaf0'; fadeEl.style.opacity = 1;
       const q = new URLSearchParams(Q); q.set('mode', MODE); q.set('r', ph === '1' ? 'SSS' : 'S');
       q.set('gain', (+Q.get('gain') || 0) + 1); // 메인에 돌아가면 내려올 빛 수 (깬 만큼 쌓임)
+      // 이 곡이 든 Vol에 깬 곡 하나 더 (회랑에 돌아가면 조각이 생기는지 보여 줌). 시험용으로 폰에 저장
+      const vid = +Q.get('vol');
+      if (vid) { const P = JSON.parse(localStorage.getItem('tb.test.volPend') || '{}'); P[vid] = (P[vid] || 0) + 1; localStorage.setItem('tb.test.volPend', JSON.stringify(P)); }
       setTimeout(() => { location.href = 'result.html?' + q; }, 650);
     }, MODE === '6' ? 3000 : 2300);
   });

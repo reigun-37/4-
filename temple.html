@@ -46,6 +46,16 @@
   .mm .icons { position: absolute; right: calc(18px + env(safe-area-inset-right)); top: 14px; display: flex; gap: 12px; pointer-events: auto; }
   .mm .icons div { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9px; color: rgba(255,240,215,.75); }
   .mm .ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(180deg, rgba(255,250,240,.16), rgba(255,236,200,.06)); border: 1px solid rgba(255,240,210,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 18px rgba(255,210,140,.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .tut { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(4,4,14,.5); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 7; color: #fff6e6; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', serif; }
+  .tut.on { opacity: 1; pointer-events: auto; }
+  .tut .tc { width: min(380px, 86%); padding: 16px 18px 12px; border-radius: 18px; background: linear-gradient(180deg, rgba(255,250,240,.16), rgba(255,236,200,.06)); border: 1px solid rgba(255,240,210,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 24px rgba(255,210,140,.15); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .tut .th { text-align: center; font-family: 'Cinzel', serif; font-size: 15px; letter-spacing: 6px; text-shadow: 0 0 12px rgba(255,214,150,.7); margin-bottom: 10px; }
+  .tut .th small { display: block; font-family: 'Noto Serif KR', 'AppleMyungjo', serif; font-size: 10px; letter-spacing: 2px; opacity: .65; margin-top: 2px; }
+  .tut .to { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-top: 8px; border-radius: 12px; border: 1px solid rgba(255,240,210,.3); background: rgba(255,255,255,.05); cursor: pointer; }
+  .tut .to:active { background: rgba(255,236,200,.2); }
+  .tut .to b { font-size: 16px; min-width: 38px; color: #ffe2b0; }
+  .tut .to span { font-size: 11px; opacity: .8; }
+  .tut .tx { text-align: center; font-size: 11px; opacity: .6; margin-top: 10px; padding: 4px; cursor: pointer; }
   .mm .ic svg { width: 18px; height: 18px; stroke: #fff1d6; fill: none; stroke-width: 1.6; }
   #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   /* 시험 버튼은 "시험" 단추를 눌러야 보임 */
@@ -96,6 +106,12 @@
 </div>
 <button class="testBtn" id="testBtn">시험</button>
 <div class="toast" id="toast"></div>
+<div class="tut" id="tut"><div class="tc">
+  <div class="th">TUTORIAL<small>튜토리얼 · 어떤 걸 배울까요?</small></div>
+  <div class="to" data-m="4"><b>4면</b><span>사방에서 오는 노트를 폰을 돌려 가며 잡아요</span></div>
+  <div class="to" data-m="6"><b>6키</b><span>폰을 가로로 들고 아래 한 면만 쳐요</span></div>
+  <div class="tx" id="tutX">닫기</div>
+</div></div>
 </div>
 
 <script>
@@ -935,15 +951,19 @@ $('play').addEventListener('click', goGame);
 const HOLD = 0.5;
 const hold = { t: 0, p: 0, go: 0 };
 const mmEl = $('mm'), fx = $('fx'), fctx = fx.getContext('2d');
-function goSelect(page = 'hall.html', delay = 250) {
+function goSelect(page = 'hall.html', delay = 250, extra = {}) {
   const q = new URLSearchParams({ phase: S.phase, count: S.count, clears: S.clears || 0, pur: S.pur.toFixed(2), ended: S.ended ? 1 : 0,
-    back: location.pathname.split('/').pop() || 'index.html' });
+    back: location.pathname.split('/').pop() || 'index.html', ...extra });
   setTimeout(() => { fadeEl.style.background = '#05050f'; fadeEl.style.opacity = 1; }, delay);
   setTimeout(() => { location.href = page + '?' + q; }, delay + 500);
 }
 $('testBtn').addEventListener('click', () => $('ui').classList.toggle('open'));
 $('mSet').addEventListener('click', () => { if (!S.cut) goSelect('settings.html', 0); });
-$('mTut').addEventListener('click', () => toast('튜토리얼 (준비 중)'));
+// 튜토리얼 (Day 50): 오른쪽 위 아이콘 → 4면/6키 고르기 → 튜토리얼 (시험에선 게임 화면 시험으로. 실제 게임에 합칠 때 진짜 튜토리얼 ?tutorial=1로)
+$('mTut').addEventListener('click', () => { if (!S.cut) $('tut').classList.add('on'); });
+$('tutX').addEventListener('click', () => $('tut').classList.remove('on'));
+$('tut').addEventListener('click', (e) => { if (e.target === $('tut')) $('tut').classList.remove('on'); });
+document.querySelectorAll('#tut .to').forEach((o) => o.addEventListener('click', () => { $('tut').classList.remove('on'); goSelect('beam.html', 0, { mode: o.dataset.m, tutorial: 1, song: '튜토리얼', cname: o.dataset.m === '6' ? '6키 기본' : '4면 기본', lv: 1 }); }));
 // ---------- 오른쪽 빈자리 (Day 50): 기도하는 수녀 + 떠오르는 빛 알갱이 ----------
 // 수녀는 신전 그림 좌표(1340×640)에 붙여서 화면 크기·카메라가 바뀌어도 같은 자리. 구 쪽(왼쪽)에서 금빛이 비침
 const NUN = { x: 905, bottom: 520, h: 120 };   // 그림 좌표: 가운데 x, 발끝 y, 높이
