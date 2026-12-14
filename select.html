@@ -35,9 +35,13 @@
   .tabs span.on { opacity: 1; background: rgba(var(--soft),.25); border-color: rgba(var(--soft),.7); }
   .charts { display: flex; flex-direction: column; gap: 5px; height: 160px; overflow-y: auto; scrollbar-width: none; touch-action: none; }
   .charts::-webkit-scrollbar { display: none; }
-  .ch { flex: none; display: grid; grid-template-columns: 34px 1fr auto; align-items: center; font-size: 12px; padding: 5px 9px; border-radius: 9px; border: 1px solid rgba(255,240,210,.15); cursor: pointer; }
+  .ch { flex: none; display: grid; grid-template-columns: 40px 1fr auto; align-items: center; font-size: 12px; padding: 5px 9px; border-radius: 9px; border: 1px solid rgba(255,240,210,.15); cursor: pointer; }
   .ch.on { border-color: rgba(var(--soft),.7); background: rgba(var(--soft),.14); }
-  .ch .lv { font-family: 'Cinzel', serif; font-size: 15px; color: var(--acc); }
+  .ch .lv { font-family: 'Cinzel', serif; font-size: 14px; color: var(--acc); }
+  .ch.out { opacity: .45; }
+  .volInfo .mt { display: inline-flex; gap: 6px; margin: 6px 0 4px; }
+  .volInfo .mt b { font-weight: 600; font-size: 11px; padding: 3px 12px; border-radius: 999px; border: 1px solid rgba(var(--soft),.3); opacity: .7; cursor: pointer; pointer-events: auto; }
+  .volInfo .mt b.on { opacity: 1; background: rgba(var(--soft),.22); border-color: rgba(var(--soft),.75); }
   .ch .rec { font-size: 10px; opacity: .8; display: flex; align-items: center; gap: 5px; }
   .ch .rk { font-family: 'Cinzel', serif; color: #ffe9c2; }
   .ch .orb { width: 16px; height: 16px; background: url(assets/orb/full.png) center/260% no-repeat; border-radius: 50%; }
@@ -100,8 +104,14 @@ const SONGS_DEMO = [
 ];
 // 회랑에서 고른 Vol의 곡 목록 (예시). vol이 없으면 예전 예시 곡
 const VOL = window.VOLS.find((v) => v.id === +Q.get('vol'));
-const SONGS = VOL ? window.volSongs(VOL) : SONGS_DEMO;
 let cur = -1, mode = Q.get('mode') === '6' ? '6' : '4', chart = 1;
+// 레벨 폴더 (Day 50): ?lvf=0~10. 모든 Vol의 곡 중에서 그 난이도 채보가 있는 곡만. 채보 난이도는 1~100으로 저장하고 화면엔 ÷10 (30 → 3.0)
+const LVF = Q.has('lvf') ? Math.max(0, Math.min(10, +Q.get('lvf') || 0)) : null;
+const fmt = (lv) => (lv / 10).toFixed(1);
+const inLv = (lv) => (LVF === 0 ? lv <= 9 : LVF === 10 ? lv >= 100 : lv >= LVF * 10 && lv <= LVF * 10 + 9);
+const ALL = LVF === null ? [] : window.VOLS.flatMap((v) => window.volSongs(v));
+const pool = () => (LVF === null ? (VOL ? window.volSongs(VOL) : SONGS_DEMO) : ALL.filter((s) => s['c' + mode].some((c) => inLv(c[0]))));
+let SONGS = pool();
 const best = (s) => { const all = [...s.c4, ...s.c6].filter((c) => c[3]); const order = ['SSS', 'S', 'A', 'B', 'C', 'D']; all.sort((x, y) => order.indexOf(x[3]) - order.indexOf(y[3])); return all[0]?.[3] || '–'; };
 
 // 배경: 메인 신전 지금 모습 (1회차 밤, 2회차 정화 정도만큼 어둠, 엔딩 뒤 되살아난 신전)
@@ -122,8 +132,9 @@ function render() {
   const L = $('list'), keepTop = L.scrollTop; L.innerHTML = '';
   SONGS.forEach((s, i) => {
     const d = document.createElement('div'); d.className = 'song glass' + (i === cur ? ' on' : '');
-    d.innerHTML = `<div><div class="t">${s.t}</div><div class="a">${s.a}</div></div><div class="r">${best(s)}</div>`;
-    d.onclick = () => { if (cur !== i) { cur = i; chart = 0; render(); } };
+    const right = LVF === null ? best(s) : s['c' + mode].filter((c) => inLv(c[0])).map((c) => fmt(c[0])).join(' · ');
+    d.innerHTML = `<div><div class="t">${s.t}</div><div class="a">${s.a}</div></div><div class="r">${right}</div>`;
+    d.onclick = () => { if (cur !== i) { cur = i; chart = LVF === null ? 0 : Math.max(0, s['c' + mode].findIndex((c) => inLv(c[0]))); render(); } };
     L.appendChild(d);
   });
   L.scrollTop = keepTop;
@@ -136,26 +147,44 @@ function render() {
   document.querySelectorAll('#tabs span').forEach((t) => t.classList.toggle('on', t.dataset.m === mode));
   const C = $('charts'); C.innerHTML = '';
   cs.forEach(([lv, name, sc, rk], i) => {
-    const d = document.createElement('div'); d.className = 'ch' + (i === chart ? ' on' : '');
+    const d = document.createElement('div'); d.className = 'ch' + (i === chart ? ' on' : '') + (LVF !== null && !inLv(lv) ? ' out' : '');
     // 이미 깬 채보는 작은 완전한 구 표시 (게임에서도 완전한 구로 나옴)
-    d.innerHTML = `<span class="lv">${lv}</span><span>${name}</span><span class="rec">${sc ? sc.toLocaleString() + `<span class="rk">${rk}</span><span class="orb"></span>` : '–'}</span>`;
+    d.innerHTML = `<span class="lv">${fmt(lv)}</span><span>${name}</span><span class="rec">${sc ? sc.toLocaleString() + `<span class="rk">${rk}</span><span class="orb"></span>` : '–'}</span>`;
     d.onclick = () => { chart = i; render(); };
     C.appendChild(d);
   });
 }
-document.querySelectorAll('#tabs span').forEach((t) => (t.onclick = () => { mode = t.dataset.m; chart = 0; render(); }));
+function setMode(m) {
+  mode = m; chart = 0;
+  if (LVF !== null) { // 레벨 폴더: 4면/6키를 바꾸면 그 난이도 채보가 있는 곡만 다시 고름
+    const keepSong = SONGS[cur]; SONGS = pool(); cur = SONGS.indexOf(keepSong);
+    if (cur >= 0) chart = Math.max(0, SONGS[cur]['c' + mode].findIndex((c) => inLv(c[0])));
+    lvInfo();
+  }
+  render();
+}
+document.querySelectorAll('#tabs span').forEach((t) => (t.onclick = () => setMode(t.dataset.m)));
 
 let tt = 0;
 function toast(m) { const e = $('toast'); e.textContent = m; e.style.opacity = 1; clearTimeout(tt); tt = setTimeout(() => (e.style.opacity = 0), 1400); }
 
 function leave(url) { $('fade').style.opacity = 1; setTimeout(() => (location.href = url), 500); }
 const keep = () => { const q = new URLSearchParams(); for (const k of ['phase', 'count', 'clears', 'pur', 'ended', 'gain']) if (Q.has(k)) q.set(k, Q.get(k)); return q; };
-$('back').onclick = () => { const q = keep(); if (Q.has('back')) q.set('back', Q.get('back')); if (VOL) q.set('vol', VOL.id); leave('hall.html?' + q); };
+$('back').onclick = () => { const q = keep(); if (Q.has('back')) q.set('back', Q.get('back')); if (VOL) q.set('vol', VOL.id); if (LVF !== null) { q.set('lvf', LVF); leave('levels.html?' + q); return; } leave('hall.html?' + q); };
 if (VOL) {
   $('vImg').src = `assets/mosaic/vol${VOL.id}/k${String(VOL.pieces).padStart(2, '0')}.jpg`;
   $('vV').textContent = `VOL. ${VOL.id} · ${VOL.en}`; $('vN').textContent = VOL.name;
   $('vP').textContent = `조각 ${VOL.pieces} / 10 · 깬 곡 ${VOL.cleared} / ${VOL.songs}`;
-} else $('volInfo').style.display = 'none';
+} else if (LVF !== null) { lvInfo(); $('back').textContent = '‹ 난이도의 방으로'; }
+else $('volInfo').style.display = 'none';
+function lvInfo() {
+  $('vImg').src = `assets/mosaic/lv/${LVF}.jpg`;
+  $('vV').textContent = `LEVEL ${LVF}`;
+  $('vN').textContent = LVF === 0 ? '0.1 ~ 0.9' : LVF === 10 ? '10.0' : `${LVF}.0 ~ ${LVF}.9`;
+  const n = SONGS.reduce((a, s) => a + s['c' + mode].filter((c) => inLv(c[0])).length, 0);
+  $('vP').innerHTML = `<span class="mt">${['4', '6'].map((m) => `<b data-m="${m}" class="${m === mode ? 'on' : ''}">${m === '4' ? '4면' : '6키'}</b>`).join('')}</span><br>채보 ${n}개 · 곡 ${SONGS.length}개`;
+  document.querySelectorAll('#vP [data-m]').forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
+}
 $('start').onclick = () => {
   const q = keep(); q.set('back', Q.get('back') || 'temple.html'); q.set('mode', mode);
   if (!q.has('phase')) { q.set('phase', '0'); q.set('count', '6'); q.set('pur', '0'); q.set('ended', '0'); }
@@ -164,6 +193,7 @@ $('start').onclick = () => {
   if (s) q.set('song', s.t);
   if (c) { q.set('cname', c[1]); q.set('lv', c[0]); }
   if (VOL) q.set('vol', VOL.id);
+  if (LVF !== null) q.set('lvf', LVF);
   leave('beam.html?' + q);
 };
 

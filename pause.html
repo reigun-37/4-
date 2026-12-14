@@ -114,7 +114,7 @@ const ORB = new Image();
   ORB.src = 'assets/orb/' + n + '.png';
 }
 $('song').textContent = Q.get('song') || '빛이 머무는 자리';
-$('chart').innerHTML = `${SIX ? '6키' : '4면'} · ${Q.get('cname') || 'HARD'} <b>Lv.${Q.get('lv') || 42}</b>`;
+$('chart').innerHTML = `${SIX ? '6키' : '4면'} · ${Q.get('cname') || 'HARD'} <b>Lv.${((+Q.get('lv') || 42) / 10).toFixed(1)}</b>`;
 const LEN = 168; // 곡 길이 (예시, 초)
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 $('tLen').textContent = mmss(LEN);

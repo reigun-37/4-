@@ -167,7 +167,7 @@ const $p = (id) => document.getElementById(id);
 {
   const q = new URLSearchParams(location.search);
   $p('song').textContent = q.get('song') || '빛이 머무는 자리';
-  $p('chart').innerHTML = `${SIX ? '6키' : '4면'} · ${q.get('cname') || 'HARD'} <b>Lv.${q.get('lv') || 42}</b>`;
+  $p('chart').innerHTML = `${SIX ? '6키' : '4면'} · ${q.get('cname') || 'HARD'} <b>Lv.${((+q.get('lv') || 42) / 10).toFixed(1)}</b>`;
   $p('tLen').textContent = mmss(PZ_LEN);
   if (SIX) document.body.classList.add('six');
 }

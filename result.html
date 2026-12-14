@@ -157,7 +157,7 @@ const ORB = new Image();
 }
 
 $('title').textContent = Q.get('song') || '빛이 머무는 자리';
-$('chart').innerHTML = `${Q.get('mode') === '6' ? '6키' : '4면'} · ${Q.get('cname') || 'HARD'} <b>Lv.${Q.get('lv') || 42}</b>`;
+$('chart').innerHTML = `${Q.get('mode') === '6' ? '6키' : '4면'} · ${Q.get('cname') || 'HARD'} <b>Lv.${((+Q.get('lv') || 42) / 10).toFixed(1)}</b>`;
 if (Q.get('auto') === '1') $('autoTag').innerHTML = '<span class="auto">자동 플레이 · 기록 안 남음</span>';
 
 let T0 = 0, timers = [];
