@@ -81,6 +81,14 @@ export const config = {
   audioOffsetMs: 0,
   // 소리 지연 보정 (Day 17): 범위 ±rangeMs, stepMs 단위
   latency: { rangeMs: 300, stepMs: 5 },
+  // 정밀도 (Day 59)
+  //  input.eventTime: 판정에 "손가락이 닿은 순간"(터치 이벤트 시각)을 씀. 폰이 터치를 늦게 알려 줘도 그만큼 앞당김
+  //  input.maxDelayMs: 알림이 이보다 늦으면(폰이 잠깐 멈춤 등) 믿지 않고 알림 받은 순간으로
+  //  clock.smooth: 아이폰처럼 소리 시계가 계단처럼 뚝뚝 넘어가도 화면 시계로 매끄럽게 이어 줌 (노트 떨림 줄이기)
+  //  clock.snapMs: 소리 시계와 이보다 크게 어긋나면(소리가 멈췄다 다시 등) 바로 소리 시계로 맞춤
+  //  clock.driftPerSec: 두 시계가 아주 조금씩 벌어지는 것을 따라가는 속도(1초에 ms)
+  input: { eventTime: true, maxDelayMs: 100 },
+  clock: { smooth: true, snapMs: 40, driftPerSec: 2 },
   // 보정 화면 (?calib=1, Day 17 보완): rounds번 반복. 한 번에 intervalMs 간격으로 삑 clicks번 들려주고,
   // 그다음 박자(다른 소리 targetFreq, 똑똑똑띡)에 탭. 사이에 restBeats박 쉼. tapWindowMs 안의 탭만 인정. 평균을 보정값으로
   // 기믹 (Day 36, js/game/timeline.js): 변속이 시작·끝날 때 이 시간(ms) 동안 자연스럽게 바뀜(0이면 뚝. Day 37에 0.5초 → 1.5초),

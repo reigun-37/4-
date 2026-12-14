@@ -11,9 +11,11 @@
 import { VERSION, config } from './config.js';
 import { AudioEngine } from './audio/audio.js';
 import { loadLatency, saveLatency } from './game/latency.js';
+import { GameClock } from './game/clock.js';
 
 const cfg = config.calib;
 const audio = new AudioEngine();
+const smooth = new GameClock(audio); // 게임과 같은 매끄러운 소리 시계 (Day 59)
 const roundBeats = cfg.clicks + 1 + cfg.restBeats; // 한 번에 걸리는 박자 수
 
 document.getElementById('game').style.display = 'none';
@@ -66,7 +68,7 @@ resetBeats();
 let lastRound = -1;
 function tick() {
   if (!targets) return;
-  const now = audio.now() * 1000;
+  const now = smooth.audioMs();
   const r = targets.findIndex((t) => now < t + (cfg.restBeats + 0.5) * cfg.intervalMs);
   if (r < 0) { requestAnimationFrame(tick); return; }
   if (r !== lastRound) { resetBeats(); lastRound = r; }
@@ -113,7 +115,7 @@ $('start').addEventListener('click', async (e) => {
 root.addEventListener('pointerdown', (e) => {
   if (!targets || e.target.tagName === 'BUTTON' || e.target.tagName === 'A') return;
   const handlerDelay = Math.max(0, performance.now() - e.timeStamp);
-  const t = audio.now() * 1000 - (handlerDelay < 100 ? handlerDelay : 0);
+  const t = smooth.audioMs() - (handlerDelay < config.input.maxDelayMs ? handlerDelay : 0);
   targets.forEach((target, r) => {
     const diff = t - target;
     if (taps[r] === null && Math.abs(diff) <= cfg.tapWindowMs) {

@@ -24,15 +24,15 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
   }
 
   // 손을 떼면 롱노트 판정 (Day 8). 같은 키를 다른 손가락이 아직 누르고 있으면 뗀 것으로 보지 않음
-  function releasePointer(pointerId) {
+  function releasePointer(pointerId, e) {
     const id = held.get(pointerId);
     held.delete(pointerId);
     if (id === undefined || autoMode) return;
     if ([...held.values()].includes(id)) return;
     const k = state.layout.keys.findIndex((key) => key.id === id);
-    if (k >= 0) play.release(k, clock.now());
+    if (k >= 0) play.release(k, clock.eventNow(e)); // 뗀 순간 (Day 59)
   }
-  const release = (e) => { pause.endHold(e.pointerId); releasePointer(e.pointerId); };
+  const release = (e) => { pause.endHold(e.pointerId); releasePointer(e.pointerId, e); };
   const releaseAll = () => { for (const p of [...held.keys()]) releasePointer(p); };
   window.addEventListener('pointerup', release);
   // 롱노트를 누른 채 손가락이 그 키 밖으로 미끄러지면 뗀 것으로 본다 (Day 8).
@@ -50,7 +50,7 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
     if (!play.isHolding(k)) return;
     const p = localPoint(e);
     const hit = hitKey(state.swapLayout ?? state.layout, p.x, p.y); // 레인 교환(Day 40) 중이면 옮겨진 칸
-    if (!hit || hit.id !== id) releasePointer(e.pointerId);
+    if (!hit || hit.id !== id) releasePointer(e.pointerId, e);
   });
   window.addEventListener('pointercancel', release);
   // 다른 앱으로 나가거나 화면이 가려지면 누르고 있던 것을 모두 뗀 것으로
@@ -103,7 +103,7 @@ export function setupTouch({ canvas, state, play, clock, hitSound, audio, autoMo
       state.pressed[hit.id] = 1;
       held.set(e.pointerId, hit.id);
       if (autoMode) { hitSound.tap(); return; } // 자동 플레이 중에는 손으로 누른 키는 판정하지 않음
-      play.press(state.layout.keys.indexOf(hit), clock.now());
+      play.press(state.layout.keys.indexOf(hit), clock.eventNow(e)); // 손가락이 닿은 순간 (Day 59)
     } else {
       // 가운데 원(손가락 크기만큼 여유)을 누를 때만 데모 멈춤/다시 시작, 채보가 끝난 뒤 다시 시작
       const c = padLayout.center;

@@ -9,6 +9,14 @@
 //
 // 일시정지 (Day 22): pause()하면 게임 시각이 마지막 프레임 시각에서 멈추고, resume()하면 멈춘 자리부터 다시 흐른다.
 // 멈춰 있던 시간(pausedTotal)만큼 빼서 계산하므로 노트·판정·소리 예약이 모두 함께 멈췄다 이어진다.
+//
+// 매끄럽게 (Day 59): 아이폰은 소리 시계(currentTime)가 몇 ms씩 뚝뚝 넘어가서, 그대로 쓰면 노트가 미세하게 떨린다.
+// 소리 시계는 "막 넘어간 순간"이 가장 정확하므로, (소리 시각 − 화면 시각) 차이의 윗선을 기억해 두고
+// 화면 시계(performance.now) + 그 차이로 시각을 낸다. 차이는 아주 천천히(driftPerSec) 내려가 두 시계가 벌어지는 것도 따라가고,
+// snapMs보다 크게 어긋나면(소리가 멈췄다 다시 등) 바로 소리 시계로 맞춘다.
+// 터치 시각 (Day 59): eventNow(e)는 폰이 터치를 늦게 알려 준 만큼(e.timeStamp 기준) 앞당긴 게임 시각.
+
+import { config } from '../config.js';
 
 export class GameClock {
   constructor(audio) {
@@ -20,11 +28,35 @@ export class GameClock {
     this.paused = false;
     this.pauseCont = 0;   // 멈춘 순간의 이어 붙인 시각
     this.pausedTotal = 0; // 지금까지 멈춰 있던 시간 합 (ms)
+    this.gap = null;      // 매끄럽게: 소리 시각 − 화면 시각 (ms)의 윗선
+    this.gapAt = 0;
+  }
+
+  // 소리 시각(ms)을 화면 시계로 매끄럽게 (Day 59)
+  audioMs() {
+    const a = this.audio.now() * 1000;
+    const c = config.clock;
+    if (!c?.smooth) return a;
+    const p = performance.now();
+    const g = a - p;
+    if (this.gap === null || g > this.gap || g < this.gap - c.snapMs) this.gap = g;
+    else this.gap = Math.max(g, this.gap - Math.max(0, p - this.gapAt) * c.driftPerSec / 1000);
+    this.gapAt = p;
+    return p + this.gap;
+  }
+
+  // 터치 이벤트가 실제로 일어난 순간의 게임 시각 (Day 59). 폰이 늦게 알려 준 만큼 앞당김
+  eventNow(e) {
+    const t = this.now();
+    const c = config.input;
+    if (!c?.eventTime || !e || !(e.timeStamp > 0)) return t;
+    const delay = performance.now() - e.timeStamp;
+    return delay > 0 && delay < c.maxDelayMs ? t - delay : t;
   }
 
   now() {
     const useAudio = this.audio.ready;
-    const raw = useAudio ? this.audio.now() * 1000 : performance.now();
+    const raw = useAudio ? this.audioMs() : performance.now();
     if (useAudio !== this.useAudio) {
       this.offset = (this.useAudio === null ? 0 : this.last) - raw;
       this.useAudio = useAudio;
