@@ -207,6 +207,8 @@ uniform vec2 uPar;        // 겹 그림 흔들림 (그림 좌표)
 uniform float uLay;       // 1 = 겹 그림(1회차 밤), 0 = 통그림
 uniform float uAB;        // 통그림 A → B 섞기
 uniform float uFog;       // 프롤로그 어둠 안개 0~1
+uniform float uSprite;    // 1 = 일시정지 구 그림 찍기 (배경 = 한 가지 색)
+uniform vec3 uBgCol;
 
 const float CAM = 4.3;
 const float FOCAL = 1.45;
@@ -299,7 +301,7 @@ vec3 scene(vec2 s){
 }
 // 구슬 좌표 → 화면(0~1)
 vec2 toScreen(vec2 c){ return ((c / uZoom + uOff) * min(uRes.x, uRes.y) + 0.5 * uRes) / uRes; }
-vec3 behind(vec2 uv){ return scene(toScreen(uv)) * 0.9; }
+vec3 behind(vec2 uv){ return uSprite > 0.5 ? uBgCol / 1.1 : scene(toScreen(uv)) * 0.9; }
 
 vec3 background(vec2 uv){
   vec3 col = scene(gl_FragCoord.xy / uRes);
@@ -389,7 +391,7 @@ vec2 hitSphere(vec3 ro, vec3 rd, vec3 cen){
 void main(){
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
   uv = (uv - uOff) * uZoom;
-  vec3 col = background(uv);
+  vec3 col = uSprite > 0.5 ? uBgCol : background(uv);
   vec3 ro = vec3(0.0, 0.0, CAM);
   vec3 rd = normalize(vec3(uv, -FOCAL));
   float lightAmt = (0.3 + 0.8 * uPur) + uBoost;
@@ -416,7 +418,7 @@ void main(){
   }
 
   // 새 조각이 생기는 빛 (모이는 빛 → 반짝 터짐)
-  if (uBurst.z >= 0.0){
+  if (uBurst.z >= 0.0 && uSprite < 0.5){
     vec2 d = uv - uBurst.xy;
     float t = uBurst.z;
     float gather = smoothstep(0.0, 0.6, t) * (1.0 - smoothstep(0.6, 0.75, t));
@@ -431,8 +433,8 @@ void main(){
   vec3 L = normalize(vec3(-0.55, 0.65, 0.5));
   vec3 hn = normalize(L + vec3(0.0, 0.0, 1.0));
   vec2 hs = hn.xy * FOCAL / (CAM - hn.z);
-  col += starGlint(uv - hs, 1.0, 0.55 * uHoly * (0.75 + 0.25 * sin(uTime * 2.3)));
-  col += starGlint(uv, 2.6 + uBoost * 2.0, (0.35 * smoothstep(0.6, 1.0, uPur) * uPhase * uSphere + uBoost * 0.6) * (0.85 + 0.15 * sin(uTime * 1.3)));
+  if (uSprite < 0.5) col += starGlint(uv - hs, 1.0, 0.55 * uHoly * (0.75 + 0.25 * sin(uTime * 2.3)));
+  if (uSprite < 0.5) col += starGlint(uv, 2.6 + uBoost * 2.0, (0.35 * smoothstep(0.6, 1.0, uPur) * uPhase * uSphere + uBoost * 0.6) * (0.85 + 0.15 * sin(uTime * 1.3)));
 
   // 충격파
   if (uShock >= 0.0){
@@ -440,7 +442,7 @@ void main(){
     col += mix(GOLD, WHITE, 0.5) * exp(-pow((r - uShock) * 2.2, 2.0)) * 0.9 * exp(-uShock * 0.25);
   }
 
-  col = col / (1.0 + col * 0.06);
+  if (uSprite < 0.5) col = col / (1.0 + col * 0.06);
   col = mix(col, vec3(1.0, 0.985, 0.95), uFlash);
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -517,7 +519,7 @@ function program(vs, fs, names) {
 }
 const BG = program(VS, FS, ['uRes', 'uTime', 'uRot', 'uOff', 'uRip', 'uWob', 'uSeeds', 'uPhase', 'uSphere', 'uHeart', 'uBurst',
   'uSeam', 'uSeamGlow', 'uSeep', 'uPur', 'uHoly', 'uDark', 'uBoost', 'uFlash', 'uShock',
-  'uZoom', 'tSky', 'tTemple', 'tFloor', 'tA', 'tB', 'uMap', 'uPar', 'uLay', 'uAB', 'uFog']);
+  'uZoom', 'tSky', 'tTemple', 'tFloor', 'tA', 'tB', 'uMap', 'uPar', 'uLay', 'uAB', 'uFog', 'uSprite', 'uBgCol']);
 const ME = program(MVS, MFS, ['uM', 'uT', 'uScale', 'uRes', 'uOff', 'uZoom', 'uTime', 'uLight', 'uGlow', 'uAlpha', 'uEdge']);
 
 const quad = gl.createBuffer();
@@ -551,8 +553,11 @@ gl.useProgram(BG.p);
 gl.uniform3fv(BG.u.uSeeds, seedArr);
 
 // 화면 크기 (눕힌 화면 기준)
-const ROT = () => innerHeight > innerWidth;
-const VW = () => (ROT() ? innerHeight : innerWidth), VH = () => (ROT() ? innerWidth : innerHeight);
+// ?sprite=1 : 일시정지 구 그림 찍기 모드 (512×512, 배경 한 색, 멈춘 시간)
+const SPRITE = /sprite/.test(location.search), SPR = 512;
+let spriteBg = [0, 0, 0];
+const ROT = () => !SPRITE && innerHeight > innerWidth;
+const VW = () => (SPRITE ? SPR : ROT() ? innerHeight : innerWidth), VH = () => (SPRITE ? SPR : ROT() ? innerWidth : innerHeight);
 // 손가락 자리 → 눕힌 화면 자리
 const local = (e) => (ROT() ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
 const stageEl = document.getElementById('stage');
@@ -563,7 +568,7 @@ function placeStage() {
 let scale = 1;
 function resize() {
   placeStage();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2) * scale;
+  const dpr = SPRITE ? 1 : Math.min(window.devicePixelRatio || 1, 2) * scale;
   canvas.width = Math.round(VW() * dpr);
   canvas.height = Math.round(VH() * dpr);
   gl.viewport(0, 0, canvas.width, canvas.height);
@@ -618,7 +623,7 @@ const axes = SH.pieces.map((_, i) => { const a = [Math.sin(i * 2.1), Math.cos(i 
 const rips = new Float32Array(24).fill(-1);
 let ripIdx = 0, wob = 0;
 const t0 = performance.now();
-const now = () => (performance.now() - t0) / 1000;
+const now = () => (SPRITE ? 40.0 : (performance.now() - t0) / 1000);
 function hitCore(x, y) {
   const m = Math.min(VW(), VH()), o = offset();
   const u = ((x - VW() / 2) / m - o[0]) * LAY.zoom, v = (-(y - VH() / 2) / m - o[1]) * LAY.zoom;
@@ -698,7 +703,7 @@ function startCut(type) {
 function endCut() { S.cut = null; $('ui').classList.remove('hide'); syncUI(); }
 function smoothstep(a, b, x) { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); }
 const seg = (t, a, b) => smoothstep(a, b, t);
-const spreadFor = (n) => 0.45 * (1 - n / N) + 0.1;  // 조각이 가운데서 떨어진 정도 (많이 모일수록 가까워짐)
+const spreadFor = (n) => (SPRITE ? 0.25 * (1 - n / N) + 0.05 : 0.45 * (1 - n / N) + 0.1);  // 조각이 가운데서 떨어진 정도 (많이 모일수록 가까워짐)
 
 function runCut() {
   const c = S.cut, t = now() - c.start;
@@ -862,7 +867,7 @@ function frame(tm) {
     if (!S.appear) turn = null;
   } else if (!drag) {
     vy *= Math.pow(0.04, dt); vp *= Math.pow(0.04, dt);
-    yaw += vy + dt * 0.12; pitch = Math.max(-1.2, Math.min(1.2, pitch + vp));
+    if (!SPRITE) yaw += vy + dt * 0.12; pitch = Math.max(-1.2, Math.min(1.2, pitch + vp));
     pitch += (-0.25 - pitch) * Math.min(dt * 0.6, 1);
   }
   wob *= Math.pow(0.3, dt);
@@ -912,7 +917,9 @@ function frame(tm) {
   gl.uniform1f(u.uPhase, S.phase);
   gl.uniform1f(u.uSphere, S.sphere);
   gl.uniform1f(u.uHeart, S.heart >= 0 ? S.heart : 0.25 + 0.75 * S.count / N + S.boost);
-  layout(S.scene.cam);
+  if (SPRITE) { LAY.off = [0, 0]; LAY.zoom = 0.347 / 0.3; } else layout(S.scene.cam);
+  gl.uniform1f(u.uSprite, SPRITE ? 1 : 0);
+  gl.uniform3fv(u.uBgCol, spriteBg);
   gl.uniform1f(u.uZoom, LAY.zoom);
   gl.uniform4fv(u.uMap, LAY.map);
   gl.uniform2f(u.uPar, Math.sin(T * 0.13) * 0.006 + camX, Math.sin(T * 0.09 + 1) * 0.003);
@@ -983,9 +990,28 @@ function frame(tm) {
     if (fps < 40 && scale > 0.5) { slow++; if (slow >= 2) { scale -= 0.15; resize(); slow = 0; } } else slow = 0;
     frames = 0; fpsT = tm;
   }
-  requestAnimationFrame(frame);
+  if (!SPRITE) requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+if (!SPRITE) requestAnimationFrame(frame);
+else {
+  // 그림 찍기: kind = 'shard'(조각 수) | 'pur'(정화 0~1) | 'full', bg = 0 검정 / 1 하양
+  let ft = 1000;
+  window.spriteShot = (kind, val, bg) => {
+    S.cut = null; S.appear = null; S.ended = false; S.boost = 0; S.flash = 0; S.shock = -1; S.seep = 0;
+    if (kind === 'shard') { S.phase = 0; S.sphere = 0; S.count = val; S.spread = spreadFor(val); }
+    else { S.phase = 1; S.sphere = 1; S.pur = S.purShown = kind === 'full' ? 1 : val; }
+    yaw = 0.4; pitch = -0.25; vy = vp = 0; turn = null; wob = 0; rips.fill(-1);
+    spriteBg = [bg, bg, bg];
+    for (let i = 0; i < 400; i++) { ft += 16; frame(ft); }
+    const px = new Uint8Array(SPR * SPR * 4);
+    gl.readPixels(0, 0, SPR, SPR, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const cv = document.createElement('canvas'); cv.width = cv.height = SPR;
+    const cx = cv.getContext('2d'), im = cx.createImageData(SPR, SPR);
+    for (let y = 0; y < SPR; y++) im.data.set(px.subarray((SPR - 1 - y) * SPR * 4, (SPR - y) * SPR * 4), y * SPR * 4);
+    cx.putImageData(im, 0, 0);
+    return cv.toDataURL('image/png');
+  };
+}
 }
 </script>
 </body>
