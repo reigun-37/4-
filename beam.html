@@ -27,6 +27,7 @@
     <button id="go">클리어 빛기둥</button>
     <button id="in">빛 들어오기</button>
   </div>
+  <div class="row" id="backRow" style="display:none"><button id="back">메인 화면으로 ▶</button></div>
   <div class="hint">구 톡 = 빛 물결 · 클리어 빛기둥 = 쏘면 완전한 구로 · 빛 들어오기 = 한 단계 올라감(시험용: 실제로는 여러 번 모여야 한 단계)</div>
 </div>
 <script>
@@ -122,6 +123,35 @@ function drawIntake(t) {
     }
   }
   ctx.restore();
+}
+
+// ---------- 메인 화면(신전 시험)에서 왔을 때: 지금 상태 구를 보여 주고, 클리어 뒤 메인으로 ----------
+const Q = new URLSearchParams(location.search), linked = Q.has('phase');
+const fadeEl = document.createElement('div');
+fadeEl.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:1;pointer-events:none;transition:opacity .6s;z-index:9';
+document.body.appendChild(fadeEl);
+requestAnimationFrame(() => (fadeEl.style.opacity = 0));
+if (linked) {
+  const ph = Q.get('phase'), count = +Q.get('count'), pur = +Q.get('pur');
+  let name;
+  if (Q.get('ended') === '1' || (ph === '1' && pur >= 1)) name = 'full';
+  else if (ph === '1') name = 'pur-' + String(Math.floor(pur * 10 + 1e-6) * 10).padStart(3, '0');
+  else name = 'shard-' + String(Math.max(2, Math.floor(count / 2) * 2)).padStart(2, '0');
+  sel.value = name;
+  sel.style.display = 'none';
+  document.getElementById('in').style.display = 'none';
+  document.getElementById('go').textContent = ph === '1' ? 'SSS 클리어!' : '곡 클리어!';
+  document.querySelector('.hint').textContent = ph === '1' ? '2회차: SSS를 내면 빛기둥 (정화 1%)' : '1회차: 곡을 깨면 빛기둥 (5번에 조각 1개)';
+  document.getElementById('go').addEventListener('click', () => {
+    document.getElementById('go').disabled = true;
+    setTimeout(() => (document.getElementById('backRow').style.display = 'flex'), 2600);
+  });
+  document.getElementById('back').addEventListener('click', () => {
+    Q.set('fall', '1');
+    const back = Q.get('back') || 'temple.html';
+    fadeEl.style.opacity = 1;
+    setTimeout(() => { location.href = back + '?' + Q; }, 600);
+  });
 }
 
 function drawGame(t) {

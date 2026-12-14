@@ -59,7 +59,8 @@
     <button id="cutA">합체 컷씬</button>
     <button id="cutB">정화 엔딩 컷씬</button>
   </div>
-  <div class="hint">끌어서 돌리기 · 톡 = 빛 물결 · 두 번 톡 = 곡 선택(시험)</div>
+  <div class="row" style="padding:5px 6px"><button id="play">▶ 곡 플레이 (게임 화면으로)</button></div>
+  <div class="hint">끌어서 돌리기 · 톡 = 빛 물결 · 구를 두 번 톡 = 곡 플레이</div>
 </div>
 <div class="toast" id="toast"></div>
 </div>
@@ -727,6 +728,7 @@ function onFallHit() {
   } else {
     S.pur = Math.min(1, Math.round(S.pur * 100 + 1) / 100); S.boost += 0.7; syncUI();
     toast('정화 +1% (지금 ' + Math.round(S.pur * 100) + '%)');
+    if (S.pur >= 1) setTimeout(() => { if (!S.cut) { S.purShown = S.pur = 0.99; startCut('B'); } }, 1400);
   }
 }
 $('cutP').addEventListener('click', () => { if (!S.cut) { S.ended = false; startCut('P'); } });
@@ -868,7 +870,7 @@ canvas.addEventListener('pointerup', (e) => {
   const L = local(e);
   if (tap && hitCore(L.x, L.y) && !S.cut) {
     const tm = performance.now();
-    if (tm - lastTap < 350) { toast('곡 선택으로 이동해요 (시험 페이지라 실제로는 안 가요)'); lastTap = 0; } else lastTap = tm;
+    if (tm - lastTap < 350) { goGame(); lastTap = 0; } else lastTap = tm;
   }
 });
 canvas.addEventListener('pointercancel', () => { drag = null; });
@@ -884,6 +886,35 @@ function toast(msg) {
 let frames = 0, fpsT = performance.now(), slow = 0, prev = performance.now();
 const fpsEl = $('fps');
 syncUI();
+
+// ---------- 게임 화면(빛기둥 시험)과 잇기: 상태를 주소로 넘기고 받음 ----------
+const fadeEl = document.createElement('div');
+fadeEl.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s;z-index:9';
+document.body.appendChild(fadeEl);
+function goGame() {
+  if (S.cut || S.appear || S.fall) return;
+  const q = new URLSearchParams({ phase: S.phase, count: S.count, clears: S.clears || 0, pur: S.pur.toFixed(2), ended: S.ended ? 1 : 0,
+    back: location.pathname.split('/').pop() || 'index.html' });
+  fadeEl.style.opacity = 1;
+  setTimeout(() => { location.href = 'beam.html?' + q; }, 500);
+}
+$('play').addEventListener('click', goGame);
+{
+  const q = new URLSearchParams(location.search);
+  if (q.has('phase')) {
+    if (q.get('phase') === '1') { S.phase = 1; S.sphere = 1; S.pur = S.purShown = +q.get('pur'); }
+    else { setPhase0(+q.get('count')); S.spread = spreadFor(S.count); }
+    S.clears = +q.get('clears') || 0; S.ended = q.get('ended') === '1';
+    syncUI();
+    history.replaceState(null, '', location.pathname);
+    // 게임에서 클리어하고 돌아옴: 하얗게 밝아졌다가 → 빛이 내려옴
+    if (q.get('fall') === '1') {
+      fadeEl.style.transition = 'none'; fadeEl.style.opacity = 1;
+      requestAnimationFrame(() => { fadeEl.style.transition = 'opacity .8s'; fadeEl.style.opacity = 0; });
+      setTimeout(() => $('fall').click(), 1100);
+    }
+  }
+}
 function frame(tm) {
   const dt = Math.min((tm - prev) / 1000, 0.05); prev = tm;
   const T = now();
