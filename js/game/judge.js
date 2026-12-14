@@ -63,7 +63,7 @@ export class Judge {
     return div > 0 ? Math.max(0, Math.round((this.cfg.maxScore * this.ratioSum) / div)) : 0; // 함정 감점으로 0 밑으로는 안 감
   }
 
-  // key 키를 now(ms)에 눌렀을 때. notes에서 아직 판정 안 된 그 키의 노트 중 가장 가까운 것을 판정한다.
+  // key 키를 now(ms)에 눌렀을 때. notes에서 아직 판정 안 된 그 키의 노트 중 범위 안의 가장 이른 것을 판정한다 (Day 61).
   // 판정한 노트를 돌려주고, 범위 안에 노트가 없으면 null (헛누름: 아무 일 없음).
   press(notes, key, now) {
     for (const n of notes) {
@@ -82,8 +82,8 @@ export class Judge {
     let best = null;
     for (const n of notes) {
       if (n.key !== key || n.judged || n.trap) continue;
-      const d = Math.abs(now - n.time);
-      if (d <= this.maxWindow && (!best || d < Math.abs(now - best.time))) best = n;
+      // 판정 범위 안 노트 중 가장 이른 것부터 (Day 61: 예전엔 가장 가까운 것 → 연타에서 앞 노트를 늦게 치면 뒤 노트를 먹고 앞 노트가 Miss)
+      if (Math.abs(now - n.time) <= this.maxWindow && (!best || n.time < best.time)) best = n;
     }
     // 함정 (Day 41): 진짜 노트가 범위에 없을 때, 함정 시각 ± trap.ms 안에 누르면 밟은 것
     if (!best) {
