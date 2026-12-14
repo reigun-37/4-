@@ -159,6 +159,11 @@ if (VOL) {
 $('start').onclick = () => {
   const q = keep(); q.set('back', Q.get('back') || 'temple.html'); q.set('mode', mode);
   if (!q.has('phase')) { q.set('phase', '0'); q.set('count', '6'); q.set('pur', '0'); q.set('ended', '0'); }
+  // 결과·일시정지 화면에 보일 곡 이름·채보 (Day 50)
+  const s = SONGS[cur], c = s && (s['c' + mode] || [])[chart];
+  if (s) q.set('song', s.t);
+  if (c) { q.set('cname', c[1]); q.set('lv', c[0]); }
+  if (VOL) q.set('vol', VOL.id);
   leave('beam.html?' + q);
 };
 

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>TURNBEAT 일시정지 시험</title>
+<!-- 일시정지 시험 (Day 50). 기능은 지금 게임과 같음: 구(4면 가운데, 6키 모서리)를 누르면 바로 멈춤,
+     이어하기(3·2·1 센 뒤 멈춘 자리부터), 처음부터 다시, 나가기. 다른 앱으로 가면 자동으로 멈춤.
+     ?mode=4 (기본, 세로) | 6 (가로 6키) -->
+<style>
+  @font-face { font-family: 'Cinzel'; src: url(fonts/Cinzel.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #04040c; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  body { --glow: 255,214,150; --soft: 255,236,200; --acc: #ffe2b0; color: #fff6e6; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', serif; }
+  #stage { position: fixed; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; transform-origin: 0 0; }
+  #c { position: absolute; left: 0; top: 0; }
+  /* 멈춤 화면: 게임이 흐리게 비쳐 보이는 유리 */
+  .veil { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 45%, rgba(var(--glow),.12), rgba(4,4,12,.72) 60%); backdrop-filter: blur(7px) saturate(.8); -webkit-backdrop-filter: blur(7px) saturate(.8); opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .veil.on { opacity: 1; pointer-events: auto; }
+  .card { width: min(300px, 80%); text-align: center; transform: scale(.94); transition: transform .35s cubic-bezier(.2,1.2,.4,1); }
+  .veil.on .card { transform: none; }
+  .pz { font-family: 'Cinzel', serif; font-size: 26px; font-weight: 700; letter-spacing: .5em; padding-left: .5em; color: transparent; background: linear-gradient(180deg, #fffaf0, rgb(var(--glow))); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 10px rgba(var(--glow),.6)); }
+  .line { width: 60%; height: 1px; margin: 8px auto 12px; background: linear-gradient(90deg, transparent, rgba(var(--soft),.8), transparent); }
+  .song { font-size: 14px; font-weight: 700; letter-spacing: 1px; }
+  .chart { font-size: 10px; opacity: .65; margin-top: 3px; letter-spacing: 1px; }
+  .chart b { font-family: 'Cinzel', serif; color: var(--acc); }
+  .prog { margin: 12px 4px 16px; }
+  .prog .bar { position: relative; height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); }
+  .prog .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: linear-gradient(90deg, rgba(var(--glow),.7), #fff); box-shadow: 0 0 6px rgba(var(--glow),.9); }
+  .prog .bar em { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px rgba(var(--glow),1); }
+  .prog .tm { display: flex; justify-content: space-between; font-family: 'Cinzel', serif; font-size: 10px; opacity: .6; margin-top: 5px; }
+  .btn { display: block; text-align: center; white-space: nowrap; margin-top: 9px; padding: 11px; border-radius: 13px; font-size: 14px; font-weight: 700; letter-spacing: 3px; cursor: pointer;
+    background: linear-gradient(180deg, rgba(255,250,240,.14), rgba(var(--soft),.05)); border: 1px solid rgba(var(--soft),.32); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+  .btn.main { background: linear-gradient(180deg, rgba(var(--soft),.6), rgba(var(--glow),.28)); box-shadow: 0 0 18px rgba(var(--glow),.45), inset 0 1px 0 rgba(255,255,255,.6); text-shadow: 0 0 8px rgba(var(--glow),.9); border-color: rgba(var(--soft),.8); }
+  .btn:active { transform: scale(.97); }
+  .btn.small { font-size: 12px; letter-spacing: 1px; padding: 9px; opacity: .85; }
+  .two { display: flex; gap: 8px; }
+  .two .btn { flex: 1; }
+  /* 6키(가로)는 카드를 가로로 넓게: 왼쪽 곡 정보, 오른쪽 버튼 */
+  body.six .card { width: min(520px, 86%); display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; align-items: center; text-align: left; }
+  body.six .card .info { text-align: center; }
+  body.six .card .acts .btn:first-child { margin-top: 0; }
+  .ver { position: absolute; left: 0; right: 0; bottom: calc(6px + env(safe-area-inset-bottom)); text-align: center; font-family: system-ui, sans-serif; font-size: 9px; opacity: .3; pointer-events: none; }
+  .hint { position: absolute; left: 0; right: 0; top: calc(10px + env(safe-area-inset-top)); text-align: center; font-family: system-ui, sans-serif; font-size: 11px; opacity: .45; pointer-events: none; transition: opacity .4s; }
+  .mode { position: absolute; right: 8px; bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; gap: 4px; font-family: system-ui, sans-serif; font-size: 10px; }
+  .mode span { padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.2); opacity: .55; cursor: pointer; }
+  .mode span.on { opacity: 1; }
+  #fade { position: fixed; inset: 0; background: #05050f; opacity: 0; pointer-events: none; transition: opacity .5s; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div class="hint" id="hint">구를 누르면 일시정지</div>
+  <div class="mode" id="mode"><span data-m="4">4면</span><span data-m="6">6키</span></div>
+  <div class="veil" id="veil">
+    <div class="card">
+      <div class="info">
+        <div class="pz">PAUSE</div>
+        <div class="line"></div>
+        <div class="song" id="song"></div>
+        <div class="chart" id="chart"></div>
+        <div class="prog"><div class="bar"><i id="pbar"></i><em id="pdot"></em></div><div class="tm"><span id="tNow">0:00</span><span id="tLen">0:00</span></div></div>
+      </div>
+      <div class="acts">
+        <div class="btn main" id="resume">이어하기</div>
+        <div class="two"><div class="btn small" id="restart">처음부터 다시</div><div class="btn small" id="exit">나가기</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="ver">Day 50 일시정지 시험</div>
+</div>
+<div id="fade"></div>
+<script src="glassnotes.js"></script>
+<script>
+'use strict';
+{
+const $ = (id) => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const SIX = Q.get('mode') === '6';
+if (SIX) document.body.classList.add('six');
+const canvas = $('c'), ctx = canvas.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+const stageEl = $('stage');
+const ROT = () => SIX && innerHeight > innerWidth;
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 3);
+  W = ROT() ? innerHeight : innerWidth; H = ROT() ? innerWidth : innerHeight;
+  stageEl.style.width = W + 'px'; stageEl.style.height = H + 'px';
+  stageEl.style.transform = ROT() ? `translateX(${innerWidth}px) rotate(90deg)` : 'none';
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+}
+addEventListener('resize', resize); resize();
+const local = (e) => (ROT() ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
+
+// 빛 색: 2회차 오염이면 보랏빛 → 정화될수록 금빛 (곡 선택·결과와 같음)
+{
+  const ph = Q.get('phase'), pur = +Q.get('pur') || 0;
+  const cor = ph === '1' && Q.get('ended') !== '1' ? 1 - pur : 0;
+  const mix = (a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * cor));
+  const B = document.body.style;
+  B.setProperty('--glow', mix([255, 214, 150], [150, 90, 255]).join(','));
+  B.setProperty('--soft', mix([255, 236, 200], [210, 180, 255]).join(','));
+  B.setProperty('--acc', `rgb(${mix([255, 226, 176], [215, 190, 255]).join(',')})`);
+}
+const GLOW = () => getComputedStyle(document.body).getPropertyValue('--glow').trim();
+
+// 구 그림 (지금 상태)
+const ORB = new Image();
+{
+  const ph = Q.get('phase'), count = +Q.get('count') || 6, pur = +Q.get('pur') || 0;
+  const n = Q.get('ended') === '1' || (ph === '1' && pur >= 1) ? 'full' : ph === '1' ? 'pur-' + String(Math.floor(pur * 10 + 1e-6) * 10).padStart(3, '0') : 'shard-' + String(Math.max(2, Math.floor(count / 2) * 2)).padStart(2, '0');
+  ORB.src = 'assets/orb/' + n + '.png';
+}
+$('song').textContent = Q.get('song') || '빛이 머무는 자리';
+$('chart').innerHTML = `${SIX ? '6키' : '4면'} · ${Q.get('cname') || 'HARD'} <b>Lv.${Q.get('lv') || 42}</b>`;
+const LEN = 168; // 곡 길이 (예시, 초)
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+$('tLen').textContent = mmss(LEN);
+
+// 게임 시계: 멈추면 시간이 안 감 (노트가 그 자리에 섬)
+let GN = makeGlassNotes(ctx); GN.six = SIX;
+let gameT = 0, last = performance.now() / 1000;
+let state = 'play'; // play | pause | count
+let countT = 0;
+const COUNT = 3; // 이어하기 3·2·1 (config.pause.countdownSec)
+
+function orb() {
+  GN.setSize(W, H);
+  const r = Math.max(15, Math.min(W, H) * 0.036);
+  if (SIX) { const S = GN.sixGeom(); return { x: S.R - r * 2, y: S.T + r * 2, r }; }
+  const B = GN.box(); return { x: B.cx, y: B.cy, r };
+}
+
+// 일시정지: 구를 누르는 순간 바로 (config.pause.holdMs = 0)
+canvas.addEventListener('pointerdown', (e) => {
+  if (state !== 'play') return;
+  const P = local(e), o = orb();
+  if (Math.hypot(P.x - o.x, P.y - o.y) < o.r * (SIX ? 2.2 : 1.6)) openPause();
+});
+function openPause() {
+  if (state === 'pause') return;
+  state = 'pause'; pressT = performance.now();
+  const p = (gameT % LEN) / LEN;
+  $('pbar').style.width = p * 100 + '%'; $('pdot').style.left = p * 100 + '%';
+  $('tNow').textContent = mmss(gameT % LEN);
+  $('veil').classList.add('on'); $('hint').style.opacity = 0;
+}
+// 다른 앱으로 가거나 화면이 꺼지면 자동으로 멈춤
+document.addEventListener('visibilitychange', () => { if (document.hidden && state !== 'pause') openPause(); });
+
+$('resume').addEventListener('click', () => { $('veil').classList.remove('on'); state = 'count'; countT = performance.now() / 1000; });
+$('restart').addEventListener('click', () => {
+  $('veil').classList.remove('on');
+  $('fade').style.opacity = 1;
+  setTimeout(() => { GN = makeGlassNotes(ctx); GN.six = SIX; gameT = 0; state = 'count'; countT = performance.now() / 1000; $('fade').style.opacity = 0; }, 450);
+});
+$('exit').addEventListener('click', () => {
+  $('fade').style.opacity = 1;
+  const q = new URLSearchParams(Q); q.delete('fall');
+  setTimeout(() => (location.href = 'select.html?' + q), 500);
+});
+document.querySelectorAll('#mode span').forEach((s) => {
+  s.classList.toggle('on', s.dataset.m === (SIX ? '6' : '4'));
+  s.addEventListener('click', () => { const q = new URLSearchParams(location.search); q.set('mode', s.dataset.m); location.search = q; });
+});
+
+let pressT = 0;
+function drawOrb(o, t) {
+  const gl = GLOW();
+  const k = pressT ? Math.exp(-(performance.now() - pressT) / 250) : 0; // 누른 순간 반짝
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const R = o.r * (2.6 + k);
+  const g = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, R);
+  g.addColorStop(0, `rgba(${gl},${0.28 + k * 0.6})`); g.addColorStop(1, `rgba(${gl},0)`);
+  ctx.fillStyle = g; ctx.fillRect(o.x - R, o.y - R, R * 2, R * 2);
+  ctx.restore();
+  if (ORB.complete && ORB.naturalWidth) { const S = o.r / 0.3; ctx.drawImage(ORB, o.x - S, o.y - S, S * 2, S * 2); }
+}
+// 이어하기 3·2·1: 구 둘레에 빛 고리가 줄어들고 숫자가 뜸 (6키는 화면 가운데)
+function drawCount(o, nowS) {
+  const a = nowS - countT, left = COUNT - a;
+  if (left <= 0) { state = 'play'; $('hint').style.opacity = 0.45; return; }
+  const n = Math.ceil(left), f = left - Math.floor(left); // f: 이번 숫자에서 남은 비율
+  const cx = SIX ? W / 2 : o.x, cy = SIX ? H / 2 : o.y;
+  const rr = Math.max(o.r * 3.2, Math.min(W, H) * 0.13);
+  const gl = GLOW();
+  ctx.save();
+  ctx.fillStyle = 'rgba(4,4,12,.35)'; ctx.fillRect(0, 0, W, H);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = `rgba(${gl},.18)`; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = `rgba(${gl},.95)`; ctx.shadowColor = `rgb(${gl})`; ctx.shadowBlur = 12;
+  ctx.beginPath(); ctx.arc(cx, cy, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke();
+  const pop = 1 + Math.max(0, f - 0.8) * 1.5;
+  ctx.font = `700 ${Math.round(rr * 0.9 * pop)}px Cinzel, serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = `rgba(255,248,232,${0.4 + 0.6 * Math.min(1, f * 3)})`;
+  ctx.fillText(String(n), cx, cy + rr * 0.06);
+  ctx.restore();
+}
+
+function frame() {
+  const nowS = performance.now() / 1000, dt = Math.min(0.05, nowS - last); last = nowS;
+  if (state === 'play') gameT += dt;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#04040c'; ctx.fillRect(0, 0, W, H);
+  GN.setSize(W, H); GN.frame(gameT);
+  const o = orb();
+  drawOrb(o, nowS);
+  if (state === 'count') drawCount(o, nowS);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

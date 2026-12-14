@@ -194,7 +194,12 @@ if (linked) {
   document.getElementById('go').addEventListener('click', () => {
     GN.playing = false; // 곡 끝: 새 노트 그침
     document.getElementById('go').disabled = true;
-    setTimeout(() => { document.querySelector('.row').style.display = 'none'; document.getElementById('backRow').style.display = 'flex'; }, MODE === '6' ? 3300 : 2600);
+    // 빛기둥이 끝나면 하얗게 → 결과 화면 (Day 50). 1회차는 클리어(S 예시), 2회차는 SSS 예시
+    setTimeout(() => {
+      fadeEl.style.background = '#fffaf0'; fadeEl.style.opacity = 1;
+      const q = new URLSearchParams(Q); q.set('mode', MODE); q.set('r', ph === '1' ? 'SSS' : 'S');
+      setTimeout(() => { location.href = 'result.html?' + q; }, 650);
+    }, MODE === '6' ? 3000 : 2300);
   });
   document.getElementById('back').addEventListener('click', () => {
     Q.set('fall', '1');
