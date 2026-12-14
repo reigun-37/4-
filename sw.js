@@ -8,6 +8,7 @@ const CACHE = 'turnbeat-v1';
 const CORE = [
   './',
   'index.html',
+  'app.html',
   'manifest.webmanifest',
   'css/style.css',
   'fonts/Orbitron.woff2',

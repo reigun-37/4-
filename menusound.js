@@ -1,29 +1,71 @@
-// 메뉴 화면 소리 (Day 62 보완 2, 홍섬 님이 "소리 고르기" 페이지에서 고름)
-//  - 버튼 소리: 유리 세트(가). 누를 수 있는 곳(손가락 모양 커서)을 누르면 "고르기", 뒤로 버튼은 "뒤로", 주 버튼(.main 등)은 "확인"
-//  - 배경음: 구역마다 다른 곡(아래 TRACK), 떠날 때 페이드아웃, 다시 오면 흐른 시간만큼 이어서 (Day 62 보완 3)
-//  - 폰은 화면을 한 번 눌러야 소리가 나서, 첫 터치 때 배경음이 스르륵 시작됨
+// 메뉴 화면 소리 (Day 62 보완 2·3, Day 64 틀 하나 방식)
+//  - 버튼 소리: 유리 세트(가). 누를 수 있는 곳(손가락 모양 커서)을 누르면 "고르기", 뒤로 버튼은 "뒤로", 주 버튼(.main 등)은 "확인", 회랑·난이도의 방 넘기기는 "넘기기"
+//  - 배경음: 구역마다 다른 곡. 타이틀 = 밤의 신전(M1), 신전·설정 = 성가 숨결(M3), 회랑·난이도의 방 = 오르골(M2), 곡 선택·결과 = 빛의 회랑(M4). 게임 화면은 없음
+//    곡은 안 들릴 때도 "조용히 흐르는 중"으로 쳐서(곡마다 처음 시작 시각 tb.bgm.M1~M4), 다시 들으면 그동안 흐른 만큼 지난 자리부터
 //  - 크기는 설정의 음악 크기(배경음)·효과음 크기(버튼) (rhythm4.settings)
-// 메뉴 화면(title·temple·hall·levels·select·settings·result)이 tb.js 다음에 읽음. 게임 화면 효과음은 js/audio/sfx.js
+//
+// 세 가지로 동작한다 (Day 64):
+//  1) 틀(app.html, window.TB_HOST): 소리를 실제로 내는 곳. 틀은 계속 켜져 있고 안쪽 화면(iframe)만 바뀌므로 음악이 안 끊김.
+//     같은 곡 구역으로 넘어가면 살짝 작아졌다 다시 커지고(duck), 다른 곡이면 페이드아웃 → 페이드인.
+//     폰은 한 번 눌러야 소리가 나는데, 틀 안에서는 앱을 켜고 처음 한 번만 누르면 됨 (게임 화면도 틀의 소리를 같이 씀)
+//  2) 틀 안의 메뉴 화면: 소리는 틀에 맡김 (window.parent.TB_SHELL)
+//  3) 틀 없이 메뉴 화면을 바로 연 경우(예전 방식): 그 화면이 직접 소리를 냄. 넘어갈 때 페이드아웃, 다음 화면은 첫 터치 때 시작
+// 메뉴 화면(title·temple·hall·levels·select·settings·result)이 tb.js 다음에, 틀(app.html)이 맨 처음에 읽음. 게임 화면 효과음은 js/audio/sfx.js
 (() => {
-  const CFG = { bgmVol: 0.55, uiVol: 1, fadeSec: 1.2, outSec: 0.45, lookSec: 1.5 };
-  let ctx = null, verb = null, bgm = null, nbuf = null, timer = 0, nextT = 0, bar = 0, started = false;
+  const CFG = { bgmVol: 0.55, uiVol: 1, fadeIn: 1.2, fadeOut: 0.9, duck: 0.35, duckSec: 0.25, unduckSec: 0.7, lookSec: 1.5 };
+  const TRACK_OF = { title: 'M1', temple: 'M3', settings: 'M3', hall: 'M2', levels: 'M2', select: 'M4', result: 'M4' };
+  const pageOf = (path) => ((path || '').match(/(\w+)\.html$/) || [])[1] || 'index';
+
+  // 이 화면이 틀 안에 있으면 틀의 소리를 씀
+  let SHELL = null;
+  try { if (window.parent !== window && window.parent.TB_SHELL) SHELL = window.parent.TB_SHELL; } catch (e) { /* 다른 주소면 못 씀 */ }
+
+  // 어떤 소리를 낼지: 뒤로·확인·고르기. 누를 수 없는 곳이면 null
+  function kindOf(el) {
+    for (let e = el, d = 0; e && e !== document.body && d < 6; e = e.parentElement, d++) {
+      const id = (e.id || '').toLowerCase(), cl = typeof e.className === 'string' ? e.className : '';
+      if (/back/.test(id) || /\bback\b/.test(cl)) return 'back';
+      if (/\bmain\b/.test(cl) || /^(start|retry|go|play)$/.test(id)) return 'confirm';
+      if (e.tagName === 'BUTTON' || e.tagName === 'A' || getComputedStyle(e).cursor === 'pointer') return 'select';
+    }
+    return null;
+  }
+
+  // ---------- 2) 틀 안의 메뉴 화면 ----------
+  if (SHELL) {
+    const page = pageOf(location.pathname);
+    SHELL.enter(page);
+    // 노치·홈 막대 자리: 틀 안 화면은 직접 모르므로 틀이 알려 준 값을 CSS 변수로 (--sa-top 등, 화면 CSS가 env() 대신 씀)
+    const applySafe = () => { const s = SHELL.safe(); for (const k of ['top', 'right', 'bottom', 'left']) document.documentElement.style.setProperty('--sa-' + k, s[k] + 'px'); };
+    applySafe(); addEventListener('resize', () => setTimeout(applySafe, 50));
+    addEventListener('pointerdown', (e) => {
+      const firstTouch = SHELL.touch(); // 처음 한 번은 소리 켜기 (누른 순간 안에서 불러야 함)
+      const k = page === 'title' && firstTouch ? 'confirm' : kindOf(e.target);
+      if (k) SHELL.ui(k);
+    }, true);
+    addEventListener('touchend', () => SHELL.touch(), true);
+    window.TB_SOUND = { fadeOut: () => SHELL.leave(), swipe: () => SHELL.ui('swipe'), select: () => SHELL.ui('select'), confirm: () => SHELL.ui('confirm'), back: () => SHELL.ui('back') };
+    return;
+  }
+
+  // ---------- 소리 엔진 (1·3 공통) ----------
+  let ctx = null, verb = null, nbuf = null, cur = null, want = null;
   const vols = () => {
     try { const s = JSON.parse(localStorage.getItem('rhythm4.settings') || '{}'); return { m: (s.musicVolume ?? 100) / 100, s: (s.sfxVolume ?? 100) / 100 }; } catch (e) { return { m: 1, s: 1 }; }
   };
   let V = vols();
+  const bgmLevel = () => Math.max(0.0002, CFG.bgmVol * V.m);
 
   function make() {
     if (ctx) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* 지원 안 함 */ }
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
-    ctx = new C();
+    ctx = window.__tbAudioCtx = new C(); // 게임 화면(js/audio/audio.js)도 이 소리를 같이 씀
     const len = Math.floor(ctx.sampleRate * 2.6), ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     verb = ctx.createConvolver(); verb.buffer = ir;
     const vg = ctx.createGain(); vg.gain.value = 0.35; verb.connect(vg).connect(ctx.destination);
-    bgm = ctx.createGain(); bgm.gain.value = 0.0001; bgm.connect(ctx.destination);
-    const bw = ctx.createGain(); bw.gain.value = 0.6; bgm.connect(bw).connect(verb);
   }
 
   function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
@@ -43,7 +85,7 @@
     s.start(t); s.stop(t + d + 0.05); return fl;
   }
 
-  // ---- 버튼 소리: 유리 (가) ----
+  // 버튼 소리: 유리 (가)
   const UI = {
     select: (t, v) => osc('sine', 1760, t, 0.001, 0.12 * v, 0.08, ctx.destination, 0.3),
     confirm: (t, v) => { osc('sine', 1319, t, 0.001, 0.14 * v, 0.2, ctx.destination, 0.4); osc('sine', 1976, t + 0.06, 0.001, 0.12 * v, 0.3, ctx.destination, 0.4); },
@@ -55,19 +97,14 @@
     UI[kind]?.(ctx.currentTime + 0.005, CFG.uiVol * V.s);
   }
 
-  // ---- 배경음: 구역마다 다른 곡 (Day 62 보완 3, 홍섬 님 결정) ----
-  //  타이틀 = 밤의 신전(M1), 신전·설정 = 성가 숨결(M3), 회랑·난이도의 방 = 오르골(M2), 곡 선택·결과 = 빛의 회랑(M4)
-  //  "안 보일 때도 조용히 흐르는 중": 곡마다 처음 시작한 시각을 폰에 적어 두고(tb.bgm.곡), 다시 오면 그동안 흐른 만큼 지난 자리부터 이어 틂
-  //  화면을 떠날 때는 fadeOut()으로 스르륵 작아짐 (각 화면의 넘어가기 직전에 부름)
+  // 배경음 곡들. step(마디 번호, 시작 시각, 내보낼 곳)
   const M = (n) => 440 * Math.pow(2, (n - 69) / 12);
-  // 지나간 짧은 소리(종·박자)는 건너뜀. 화음(pad)은 중간부터 이어서 들림
-  const live = (t) => t >= ctx.currentTime - 0.03;
-  function pad(notes, t, dur, type = 'sawtooth', vol = 0.03, cut = 900) {
+  const live = (t) => t >= ctx.currentTime - 0.03; // 지나간 짧은 소리(종·박자)는 건너뜀. 화음은 중간부터 이어서
+  function pad(out, notes, t, dur, type = 'sawtooth', vol = 0.03, cut = 900) {
     if (t + dur * 1.05 <= ctx.currentTime) return;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.connect(bgm);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.connect(out);
     for (const n of notes) for (const dt of [-7, 7]) {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = M(n); o.detune.value = dt;
-      // 이미 지나간 앞부분은 지금 크기부터 (중간부터 이어 듣기)
       const now = ctx.currentTime, up = t + dur * 0.35, end = t + dur * 1.05;
       if (t >= now) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, up); }
       else if (up > now) { g.gain.setValueAtTime(Math.max(0.0001, vol * (now - t) / (up - t)), now); g.gain.linearRampToValueAtTime(vol, up); }
@@ -76,106 +113,132 @@
       o.connect(g).connect(lp); o.start(Math.max(t, now)); o.stop(t + dur * 1.1);
     }
   }
-  function bell(f, t, peak, d) {
+  function bell(out, f, t, peak, d) {
     if (!live(t)) return;
-    [[1, 1], [2.76, 0.45], [5.4, 0.25], [8.93, 0.12]].forEach(([m, v], i) => osc('sine', f * m, t, 0.002, peak * v, d / (1 + i * 0.8), bgm));
+    [[1, 1], [2.76, 0.45], [5.4, 0.25], [8.93, 0.12]].forEach(([m, v], i) => osc('sine', f * m, t, 0.002, peak * v, d / (1 + i * 0.8), out));
   }
-  // 무작위 종도 같은 마디면 같은 소리 (다시 와도 같은 곡처럼)
-  const rnd = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+  const rnd = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }; // 같은 마디면 같은 종소리
   const CH = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
   const TRACKS = {
-    M1: { bar: 4, step(i, t) { // 밤의 신전: 잔잔한 화음 + 가끔 종
+    M1: { bar: 4, step(i, t, out) { // 밤의 신전: 잔잔한 화음 + 가끔 종
       const ch = CH[i % 4];
-      pad(ch, t, 4); pad([ch[0] - 12], t, 4, 'triangle', 0.05, 400);
+      pad(out, ch, t, 4); pad(out, [ch[0] - 12], t, 4, 'triangle', 0.05, 400);
       const pent = [69, 72, 74, 76, 79, 81];
-      for (let k = 0; k < 2; k++) if (rnd(i, k) < 0.7) bell(M(pent[Math.floor(rnd(i, k + 5) * pent.length)]), t + k * 2 + rnd(i, k + 9) * 0.5, 0.05, 2.5);
+      for (let k = 0; k < 2; k++) if (rnd(i, k) < 0.7) bell(out, M(pent[Math.floor(rnd(i, k + 5) * pent.length)]), t + k * 2 + rnd(i, k + 9) * 0.5, 0.05, 2.5);
     } },
-    M2: { bar: 2.4, step(i, t) { // 오르골
+    M2: { bar: 2.4, step(i, t, out) { // 오르골
       const mel = [[76, 79, 84, 79, 76, 79, 83, 79], [74, 77, 81, 77, 72, 76, 79, 76], [72, 76, 79, 76, 71, 74, 79, 74], [69, 72, 76, 72, 71, 74, 77, 79]][i % 4];
-      mel.forEach((n, k) => bell(M(n), t + k * 0.3, 0.06, 1.4));
-      bell(M([48, 45, 43, 41][i % 4] + 12), t, 0.07, 2.2);
+      mel.forEach((n, k) => bell(out, M(n), t + k * 0.3, 0.06, 1.4));
+      bell(out, M([48, 45, 43, 41][i % 4] + 12), t, 0.07, 2.2);
     } },
-    M3: { bar: 5, step(i, t) { // 성가 숨결
+    M3: { bar: 5, step(i, t, out) { // 성가 숨결
       const ch = [[62, 65, 69], [58, 62, 65], [53, 57, 60], [60, 64, 67]][i % 4];
-      pad(ch, t, 5, 'triangle', 0.05, 1600); pad([ch[0] - 24], t, 5, 'sine', 0.08, 300);
+      pad(out, ch, t, 5, 'triangle', 0.05, 1600); pad(out, [ch[0] - 24], t, 5, 'sine', 0.08, 300);
     } },
-    M4: { bar: 2.4, step(i, t) { // 빛의 회랑
+    M4: { bar: 2.4, step(i, t, out) { // 빛의 회랑
       const ch = CH[i % 4];
-      pad(ch, t, 2.4, 'sawtooth', 0.022, 1100);
+      pad(out, ch, t, 2.4, 'sawtooth', 0.022, 1100);
       for (let k = 0; k < 4; k++) {
         const kt = t + k * 0.6;
-        if (live(kt)) { const o = osc('sine', 110, kt, 0.002, 0.35, 0.18, bgm); o.frequency.exponentialRampToValueAtTime(45, kt + 0.15); }
-        if (live(kt + 0.3)) noise(kt + 0.3, 0.04, 0.06, 'highpass', 7000, 1, bgm);
+        if (live(kt)) { const o = osc('sine', 110, kt, 0.002, 0.35, 0.18, out); o.frequency.exponentialRampToValueAtTime(45, kt + 0.15); }
+        if (live(kt + 0.3)) noise(kt + 0.3, 0.04, 0.06, 'highpass', 7000, 1, out);
       }
-      [0, 1, 2, 1, 0, 2, 1, 2].forEach((x, k) => { if (live(t + k * 0.3)) osc('triangle', M(ch[x] + 12), t + k * 0.3, 0.003, 0.05, 0.25, bgm, 0.4); });
+      [0, 1, 2, 1, 0, 2, 1, 2].forEach((x, k) => { if (live(t + k * 0.3)) osc('triangle', M(ch[x] + 12), t + k * 0.3, 0.003, 0.05, 0.25, out, 0.4); });
     } },
   };
-  const page = (location.pathname.match(/(\w+)\.html$/) || [])[1] || 'title';
-  const TRACK = { title: 'M1', temple: 'M3', settings: 'M3', hall: 'M2', levels: 'M2', select: 'M4', result: 'M4' }[page] || 'M4';
-  // 이 곡이 "조용히 흐르기 시작한" 시각 (ms). 없으면 지금부터
-  function origin() {
-    const k = 'tb.bgm.' + TRACK;
+  // 곡이 "조용히 흐르기 시작한" 시각 (ms)
+  function origin(id) {
+    const k = 'tb.bgm.' + id;
     try { let v = +localStorage.getItem(k); if (!v) { v = Date.now(); localStorage.setItem(k, String(v)); } return v; } catch (e) { return Date.now(); }
   }
-  function startBgm() {
-    if (started || !ctx || ctx.state !== 'running') return;
-    started = true;
-    const tr = TRACKS[TRACK], t0 = ctx.currentTime;
-    bgm.gain.setValueAtTime(0.0001, t0);
-    bgm.gain.exponentialRampToValueAtTime(Math.max(0.0002, CFG.bgmVol * V.m), t0 + CFG.fadeSec);
-    // 그동안 흐른 시간 → 지금 몇 번째 마디의 어디쯤인지
-    const el = (Date.now() - origin()) / 1000;
-    bar = Math.floor(el / tr.bar);
-    nextT = t0 - (el - bar * tr.bar);
-    const tick = () => { while (nextT < ctx.currentTime + CFG.lookSec) { tr.step(bar++, nextT); nextT += tr.bar; } };
-    tick(); timer = setInterval(tick, 300);
+  // 곡 하나 틀기 (그동안 흐른 시간만큼 지난 자리부터, 스르륵 커짐)
+  function startTrack(id) {
+    const tr = TRACKS[id], t0 = ctx.currentTime;
+    const bus = ctx.createGain(); bus.gain.value = 0.0001; bus.connect(ctx.destination);
+    const bw = ctx.createGain(); bw.gain.value = 0.6; bus.connect(bw).connect(verb);
+    bus.gain.setValueAtTime(0.0001, t0); bus.gain.exponentialRampToValueAtTime(bgmLevel(), t0 + CFG.fadeIn);
+    const el = (Date.now() - origin(id)) / 1000;
+    const p = { id, bus, bar: Math.floor(el / tr.bar), nextT: 0, timer: 0 };
+    p.nextT = t0 - (el - p.bar * tr.bar);
+    const tick = () => { while (p.nextT < ctx.currentTime + CFG.lookSec) { tr.step(p.bar++, p.nextT, bus); p.nextT += tr.bar; } };
+    tick(); p.timer = setInterval(tick, 300);
+    return p;
   }
-  function fadeOut(delayMs = 0) {
-    if (!ctx || !started) return;
-    const t = ctx.currentTime + delayMs / 1000;
-    bgm.gain.cancelScheduledValues(t);
-    bgm.gain.setTargetAtTime(0.0001, t, CFG.outSec / 4);
+  function stopTrack(p, sec = CFG.fadeOut) {
+    if (!p) return;
+    const t = ctx.currentTime;
+    p.bus.gain.cancelScheduledValues(t); p.bus.gain.setTargetAtTime(0.0001, t, sec / 4);
+    setTimeout(() => { clearInterval(p.timer); try { p.bus.disconnect(); } catch (e) { /* 이미 끊김 */ } }, sec * 1000 + 1500);
+  }
+  // 이 구역의 곡으로: 같은 곡이면 다시 커지고, 다른 곡이면 페이드아웃 → 페이드인. id 없음 = 음악 없음(게임 화면)
+  function setTrack(id) {
+    want = id;
+    if (!ctx || ctx.state !== 'running') return;
+    if (cur && cur.id === id) { const t = ctx.currentTime; cur.bus.gain.cancelScheduledValues(t); cur.bus.gain.setTargetAtTime(bgmLevel(), t, CFG.unduckSec / 4); return; }
+    stopTrack(cur); cur = id ? startTrack(id) : null;
+  }
+  // 화면을 떠나는 중: 살짝 작아짐 (다음 화면이 같은 곡이면 다시 커지고, 다르면 마저 꺼짐)
+  function duck() {
+    if (!cur) return;
+    const t = ctx.currentTime;
+    cur.bus.gain.cancelScheduledValues(t); cur.bus.gain.setTargetAtTime(Math.max(0.0002, bgmLevel() * CFG.duck), t, CFG.duckSec / 4);
+  }
+  // 소리 켜기 (누른 순간 안에서). 처음 켜지는 터치면 true
+  let unlocked = false;
+  function touch() {
+    make();
+    if (!ctx) return false;
+    const was = unlocked;
+    unlocked = true;
+    if (ctx.state !== 'running') ctx.resume().then(() => setTrack(want)).catch(() => {});
+    else if (!was) setTrack(want);
+    return !was;
   }
   // 설정 화면에서 크기를 바꾸면 따라감
   setInterval(() => {
     const n = vols();
-    if (n.m !== V.m && bgm && started) bgm.gain.setTargetAtTime(Math.max(0.0002, CFG.bgmVol * n.m), ctx.currentTime, 0.1);
+    const changed = n.m !== V.m;
     V = n;
+    if (changed && cur && ctx) cur.bus.gain.setTargetAtTime(bgmLevel(), ctx.currentTime, 0.1);
   }, 700);
-  // 뒤로 가기로 이 화면이 그대로 돌아오면(페이드아웃된 채) 다시 스르륵 크게
-  addEventListener('pageshow', (e) => {
-    if (!e.persisted || !ctx || !started) return;
-    ctx.resume?.();
-    bgm.gain.cancelScheduledValues(ctx.currentTime);
-    bgm.gain.setTargetAtTime(Math.max(0.0002, CFG.bgmVol * V.m), ctx.currentTime, CFG.fadeSec / 4);
-  });
   // 다른 앱으로 나가면 멈추고, 돌아오면 다시
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) ctx.suspend?.(); else ctx.resume?.();
   });
 
-  // 어떤 소리를 낼지: 뒤로·확인·고르기. 누를 수 없는 곳이면 null
-  function kindOf(el) {
-    for (let e = el, d = 0; e && e !== document.body && d < 6; e = e.parentElement, d++) {
-      const id = (e.id || '').toLowerCase(), cl = typeof e.className === 'string' ? e.className : '';
-      if (/back/.test(id) || /\bback\b/.test(cl)) return 'back';
-      if (/\bmain\b/.test(cl) || /^(start|retry|go|play)$/.test(id)) return 'confirm';
-      if (e.tagName === 'BUTTON' || e.tagName === 'A' || getComputedStyle(e).cursor === 'pointer') return 'select';
-    }
-    return null;
+  // ---------- 1) 틀 ----------
+  if (window.TB_HOST) {
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    const addProbe = () => document.body.appendChild(probe);
+    if (document.body) addProbe(); else document.addEventListener('DOMContentLoaded', addProbe);
+    window.TB_SHELL = {
+      enter: (page) => setTrack(TRACK_OF[page] || null),
+      leave: duck,
+      ui, touch,
+      track: () => cur?.id ?? null, // 지금 틀고 있는 곡 (확인용)
+      safe: () => {
+        if (!probe.isConnected) return { top: 0, right: 0, bottom: 0, left: 0 };
+        const cs = getComputedStyle(probe), px = (v) => Math.round(parseFloat(v) || 0);
+        return { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
+      },
+    };
+    addEventListener('pointerdown', touch, true);
+    addEventListener('touchend', touch, true);
+    return;
   }
 
-  const first = /title\.html/.test(location.pathname);
+  // ---------- 3) 틀 없이 바로 연 메뉴 화면 (예전 방식) ----------
+  const page = pageOf(location.pathname);
+  want = TRACK_OF[page] || null;
   addEventListener('pointerdown', (e) => {
-    make();
-    if (!ctx) return;
-    const go = () => { startBgm(); const k = first && !window.__tbMenuTouched ? 'confirm' : kindOf(e.target); window.__tbMenuTouched = true; if (k) ui(k); };
-    if (ctx.state !== 'running') ctx.resume().then(go).catch(() => {}); else go();
+    const first = touch();
+    const k = page === 'title' && first ? 'confirm' : kindOf(e.target);
+    if (!ctx || !k) return;
+    if (ctx.state === 'running') ui(k); else ctx.resume().then(() => ui(k)).catch(() => {});
   }, true);
-  // iPhone은 손을 뗄 때만 소리를 허용하는 경우가 있어 한 번 더
-  addEventListener('touchend', () => { if (ctx && ctx.state !== 'running') ctx.resume().then(startBgm).catch(() => {}); }, true);
-
-  // 화면이 넘기기 소리를 원하면 window.TB_SOUND.swipe() (회랑·난이도의 방)
-  window.TB_SOUND = { fadeOut, swipe: () => ui('swipe'), select: () => ui('select'), confirm: () => ui('confirm'), back: () => ui('back') };
+  addEventListener('touchend', () => touch(), true);
+  addEventListener('pageshow', (e) => { if (e.persisted && ctx) { ctx.resume?.(); cur = null; setTrack(want); } });
+  window.TB_SOUND = { fadeOut: () => { if (cur) { stopTrack(cur, 0.45); cur = null; } }, swipe: () => ui('swipe'), select: () => ui('select'), confirm: () => ui('confirm'), back: () => ui('back') };
 })();

@@ -150,6 +150,8 @@ if (opts.editorTest && chartUrl?.data?.music) {
 
 // CSS의 env(safe-area-inset-*) 값을 읽어 온다 (노치·홈 바 영역)
 function readSafeArea() {
+  // 틀(app.html, Day 64) 안이면 이 화면은 노치 자리를 모르므로 틀에게 물어봄
+  try { if (window.parent !== window && window.parent.TB_SHELL) return window.parent.TB_SHELL.safe(); } catch (e) { /* 직접 읽기 */ }
   const cs = getComputedStyle(probe);
   const px = (v) => Math.round(parseFloat(v) || 0);
   return {

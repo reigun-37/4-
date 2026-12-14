@@ -5,6 +5,8 @@ export class AudioEngine {
   constructor() {
     // 메뉴에서 곡을 누를 때 이미 소리를 켜 두었으면 그것을 이어서 씀 (Day 22: 게임 화면이 열리자마자 소리)
     this.ctx = window.__tbAudioCtx ?? null;
+    // 틀(app.html, Day 64) 안이면 틀의 소리를 같이 씀 → 앱을 켜고 한 번 눌렀으면 게임에서 또 누를 필요 없음
+    if (!this.ctx) { try { if (window.parent !== window && window.parent.__tbAudioCtx) this.ctx = window.__tbAudioCtx = window.parent.__tbAudioCtx; } catch (e) { /* 못 씀 */ } }
   }
 
   // 터치(touchend/click 등 사용자 동작) 안에서 불러야 한다.

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>TURNBEAT</title>
+<script>/* Day 64: 바깥에서 바로 열면(예전에 타이틀에서 홈 화면에 추가한 앱 등) 틀(app.html)로. ?shell=0이면 예전처럼 */ if (window.top === window && !/[?&]shell=0/.test(location.search)) location.replace('app.html' + location.search);</script>
 <!-- 웹앱 설치 (Day 58 보완): 홈 화면에 추가할 때 이 화면에서도 앱 이름·신전 아이콘이 보이게 -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -41,7 +42,7 @@
   .lock { position: absolute; left: 0; right: 0; bottom: 6%; text-align: center; font-size: 9px; letter-spacing: .15em; color: #fff1d6; opacity: 0; pointer-events: none; animation: lockShow 1s 3s forwards; }
   @keyframes lockShow { to { opacity: .45; } }
   .go .lock { opacity: 0 !important; transition: opacity .3s; }
-  .ver { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: 8px; font-family: system-ui, sans-serif; font-size: 10px; opacity: .35; pointer-events: none; }
+  .ver { position: absolute; right: calc(12px + var(--sa-right, env(safe-area-inset-right))); bottom: 8px; font-family: system-ui, sans-serif; font-size: 10px; opacity: .35; pointer-events: none; }
   .go .logo { transform: translateY(-30px); opacity: 0; }
   .go .touch { opacity: 0 !important; transition: opacity .3s; }
   #white { position: fixed; inset: 0; background: #fffaf0; opacity: 0; pointer-events: none; z-index: 9; transition: opacity .9s; }

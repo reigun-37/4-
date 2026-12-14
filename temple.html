@@ -21,7 +21,7 @@
 <style>
   html, body { margin: 0; height: 100%; background: #05050f; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  .ui { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 7px; color: #e8ebf3; font-family: system-ui, -apple-system, sans-serif; font-size: 14px; transition: opacity .6s; }
+  .ui { position: fixed; left: 0; right: 0; bottom: calc(12px + var(--sa-bottom, env(safe-area-inset-bottom))); display: flex; flex-direction: column; align-items: center; gap: 7px; color: #e8ebf3; font-family: system-ui, -apple-system, sans-serif; font-size: 14px; transition: opacity .6s; }
   .ui.hide { opacity: 0; pointer-events: none; }
   .row { white-space: nowrap; max-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 10px; background: rgba(16, 16, 36, .6); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 6px 8px 6px 16px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   .row.on { border-color: rgba(255, 226, 170, .7); }
@@ -29,7 +29,7 @@
   .num { width: 48px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
   button { font: inherit; color: #15161c; font-weight: 700; border: 0; border-radius: 999px; padding: 8px 14px; background: linear-gradient(180deg, #fff, #eceef2 45%, #c9cdd6 55%, #f4f5f8); }
   .hint { font-size: 11px; opacity: .5; text-align: center; padding: 0 16px; }
-  .top { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 0; right: 0; text-align: center; color: #fff; font-family: system-ui, sans-serif; font-size: 11px; opacity: .4; letter-spacing: 3px; pointer-events: none; }
+  .top { position: fixed; top: calc(10px + var(--sa-top, env(safe-area-inset-top))); left: 0; right: 0; text-align: center; color: #fff; font-family: system-ui, sans-serif; font-size: 11px; opacity: .4; letter-spacing: 3px; pointer-events: none; }
   .toast { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); background: rgba(10, 10, 30, .85); color: #fff; padding: 12px 18px; border-radius: 12px; font-family: system-ui, sans-serif; font-size: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; text-align: center; }
   .cine { position: fixed; left: 0; right: 0; bottom: 16%; text-align: center; color: #fff; font-family: system-ui, sans-serif; pointer-events: none; opacity: 0; transition: opacity 1.2s; text-shadow: 0 0 18px rgba(0,0,0,.6); }
   .cine b { display: block; font-size: clamp(20px, 4.5vmax, 34px); letter-spacing: .12em; font-weight: 800; }
@@ -45,12 +45,12 @@
   @font-face { font-family: 'Cinzel'; src: url(fonts/Cinzel.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
   .mm { position: absolute; inset: 0; pointer-events: none; color: #fff6e6; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', serif; transition: opacity .6s; }
   .mm.hide { opacity: 0; }
-  .mm .logo { position: absolute; left: calc(24px + env(safe-area-inset-left)); top: 16px; font-family: 'Cinzel', serif; font-weight: 700; font-size: 22px; letter-spacing: 6px; color: #fff3dc; text-shadow: 0 0 12px rgba(255,214,150,.75), 0 0 30px rgba(255,200,120,.35); }
-  .mm .prog { position: absolute; left: calc(26px + env(safe-area-inset-left)); top: 50px; width: 170px; font-size: 11px; letter-spacing: 1px; color: rgba(255,240,215,.85); }
+  .mm .logo { position: absolute; left: calc(24px + var(--sa-left, env(safe-area-inset-left))); top: 16px; font-family: 'Cinzel', serif; font-weight: 700; font-size: 22px; letter-spacing: 6px; color: #fff3dc; text-shadow: 0 0 12px rgba(255,214,150,.75), 0 0 30px rgba(255,200,120,.35); }
+  .mm .prog { position: absolute; left: calc(26px + var(--sa-left, env(safe-area-inset-left))); top: 50px; width: 170px; font-size: 11px; letter-spacing: 1px; color: rgba(255,240,215,.85); }
   .mm .prog b { color: #ffe2b0; font-weight: 600; }
   .mm .bar { margin-top: 5px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; }
   .mm .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd9a0, #fff6e0); box-shadow: 0 0 6px #ffd9a0; transition: width .6s; }
-  .mm .icons { position: absolute; right: calc(18px + env(safe-area-inset-right)); top: 14px; display: flex; gap: 12px; pointer-events: auto; }
+  .mm .icons { position: absolute; right: calc(18px + var(--sa-right, env(safe-area-inset-right))); top: 14px; display: flex; gap: 12px; pointer-events: auto; }
   .mm .icons div { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9px; color: rgba(255,240,215,.75); }
   .mm .ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(180deg, rgba(255,250,240,.16), rgba(255,236,200,.06)); border: 1px solid rgba(255,240,210,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 18px rgba(255,210,140,.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   .tut { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(4,4,14,.5); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 7; color: #fff6e6; font-family: 'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', serif; }
@@ -68,7 +68,7 @@
   /* 시험 버튼은 "시험" 단추를 눌러야 보임 */
   .ui { display: none; }
   .ui.open { display: flex; }
-  .testBtn { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: 10px; font-size: 11px; padding: 5px 10px; opacity: .55; z-index: 3; }
+  .testBtn { position: absolute; right: calc(12px + var(--sa-right, env(safe-area-inset-right))); bottom: 10px; font-size: 11px; padding: 5px 10px; opacity: .55; z-index: 3; }
   .top { display: none; }
 </style>
 <script src="fit.js"></script>

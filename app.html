@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>TURNBEAT</title>
+<!-- 틀 (Day 64, 홍섬 님 결정 "틀 하나 방식"): 이 페이지는 앱을 켜는 동안 계속 켜져 있고, 안쪽(iframe)에서 화면만 바뀐다.
+     그래서 메뉴 음악이 화면을 넘어가도 안 끊기고, 소리 허용 터치도 앱을 켜고 한 번만 하면 된다 (menusound.js의 틀 모드).
+     안쪽 화면은 노치·홈 막대 자리를 직접 몰라서 틀이 알려 준다 (TB_SHELL.safe).
+     주소 뒤 ?dev=1 같은 글자는 안쪽 첫 화면(title.html)으로 그대로 넘긴다. 틀 없이 예전처럼 열려면 title.html?shell=0 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TURNBEAT">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#05050f">
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #05050f; overscroll-behavior: none; touch-action: none; }
+  #view { position: fixed; left: 0; top: 0; width: 100%; height: 100%; border: 0; display: block; background: #05050f; }
+  html.tbfit #view { width: var(--tbw) !important; height: var(--tbh) !important; }
+</style>
+<script src="fit.js"></script>
+<script>window.TB_HOST = true;</script>
+<script src="menusound.js"></script>
+</head>
+<body>
+<iframe id="view" title="TURNBEAT" allow="autoplay; fullscreen"></iframe>
+<script>
+'use strict';
+{
+  const view = document.getElementById('view');
+  const q = location.search;
+  view.src = 'title.html' + q;
+  // 안쪽 화면이 바뀔 때마다: 메뉴 화면이 아니면(게임·보정 화면) 메뉴 음악을 끔. 메뉴 화면은 스스로 TB_SHELL.enter를 부름
+  view.addEventListener('load', () => {
+    let path = '';
+    try { path = view.contentWindow.location.pathname; } catch (e) { /* 다른 주소 */ }
+    const page = (path.match(/(\w+)\.html$/) || [])[1] || 'index';
+    window.TB_SHELL.enter(page);
+    try { document.title = view.contentDocument.title || 'TURNBEAT'; } catch (e) { /* 그대로 */ }
+  });
+  // 서비스 워커 (Day 46): 틀에서도 등록
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
