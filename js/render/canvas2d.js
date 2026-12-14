@@ -141,9 +141,12 @@ export class Canvas2DRenderer {
   // 가운데 구 (Day 53): 지금 진행 상태의 구 그림(state.orb = assets/orb의 이름, 없으면 빛만). 일시정지 버튼 자리
   //  반지름 = 짧은 변 × 0.036 (최소 15, Day 50 시험과 같음). 누르면(pulse) 빛 고리가 퍼짐
   drawOrb(layout, state) {
-    const { ctx } = this;
     const { x, y } = layout.center;
-    const r = Math.max(15, Math.min(layout.width, layout.height) * 0.036);
+    this.drawOrbAt(x, y, Math.max(15, Math.min(layout.width, layout.height) * 0.036), state);
+  }
+  // 구 하나를 (x, y)에 반지름 r로 (6키는 오른쪽 위 모서리, Day 54)
+  drawOrbAt(x, y, r, state) {
+    const { ctx } = this;
     // 뒤에 은은한 금빛
     const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
     g.addColorStop(0, `rgba(255,232,190,${state.orb ? 0.22 : 0.5})`); g.addColorStop(1, 'rgba(255,214,150,0)');
@@ -545,8 +548,8 @@ export class Canvas2DRenderer {
     const accent = state.look?.sides?.bottom ?? '#00f0ff';
     const tg = state.pauseTarget;
     if (tg) {
-      if (tg.button) {
-        // 6키: 모서리의 작은 원 버튼 (두 줄 ‖ 표시)
+      if (tg.button && !state.orbCorner) {
+        // 6키: 모서리의 작은 원 버튼 (두 줄 ‖ 표시). Day 54부터는 그 자리에 구를 그려서 안 씀
         ctx.strokeStyle = 'rgba(255,255,255,0.35)';
         ctx.lineWidth = 2;
         ctx.beginPath();

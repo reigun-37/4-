@@ -1,66 +1,58 @@
-// 가로 6키 모드 렌더러 (Day 12). 4면 렌더러를 이어받아 글자·가운데 원 그리기는 그대로 쓰고,
-// 레인·판정선·노트만 한 면(아래쪽 6키, 사다리꼴)으로 그린다. 그리기만 담당하고 게임 로직은 모른다.
+// 가로 6키 모드 렌더러 (Day 12). 4면 렌더러를 이어받아 글자·구 그리기는 그대로 쓰고,
+// 레인·판정선·노트만 한 면(아래쪽 6키, 사다리꼴)으로 그린다. Day 54부터 4면과 같은 유리 그림 (glass.js) 그리기만 담당하고 게임 로직은 모른다.
 // 배치 좌표는 "눕혀 든 화면" 기준 (js/game/layout6.js). 세로 화면이면 캔버스를 돌려서 그린다.
 
-import { Canvas2DRenderer, scaleAt, withLongTails, hexA, drawX } from './canvas2d.js';
+import { Canvas2DRenderer, scaleAt, withLongTails } from './canvas2d.js';
+import { glassBar, longTube, laserBand, judgeTube, hitGlow } from './glass.js';
 
 export class Canvas2DSixRenderer extends Canvas2DRenderer {
   draw(state) {
     const { ctx } = this;
     const { layout, style } = state;
     if (!layout) { super.draw(state); return; }
-    ctx.fillStyle = '#0b0d14';
+    ctx.fillStyle = '#04040c'; // 4면과 같은 어두운 바탕 (Day 54)
     ctx.fillRect(0, 0, this.width, this.height);
     ctx.save();
     // 눕힌 화면 좌표 (x, y) → 세로 화면 (세로 폭 - y, x): 폰을 전원 버튼이 위로 오게 눕혔을 때 바로 보임
     if (layout.rotated) ctx.transform(0, 1, -1, 0, layout.pw, 0);
-    const color = style.color;
     this.glow = state.look && state.glowOn ? state.look.glow : 0; // 빛 번짐 (설정)
-    if (state.look) this.drawBackground(state.look, layout.width, layout.height, layout.center);
-    this.drawSixEdge(layout, style);
-    // 원근 변화 (Day 39): 레인 사다리꼴·노트는 옮긴 소실점(state.vp)으로. 판정선·누르는 칸·가운데 원·글자는 그대로
-    // 레인 교환 (Day 40): 키·판정 칸·노트는 옮긴 배치(state.swapLayout)로. 레인 선은 그대로
+    this.time = performance.now() / 1000;
+    // 원근 변화 (Day 39): 레인 사다리꼴·노트는 옮긴 소실점(state.vp)으로. 판정선·구·글자는 그대로
+    // 레인 교환 (Day 40): 키·노트는 옮긴 배치(state.swapLayout)로. 레인 바닥은 그대로
     const sw = state.swapLayout ?? layout;
     const fl = state.vp ? { ...sw, vanish: state.vp } : sw;
-    this.drawSixField(state.vp ? { ...layout, vanish: state.vp } : layout, color);
+    this.drawSixField(state.vp ? { ...layout, vanish: state.vp } : layout);
     this.drawSixKeys(sw, state.pressed);
-    this.drawSixJudgeBoxes(sw, style, state);
-    this.drawSpawn(layout, state.pulse, state.look?.center);
-    this.drawSixLongBodies(fl, color, state);
-    this.drawSixNotes(fl, color, { ...state, notes: withLongTails(state.notes) });
-    this.drawSixLasers(fl, color, state);
-    this.drawSixFlashes(fl, color, state);
+    this.drawSixJudgeLine(layout);
+    this.drawSixLongBodies(fl, state);
+    this.drawSixNotes(fl, { ...state, notes: withLongTails(state.notes) });
+    this.drawSixLasers(fl, state);
+    this.drawSixFlashes(sw, state);
+    // 구 (Day 54): 오른쪽 위 모서리에 작게 (일시정지 버튼 자리, Day 50 시험 화면과 같은 자리·크기)
+    const short = Math.min(layout.width, layout.height), r = Math.max(15, short * 0.036);
+    this.drawOrbAt(layout.frame.R - r * 2, layout.frame.T + r * 2, r, state);
     this.drawText(layout, state);
     this.drawResult(layout, state);
     this.drawGuide(layout, state);
-    this.drawPause(layout, state);
+    this.drawPause(layout, { ...state, orbCorner: true });
     ctx.restore();
   }
 
-  // 아래쪽 가장자리 색 띠 (어느 쪽이 아래인지 알려 줌)
-  drawSixEdge(layout, style) {
-    this.ctx.fillStyle = style.color;
-    this.ctx.fillRect(0, layout.height - style.edgeBar, layout.width, style.edgeBar);
-  }
-
-  // 사다리꼴 레인: 판정선 위 레인 경계에서 위쪽 끝(좁은 쪽)까지 연한 선. 바깥 두 줄은 조금 진하게
-  drawSixField(layout, color) {
+  // 사다리꼴 레인 (Day 54): 레인 바닥을 아주 연한 금빛으로 번갈아 칠하고, 레인 경계는 연한 하얀 선
+  drawSixField(layout) {
     const { ctx } = this;
-    const top = (x) => proj(layout, { x, y: layout.judgeY }, scaleAt(0, layout.perspective));
+    const s0 = scaleAt(0, layout.perspective);
+    const top = (x) => proj(layout, { x, y: layout.judgeY }, s0);
+    for (let i = 0; i < layout.xs.length - 1; i++) {
+      const a = top(layout.xs[i]), b = top(layout.xs[i + 1]);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(layout.xs[i + 1], layout.judgeY); ctx.lineTo(layout.xs[i], layout.judgeY); ctx.closePath();
+      ctx.fillStyle = i % 2 ? 'rgba(255,236,200,.025)' : 'rgba(255,236,200,.05)';
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,.08)';
     ctx.lineWidth = 1;
-    layout.xs.forEach((x, i) => {
-      const edge = i === 0 || i === layout.xs.length - 1;
-      ctx.strokeStyle = hexA(color, edge ? 0.45 : 0.2);
-      const t = top(x);
-      ctx.beginPath();
-      ctx.moveTo(t.x, t.y);
-      ctx.lineTo(x, layout.judgeY);
-      ctx.stroke();
-    });
-    // 레인 구분: 판정선 아래 키 줄 안에 짧고 연한 선
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
     ctx.beginPath();
-    for (const x of layout.xs.slice(1, -1)) { ctx.moveTo(x, layout.judgeY); ctx.lineTo(x, layout.frame.B); }
+    for (const x of layout.xs) { const t = top(x); ctx.moveTo(t.x, t.y); ctx.lineTo(x, layout.judgeY); }
     ctx.stroke();
   }
 
@@ -75,128 +67,70 @@ export class Canvas2DSixRenderer extends Canvas2DRenderer {
     }
   }
 
-  // 판정 칸 (Day 13 보완): 선 하나 대신 레인마다 노트 크기에 맞춘 긴 네모 칸. 노트가 이 칸에 딱 겹칠 때 누르면 됨
-  //  칸 높이 = 노트 두께 × judgeBoxScale (data/layout6.json). Day 31 보완: 아래쪽으로만 노트 두께 × judgeBoxDown 만큼 더 길게
-  drawSixJudgeBoxes(layout, style, state) {
+  // 판정선 (Day 54): 네모 판정 칸 대신 하얀 유리 관 하나 + 레인 경계 작은 점 (4면과 같은 모양)
+  drawSixJudgeLine(layout) {
     const { ctx } = this;
-    const h0 = state.noteThickness * style.judgeBoxScale;
-    const h = h0 + state.noteThickness * (style.judgeBoxDown ?? 0);
-    ctx.lineWidth = style.lineWidth * 0.7;
-    layout.keys.forEach((k, i) => {
-      const x = k.x + 3, w = k.w - 6, y = layout.judgeY - h0 / 2;
-      const lc = laneColor(style, i, style.color);
-      ctx.fillStyle = hexA(lc, 0.12);
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = lc;
-      ctx.shadowColor = lc;
-      ctx.shadowBlur = this.glow;
-      ctx.strokeRect(x, y, w, h);
-      ctx.shadowBlur = 0;
-    });
+    const th = this.tubeTh(layout), xs = layout.xs, y = layout.judgeY;
+    judgeTube(ctx, { x: xs[0], y }, { x: xs[xs.length - 1], y }, th);
+    ctx.fillStyle = 'rgba(255,255,255,.35)';
+    for (const x of xs.slice(1, -1)) { ctx.beginPath(); ctx.arc(x, y, th * 0.16, 0, Math.PI * 2); ctx.fill(); }
   }
 
-  // 노트: 판정선 위 레인 구간을 소실점 쪽으로 줄여 그린 납작한 막대 (4면과 같은 원근)
-  drawSixNotes(layout, color, state) {
-    const { ctx } = this;
-    for (const n0 of state.notes) {
-      const key = layout.keys[n0.key];
+  // 레인 하나를 판정선 위에서 소실점 쪽으로 s만큼 줄인 양 끝 (gap = 레인 폭 비율만큼 양쪽 띄움)
+  lanePts(layout, key, s, gap = 0.14) {
+    const g = key.w * gap;
+    return [proj(layout, { x: key.x + g, y: layout.judgeY }, s), proj(layout, { x: key.x + key.w - g, y: layout.judgeY }, s)];
+  }
+
+  // 노트 (Day 54): 4면과 같은 금빛 유리 막대. 함정은 보랏빛 어두운 유리, 롱노트 꼬리(size < 1)는 0.7배
+  drawSixNotes(layout, state) {
+    for (const n of state.notes) {
+      const key = layout.keys[n.key];
       if (!key) continue;
-      // 배니시·어페어 (Day 38): 롱노트 머리는 headFade만큼 (0이면 안 그림)
-      const n = n0.headFade == null ? n0 : { ...n0, fade: n0.fade * n0.headFade };
-      if (n.fade <= 0) continue;
+      const fade = n.fade * (n.headFade ?? 1); // 배니시·어페어 (Day 38)
+      if (fade <= 0) continue;
       const s = scaleAt(n.t, layout.perspective);
-      const th = state.noteThickness * s * (n.size ?? 1);
-      const gap = 3 * s;
-      const a = proj(layout, { x: key.x, y: layout.judgeY }, s);
-      const b = proj(layout, { x: key.x + key.w, y: layout.judgeY }, s);
-      const lc = n.trap ?? laneColor(state.style, n.key, color); // 레인마다 테마 두 색 번갈아 (Day 19 보완), 함정은 함정 색 (Day 41)
-      ctx.fillStyle = hexA(lc, 0.95 * n.fade);
-      ctx.shadowColor = lc;
-      ctx.shadowBlur = this.glow * s * n.fade;
-      ctx.fillRect(a.x + gap, a.y - th / 2, b.x - a.x - 2 * gap, th);
-      ctx.shadowBlur = 0;
-      // 레이저 노트 (Day 43): 하얀 빛 테두리
-      if (n.laser) {
-        ctx.strokeStyle = `rgba(255,255,255,${0.95 * n.fade})`;
-        ctx.lineWidth = Math.max(1.5, 2.5 * s);
-        ctx.shadowColor = '#ffffff';
-        ctx.shadowBlur = Math.max(4, this.glow) * s * n.fade;
-        ctx.strokeRect(a.x + gap, a.y - th / 2, b.x - a.x - 2 * gap, th);
-        ctx.shadowBlur = 0;
-      }
-      ctx.strokeStyle = `rgba(255,255,255,${0.85 * n.fade})`;
-      ctx.lineWidth = Math.max(1, 2 * s);
-      ctx.beginPath();
-      ctx.moveTo(a.x + gap, a.y);
-      ctx.lineTo(b.x - gap, b.y);
-      ctx.stroke();
-      if (n.trap) drawX(ctx, { x: (a.x + b.x) / 2, y: a.y }, Math.max(5, th * 0.9), Math.max(1.5, 2.5 * s), n.fade); // 함정 X (Day 41)
+      const tail = (n.size ?? 1) < 1;
+      glassBar(this.ctx, this.lanePts(layout, key, s), state.noteThickness * s * (tail ? 0.7 : 1), n.trap ? 'trap' : 'tap', fade * (tail ? 0.85 : 1), this.time);
     }
   }
 
-  // 롱노트 몸통: 머리~꼬리 사이를 레인 모양(사다리꼴) 반투명 띠로
-  drawSixLongBodies(layout, color, state) {
-    const { ctx } = this;
+  // 롱노트 몸통 (Day 54): 속에 빛이 흐르는 유리 관 (사다리꼴)
+  drawSixLongBodies(layout, state) {
     for (const n of state.notes) {
       if (!n.long) continue;
       const key = layout.keys[n.key];
       if (!key) continue;
-      // 배니시·어페어 (Day 38): 몸통은 보이는 범위(bodyTEnd ~ bodyT)만
-      const bt = n.bodyT ?? n.t, bte = n.bodyTEnd ?? n.tEnd;
+      const bt = n.bodyT ?? n.t, bte = n.bodyTEnd ?? n.tEnd; // 배니시·어페어 (Day 38)
       if (bt <= bte) continue;
-      const sh = scaleAt(bt, layout.perspective), st = scaleAt(bte, layout.perspective);
-      const A = { x: key.x, y: layout.judgeY }, B = { x: key.x + key.w, y: layout.judgeY };
-      const h1 = proj(layout, A, sh), h2 = proj(layout, B, sh), t2 = proj(layout, B, st), t1 = proj(layout, A, st);
-      ctx.fillStyle = hexA(laneColor(state.style, n.key, color), state.longBodyAlpha * n.fade * (n.holding ? 1.5 : 1));
-      ctx.beginPath();
-      ctx.moveTo(h1.x + 3 * sh, h1.y); ctx.lineTo(h2.x - 3 * sh, h2.y); ctx.lineTo(t2.x - 3 * st, t2.y); ctx.lineTo(t1.x + 3 * st, t1.y);
-      ctx.closePath();
-      ctx.fill();
+      const [h1, h2] = this.lanePts(layout, key, scaleAt(bt, layout.perspective), 0.06);
+      const [t1, t2] = this.lanePts(layout, key, scaleAt(bte, layout.perspective), 0.06);
+      longTube(this.ctx, h1, h2, t2, t1, !!n.holding, this.time, n.fade);
     }
   }
 
-  // 레이저 발사 (Day 43): 맞힌 레인을 판정선에서 위쪽 끝까지 레인 모양 그대로 채움
-  drawSixLasers(layout, color, state) {
+  // 레이저 발사 (Day 43, Day 54 유리): 맞힌 레인을 판정선에서 위쪽 끝까지 롱노트 모양 빛줄기로 채움
+  drawSixLasers(layout, state) {
     if (!state.lasers?.length) return;
-    const { ctx } = this;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    const s0 = scaleAt(0, layout.perspective);
     for (const l of state.lasers) {
       const key = layout.keys[l.key];
       if (!key) continue;
-      const st = scaleAt(0, layout.perspective);
-      const A = { x: key.x, y: layout.judgeY }, B = { x: key.x + key.w, y: layout.judgeY };
-      const t1 = proj(layout, A, st), t2 = proj(layout, B, st);
-      const lc = laneColor(state.style, l.key, color);
-      ctx.fillStyle = hexA(lc, l.a);
-      ctx.shadowColor = lc;
-      ctx.shadowBlur = Math.max(8, this.glow * 2) * l.a;
-      ctx.beginPath();
-      ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.lineTo(t2.x, t2.y); ctx.lineTo(t1.x, t1.y);
-      ctx.closePath();
-      ctx.fill();
+      const [a1, b1] = this.lanePts(layout, key, 1, 0.06), [a2, b2] = this.lanePts(layout, key, s0, 0.06);
+      laserBand(this.ctx, a1, b1, a2, b2, state.noteThickness, l.a, this.time);
     }
-    ctx.restore();
   }
 
-  // 맞힌 노트 번쩍임: 판정선 위에 두꺼운 노트를 그렸다가 빠르게 사라짐
-  drawSixFlashes(layout, color, state) {
+  // 맞힌 노트 (Day 54): 판정선 유리 속이 그 레인만큼 환하게 차올랐다가 사라짐
+  drawSixFlashes(layout, state) {
     if (!state.flashes || !state.flashes.length) return;
-    const { ctx } = this;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    const th = this.tubeTh(layout);
     for (const f of state.flashes) {
-      const grow = 1 + (1 - f.a) * 1.5;
-      this.drawSixNotes(layout, color, { ...state, notes: [{ key: f.key, t: 1, fade: f.a * 0.9 }], noteThickness: state.noteThickness * 1.6 * grow });
+      const key = layout.keys[f.key];
+      if (!key) continue;
+      hitGlow(this.ctx, [this.lanePts(layout, key, 1, 0.02)], th, f.a);
     }
-    ctx.restore();
   }
-}
-
-// 레인 색: 테마의 6키 색 목록(style.laneColors)을 레인마다 번갈아. 없으면 기본 색
-function laneColor(style, i, fallback) {
-  const list = style?.laneColors;
-  return list && list.length ? list[i % list.length] : fallback;
 }
 
 // 판정선 위의 점 q를 소실점 쪽으로 비율 s만큼 줄인 위치

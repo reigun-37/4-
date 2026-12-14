@@ -40,7 +40,7 @@ export const config = {
   practice: { beatsPerBar: 4, bigStep: 4 },
   tutorial: { freezeAt: 0.5, four: 'songs/tutorial/tutorial-4.json', six: 'songs/tutorial/tutorial-6.json' },
   // 화면 색 (Day 53): 테마 3개(data/themes.json)를 없애고 하나로. 4면은 유리 그림(js/render/glass.js)이라 면 색을 안 씀
-  //  glow: 빛 번짐 크기(px, 설정에서 끄면 0) / 아래는 가로 6키(Day 54에 새 그림으로 바꾸기 전까지)와 에디터가 쓰는 옛 색(예전 테마 a)
+  //  glow: 빛 번짐 크기(px, 설정에서 끄면 0) / 아래 sides·six는 에디터가 면·레인을 구분하는 옛 색(예전 테마 a). 게임은 4면·6키 모두 유리 그림(Day 54)
   look: {
     id: 'temple', glow: 16, background: ['#05010d', '#0a0420'], stars: 0, sun: null, center: '#00f0ff',
     sides: { top: '#ff2bd6', bottom: '#00f0ff', left: '#ffe600', right: '#39ff88' },
