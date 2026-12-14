@@ -71,6 +71,10 @@ export function computeLayout(w, h, safe, cfg) {
     lines,
     lanes,                       // 면별 레인 순서대로의 키 (모서리 키는 두 면에 같은 객체로 들어 있음)
     keys,                        // 서로 다른 키 전체 (16개)
+    // 칸 밖 터치 보정 (Day 62 보완, 홍섬 님 결정): 그림은 그대로 두고 누르는 자리만 넓힘
+    //  - 바깥: 화면 끝(노치·홈 바 자리·여백)을 눌러도 가장 가까운 칸으로
+    //  - 안쪽: 칸보다 touchMore(짧은 변 비율)만큼 더 가운데 쪽을 눌러도 그 칸으로
+    touchMore: Math.round(short * (cfg.touchMore ?? 0)),
   };
 }
 
@@ -80,6 +84,7 @@ export function hitKey(layout, x, y) {
     if (x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h) return k;
   }
   // 6키 양 끝 칸은 바깥쪽으로 조금 더 눌림 (Day 56, layout6.json edgeTouch). 그림은 그대로
+  if (layout.touchMore != null && layout.frame) return hitKeyLoose(layout, x, y);
   const e = layout.edgeTouch || 0;
   if (e > 0) {
     let best = null, gap = e;
@@ -91,6 +96,20 @@ export function hitKey(layout, x, y) {
     return best;
   }
   return null;
+}
+
+// 4면 칸 밖 터치 (Day 62 보완): 어느 칸에도 안 들어간 터치만 다시 찾음 (칸 안 터치는 예전과 똑같음)
+//  1) 판 바깥(화면 끝 쪽)이면 판 안으로 끌어당겨 찾기
+//  2) 그래도 없으면(판정선보다 가운데 쪽) 가장 가까운 화면 끝 방향으로 touchMore만큼 옮겨 찾기
+function hitKeyLoose(layout, x, y) {
+  const { L, T, R, B } = layout.frame;
+  const inside = (px, py) => layout.keys.find((k) => px >= k.x && px < k.x + k.w && py >= k.y && py < k.y + k.h) || null;
+  const cx = Math.max(L, Math.min(R - 0.01, x)), cy = Math.max(T, Math.min(B - 0.01, y));
+  let k = inside(cx, cy);
+  if (k || !layout.touchMore) return k;
+  const m = layout.touchMore;
+  const d = [[cx - L, -m, 0], [R - cx, m, 0], [cy - T, 0, -m], [B - cy, 0, m]].sort((a, b) => a[0] - b[0])[0];
+  return inside(cx + d[1], cy + d[2]);
 }
 
 // 4면 가로 보기 (Day 57): 폰을 가로로(전원 버튼 위) 들고 하므로, 세로 화면이면 가운데 글자·구·빛기둥·결과·안내를

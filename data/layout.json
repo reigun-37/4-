@@ -4,6 +4,7 @@
   "colors": { "top": "#ff5c7a", "bottom": "#4fd1ff", "left": "#ffd166", "right": "#7cf29c" },
   "lineInset": 0.10,
   "touchInward": 0.06,
+  "touchMore": 0.04,
   "lineWidth": 3,
   "edgeMargin": 16,
   "spawnRadius": 0.06,
