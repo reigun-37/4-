@@ -16,7 +16,7 @@ export async function loadLayout6(url) {
   const cfg = await readJson(url);
   if (!Number.isInteger(cfg.lanes) || cfg.lanes < 1) throw new Error('lanes는 1 이상의 정수');
   if (!/^#[0-9a-fA-F]{6}$/.test(cfg.color ?? '')) throw new Error('color는 #4fd1ff 같은 색 코드');
-  for (const k of ['fieldWidth', 'topRatio', 'topInset', 'lineInset', 'touchInward', 'lineWidth', 'edgeMargin', 'spawnRadius', 'edgeBar', 'judgeBoxScale']) {
+  for (const k of ['fieldWidth', 'topRatio', 'topInset', 'lineInset', 'touchInward', 'lineWidth', 'edgeMargin', 'spawnRadius', 'edgeBar', 'judgeBoxScale', 'edgeTouch']) {
     if (typeof cfg[k] !== 'number' || cfg[k] < 0) throw new Error(`${k}는 0 이상의 숫자`);
   }
   if (!(cfg.topRatio > 0 && cfg.topRatio < 1)) throw new Error('topRatio는 0보다 크고 1보다 작은 숫자 (위쪽 폭 ÷ 아래쪽 폭)');
@@ -66,6 +66,7 @@ export function computeLayout6(pw, ph, safe, cfg) {
     lines: { bottom: { x1, y1: judgeY, x2, y2: judgeY } },
     lanes: { bottom: keys },
     keys,
+    edgeTouch: (fieldW / n) * cfg.edgeTouch, // 양 끝 칸 바깥으로 더 눌리는 폭 (px)
     // 세로 화면 터치 좌표 → 눕힌 화면 좌표
     toLocal: rotated ? (px, py) => ({ x: py, y: pw - px }) : (px, py) => ({ x: px, y: py }),
   };

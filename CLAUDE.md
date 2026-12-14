@@ -66,7 +66,7 @@
 
 ## 파일 구조
 
-현재 (Day 55):
+현재 (Day 56):
 
 ```
 index.html            게임 첫 페이지 (새 버전 자동 불러오기 포함)
@@ -96,7 +96,7 @@ js/render/glass.js    유리 그리기 도구 (Day 53, Day 50 시험 glassnotes.
 js/game/layout.js     배치 설정 읽기·확인 + 화면 배치 계산 (중앙 생성 영역, 판정선, 격자 레인, 모서리 공유 키)
 data/layout.json      면·레인 설정: 레인 수 4/4/6/6, 판정선 위치, 면 색 (Day 9)
 data/layout-test.json 시험 배치(?layout=test): layout.json 위에 덮어쓸 값만 (지금 좌우 8칸)
-data/layout6.json     가로 6키 모드(?mode=6) 배치: 레인 수, 색, 사다리꼴 위쪽 폭 비율(topRatio) 등 (Day 12)
+data/layout6.json     가로 6키 모드(?mode=6) 배치: 레인 수, 색, 사다리꼴 위쪽 폭 비율(topRatio) 등 (Day 12). 양 끝 칸 바깥 터치 edgeTouch(레인 폭 비율, Day 56)
 js/game/layout6.js    가로 6키 배치 계산 (눕혀 든 화면 좌표, 터치 좌표 돌리기) (Day 12)
 js/render/canvas2d-six.js 가로 6키 렌더러 (4면 렌더러를 이어받아 사다리꼴 레인·노트만 따로) (Day 12). Day 54 유리 그림, 판정 네모 칸·아래 색 띠 없앰, 구는 오른쪽 위 모서리(일시정지 자리)
 js/calib.js           소리 지연 보정 화면(?calib=1): 똑똑똑 듣고 4번째 띡에 탭 × 4번, 평균을 폰에 저장, −5/+5 (Day 17, 아르케아식)

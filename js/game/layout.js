@@ -79,6 +79,17 @@ export function hitKey(layout, x, y) {
   for (const k of layout.keys) {
     if (x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h) return k;
   }
+  // 6키 양 끝 칸은 바깥쪽으로 조금 더 눌림 (Day 56, layout6.json edgeTouch). 그림은 그대로
+  const e = layout.edgeTouch || 0;
+  if (e > 0) {
+    let best = null, gap = e;
+    for (const k of layout.keys) {
+      if (y < k.y || y >= k.y + k.h) continue;
+      const d = x < k.x ? k.x - x : x >= k.x + k.w ? x - (k.x + k.w) + 1e-9 : 0;
+      if (d > 0 && d <= gap) { best = k; gap = d; }
+    }
+    return best;
+  }
   return null;
 }
 
