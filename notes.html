@@ -281,23 +281,30 @@ function hit(n, t) {
 }
 
 // 레이저 발사: 레이저 노트를 판정선에서 치면, 그 레인 판정선 → 반대편 같은 번호 레인 판정선까지 곧은 빛줄기
-function straightLight(A, B, wid, k) {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  for (const [w, al] of [[wid * 0.22, 0.12], [wid * 0.08, 0.3], [wid * 0.025, 0.95]]) {
-    ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y);
-    ctx.strokeStyle = `rgba(255,255,255,${al * k})`; ctx.lineWidth = Math.max(1.5, w); ctx.stroke();
-  }
+// 레인 폭 그대로의 빛 띠: A쪽 레인 선분(a1,b1)에서 B쪽(a2,b2)까지. 가운데가 가장 밝고 양옆은 부드럽게, 가장자리에 얇은 빛 테두리
+function laserBand(a1, b1, a2, b2, k) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(a1.x, a1.y, b1.x, b1.y);
+  g.addColorStop(0, `rgba(255,255,255,${0.5 * k})`); g.addColorStop(0.08, `rgba(255,255,255,${0.18 * k})`);
+  g.addColorStop(0.5, `rgba(255,255,255,${0.6 * k})`);
+  g.addColorStop(0.92, `rgba(255,255,255,${0.18 * k})`); g.addColorStop(1, `rgba(255,255,255,${0.5 * k})`);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(a2.x, a2.y); ctx.closePath(); ctx.fill();
+  // 가운데 밝은 심
+  const m1 = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 }, m2 = { x: (a2.x + b2.x) / 2, y: (a2.y + b2.y) / 2 }, wid = Math.hypot(b1.x - a1.x, b1.y - a1.y);
+  ctx.lineCap = 'butt'; ctx.shadowColor = '#fff'; ctx.shadowBlur = wid * 0.4 * k;
+  ctx.beginPath(); ctx.moveTo(m1.x, m1.y); ctx.lineTo(m2.x, m2.y);
+  ctx.strokeStyle = `rgba(255,255,255,${0.9 * k})`; ctx.lineWidth = wid * 0.12; ctx.stroke();
   ctx.restore();
 }
 function drawLasers(t) {
   for (let i = lasers.length - 1; i >= 0; i--) {
     const L = lasers[i], age = t - L.t, a = 1 - age / 0.5;
     if (a <= 0) { lasers.splice(i, 1); continue; }
-    const [a1, b1] = seg(L.side, L.lane), [a2, b2] = seg(OPP[L.side], L.lane);
-    const A = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 }, Bf = { x: (a2.x + b2.x) / 2, y: (a2.y + b2.y) / 2 };
-    const reach = Math.min(1, age / 0.08); // 순간 쭉 뻗음
-    const B = { x: A.x + (Bf.x - A.x) * reach, y: A.y + (Bf.y - A.y) * reach };
-    straightLight(A, B, Math.hypot(b1.x - a1.x, b1.y - a1.y) * (1 + (1 - a) * 0.3), a * (0.85 + 0.15 * Math.sin(t * 40)));
+    // 판정선 레인 폭 그대로 반대편 같은 번호 레인까지 (순간 쭉 뻗음)
+    const [a1, b1] = seg(L.side, L.lane), [a2f, b2f] = seg(OPP[L.side], L.lane);
+    const reach = Math.min(1, age / 0.08), lerp = (p, q) => ({ x: p.x + (q.x - p.x) * reach, y: p.y + (q.y - p.y) * reach });
+    laserBand(a1, b1, lerp(a1, a2f), lerp(b1, b2f), a * (0.85 + 0.15 * Math.sin(t * 40)));
   }
 }
 
@@ -349,7 +356,7 @@ function drawGallery(t) {
     const cyc = t % 1.6, fallY = top + (bot - top) * Math.min(1, cyc / 0.8);
     if (cyc < 0.8) glassBar([{ x: bx1 + 10, y: fallY }, { x: bx2 - 10, y: fallY }], th, '#ffffff', 'tap', 1, t);
     else { const age = cyc - 0.8, a = Math.max(0, 1 - age / 0.5), reach = Math.min(1, age / 0.08);
-      if (a > 0) straightLight({ x: cx, y: bot }, { x: cx, y: bot - (bot - top) * reach }, wid, a); }
+      if (a > 0) { const yy = bot - (bot - top) * reach; laserBand({ x: bx1, y: bot }, { x: bx2, y: bot }, { x: bx1, y: yy }, { x: bx2, y: yy }, a); } }
     ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
     for (const yy of [top, bot]) { ctx.beginPath(); ctx.moveTo(bx1, yy); ctx.lineTo(bx2, yy); ctx.stroke(); }
     ctx.restore();
