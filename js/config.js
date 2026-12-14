@@ -21,8 +21,8 @@ export const config = {
   laser: { ms: 200, alpha: 0.75 },
   // 게이지 (Day 24): 시작 50%, 판정마다 위 gauge 값만큼 변함(0~100%). 0%가 되면 실패(곡은 끝까지 하고, 게이지는 다시 안 참)
   //  Day 24 보완: 회복은 조금 줄이고(Perfect +2→1.5, Great +1→0.75) Bad·Miss는 더 깎이게(Bad -3→-5, Miss -6→-9)
-//  화면 가운데 아래 얇은 막대로 표시: 찬 곳은 파란색, 닳은 곳은 빨간색 (gaugeBar)
-  gaugeBar: { fill: '#3c8cff', empty: '#ff3c50', fillAlpha: 0.85, emptyAlpha: 0.45, width: 0.4, thick: 0.012 },
+//  화면 가운데 아래 얇은 막대로 표시: 찬 곳은 금빛, 닳은 곳은 어두운 보랏빛 (gaugeBar, Day 53. 처음엔 파랑·빨강)
+  gaugeBar: { fill: '#ffd896', empty: '#4a2a7a', fillAlpha: 0.85, emptyAlpha: 0.6, width: 0.4, thick: 0.012 },
   // 랭크 (Day 24): 정확도(%) 기준. 전부 Perfect면 allPerfect, 실패면 fail
   rank: { allPerfect: 'SSS', fail: 'F', steps: [{ name: 'S', min: 95 }, { name: 'A', min: 90 }, { name: 'B', min: 80 }, { name: 'C', min: 70 }], below: 'D' },
   // 롱노트 (Day 8)

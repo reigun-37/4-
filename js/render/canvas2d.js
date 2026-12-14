@@ -338,41 +338,40 @@ export class Canvas2DRenderer {
       ctx.fillText(hud.judge.toUpperCase(), cx, cy - r - size * 0.12);
       ctx.shadowBlur = 0;
       if (hud.timing) {
-        ctx.fillStyle = `rgba(${hud.timing === 'fast' ? '120,180,255' : '255,150,110'},${0.5 * hud.alpha})`;
+        ctx.fillStyle = `rgba(${hud.timing === 'fast' ? '255,226,170' : '190,150,255'},${0.5 * hud.alpha})`; // 빠름 금빛, 느림 보랏빛 (Day 53)
         ctx.font = font(0.032, true, true);
         ctx.fillText(hud.timing === 'fast' ? 'FAST' : 'SLOW', cx, cy - r - size * 0.06);
       }
     }
 
-    // 원 아래쪽: 콤보, 점수
+    // 원(구) 아래쪽: 콤보, 게이지, 점수 (Day 53: 콤보를 구 위가 아니라 아래로, 글자는 금빛)
     if (hud) {
       if (hud.combo >= 2) {
-        // 콤보 (Day 19 보완): 가운데 원 자리에 조금 더 크게, COMBO 글자는 원 바로 아래
-        ctx.fillStyle = 'rgba(255,255,255,0.38)';
+        ctx.fillStyle = 'rgba(255,226,176,0.42)';
         ctx.font = font(0.09, true, true);
-        ctx.fillText(String(hud.combo), cx, cy);
-        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillText(String(hud.combo), cx, cy + r + size * 0.075);
+        ctx.fillStyle = 'rgba(255,226,176,0.26)';
         ctx.font = font(0.022, true, true);
-        ctx.fillText('COMBO', cx, cy + r + size * 0.04);
+        ctx.fillText('COMBO', cx, cy + r + size * 0.13);
       }
-      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.fillStyle = 'rgba(255,226,176,0.34)';
       ctx.font = font(0.038, true, true);
-      ctx.fillText(String(hud.score).padStart(7, '0'), cx, cy + r + size * 0.17);
-      this.drawGauge(cx, cy + r + size * 0.105, size, hud, state);
+      ctx.fillText(String(hud.score).padStart(7, '0'), cx, cy + r + size * 0.22);
+      this.drawGauge(cx, cy + r + size * 0.165, size, hud, state);
     }
 
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
     ctx.font = font(0.028);
-    ctx.fillText(state.message, cx, cy + r + size * 0.23);
+    ctx.fillText(state.message, cx, cy + r + size * 0.28);
 
     ctx.fillStyle = 'rgba(255,255,255,0.2)';
     ctx.font = font(0.025);
     const s = state.safe;
-    ctx.fillText(state.version, cx, cy + r + size * 0.27);
-    ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState} · 보정 ${state.latencyMs}ms · ${state.fps ?? '-'}fps`, cx, cy + r + size * 0.31);
+    ctx.fillText(state.version, cx, cy + r + size * 0.32);
+    ctx.fillText(`${Math.round(layout.width)}×${Math.round(layout.height)} · 안전 영역 ${s.top}/${s.right}/${s.bottom}/${s.left} · 소리: ${state.audioState} · 보정 ${state.latencyMs}ms · ${state.fps ?? '-'}fps`, cx, cy + r + size * 0.36);
   }
 
-  // 게이지 (Day 24): COMBO와 점수 사이에 가로 막대. 찬 곳은 파란색, 닳은 곳은 빨간색 (Day 24 보완, 색·크기는 config.gaugeBar)
+  // 게이지 (Day 24): COMBO와 점수 사이에 가로 막대. 찬 곳은 금빛, 닳은 곳은 어두운 보랏빛 (Day 53, 색·크기는 config.gaugeBar)
   drawGauge(cx, y, size, hud, state) {
     const { ctx } = this;
     const g = state.gaugeBar;
@@ -637,13 +636,13 @@ export function withLongTails(notes) {
 }
 
 // 판정 글자 색 (r,g,b)
-const JUDGE_COLORS = {
-  Perfect: '140,240,255',
-  Great: '130,255,150',
-  Good: '255,220,110',
-  Bad: '255,160,90',
-  Miss: '255,90,110',
-  Trap: '255,40,70',
+const JUDGE_COLORS = { // Day 53: 금빛 (좋을수록 밝게), 놓침·함정은 어두운 보랏빛
+  Perfect: '255,240,205',
+  Great: '255,214,150',
+  Good: '230,186,120',
+  Bad: '196,146,104',
+  Miss: '160,110,240',
+  Trap: '130,70,220',
 };
 
 // 함정 노트 X 표시 (Day 41): 중심 m, 반지름 r, 선 두께 lw
