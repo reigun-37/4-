@@ -150,7 +150,8 @@
    "beat": 46,
    "side": "six",
    "lane": 4,
-   "type": "tap"
+   "type": "long",
+   "end": 47.5
   },
   {
    "beat": 48,
@@ -278,7 +279,8 @@
    "beat": 84,
    "side": "six",
    "lane": 6,
-   "type": "tap"
+   "type": "long",
+   "end": 86
   },
   {
    "beat": 86,
@@ -410,13 +412,15 @@
    "beat": 128,
    "side": "six",
    "lane": 1,
-   "type": "tap"
+   "type": "long",
+   "end": 129.5
   },
   {
    "beat": 129,
    "side": "six",
    "lane": 4,
-   "type": "tap"
+   "type": "long",
+   "end": 130.5
   },
   {
    "beat": 130,
@@ -478,7 +482,8 @@
    "beat": 144,
    "side": "six",
    "lane": 3,
-   "type": "tap"
+   "type": "long",
+   "end": 145.5
   },
   {
    "beat": 146,
@@ -496,7 +501,8 @@
    "beat": 148,
    "side": "six",
    "lane": 5,
-   "type": "tap"
+   "type": "long",
+   "end": 149.5
   },
   {
    "beat": 149,
@@ -540,7 +546,8 @@
    "beat": 158,
    "side": "six",
    "lane": 2,
-   "type": "tap"
+   "type": "long",
+   "end": 161
   },
   {
    "beat": 159,
@@ -552,7 +559,8 @@
    "beat": 160,
    "side": "six",
    "lane": 6,
-   "type": "tap"
+   "type": "long",
+   "end": 163
   },
   {
    "beat": 162,
@@ -576,7 +584,8 @@
    "beat": 165,
    "side": "six",
    "lane": 4,
-   "type": "tap"
+   "type": "long",
+   "end": 167
   },
   {
    "beat": 166,
@@ -600,7 +609,8 @@
    "beat": 171,
    "side": "six",
    "lane": 1,
-   "type": "tap"
+   "type": "long",
+   "end": 172.5
   },
   {
    "beat": 172,
@@ -655,7 +665,8 @@
    "beat": 183,
    "side": "six",
    "lane": 3,
-   "type": "tap"
+   "type": "long",
+   "end": 187
   },
   {
    "beat": 185,
@@ -833,7 +844,8 @@
    "beat": 238,
    "side": "six",
    "lane": 4,
-   "type": "tap"
+   "type": "long",
+   "end": 241
   },
   {
    "beat": 240,
@@ -863,7 +875,8 @@
    "beat": 248,
    "side": "six",
    "lane": 5,
-   "type": "tap"
+   "type": "long",
+   "end": 251
   },
   {
    "beat": 250,
@@ -971,7 +984,8 @@
    "beat": 273,
    "side": "six",
    "lane": 2,
-   "type": "tap"
+   "type": "long",
+   "end": 274.5
   },
   {
    "beat": 275,

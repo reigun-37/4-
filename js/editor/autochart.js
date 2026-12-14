@@ -202,6 +202,7 @@ export function makeAutoChart(an, tempo, { level, mode, faceCols, sixCols, seed 
   const P = levelParams(cfg, L);
   const G = gimParams(cfg.gim, L);
   const strength = new Map(); // 노트 → 박 세기 (레이저 고를 때)
+  const hold = new Map(); // 노트 → { hand(0 왼손·1 오른손), t, face, chord } 롱노트 늘리기용 (Day 69 보완 2)
   const rand = rng(seed * 7919 + L * 104729 + Math.round(an.duration * 10));
   const bpmAt = (b) => tempo.points[tempo.indexAtBeat(b)].bpm;
   const firstBeat = Math.max(0, Math.ceil(tempo.secToBeat(Math.max(cfg.startSec, firstSound(an)))));
@@ -293,6 +294,7 @@ export function makeAutoChart(an, tempo, { level, mode, faceCols, sixCols, seed 
     }
     const col = pickCol(hands[hand], hand, p.t);
     const note = { beat: rnd(p.beat), side: col.side, lane: col.lane, type: 'tap' };
+    hold.set(note, { hand, t: p.t, face: mode === 6 ? 'six' : faceAt(p.t) });
     notes.push(note);
     lastCol[hand] = col; lastHandT[hand] = p.t; lastHand = hand; lastT = p.t;
     const prevT = i > 0 ? picked[i - 1].t : -9, nextT = i + 1 < picked.length ? picked[i + 1].t : Infinity;
@@ -300,7 +302,7 @@ export function makeAutoChart(an, tempo, { level, mode, faceCols, sixCols, seed 
     if (rand() < P.chord && p.s >= cfg.chordStrength && p.t - prevT >= minGap * 1.5 && nextT - p.t >= minGap * 1.5) {
       const other = 1 - hand;
       const c2 = pickCol(hands[other].filter((c) => !same(c, col)), other, p.t);
-      if (c2) { notes.push({ beat: rnd(p.beat), side: c2.side, lane: c2.lane, type: 'tap' }); lastCol[other] = c2; lastHandT[other] = p.t; }
+      if (c2) { const n2 = { beat: rnd(p.beat), side: c2.side, lane: c2.lane, type: 'tap' }; notes.push(n2); hold.set(n2, { hand: other, t: p.t, face: mode === 6 ? 'six' : faceAt(p.t), chord: true }); lastCol[other] = c2; lastHandT[other] = p.t; }
       continue;
     }
     // 롱노트: 다음 노트까지 1박 넘게 비어 있고 소리가 이어질 때. 다음 노트 반 박 전(또는 면 전환 전)에 끝남
@@ -322,9 +324,72 @@ export function makeAutoChart(an, tempo, { level, mode, faceCols, sixCols, seed 
     }
     strength.set(note, p.s);
   }
+  moreLongs();
   const gimmicks = withGimmicks ? decorate() : [];
   notes.sort((a, b) => a.beat - b.beat);
   return { notes, gimmicks, switches: switches.length, faces, offsetUsed: tempo.offset, params: P };
+
+  // ---- 롱노트 늘리기 (Day 69 보완 2, 홍섬 님: 채보마다 10~15%) ----
+  //  위에서 놓은 롱노트가 모자라면, 센 박의 탭을 골라 한 손으로 누르고 있게 바꿈 (다른 손은 계속 칠 수 있음).
+  //  같은 손 쪽(같은 면의 같은 절반) 다음 노트 반 박 전까지, 1~4박, 면 전환 전에 끝남. 동시 노트·속성 노트는 안 바꿈
+  //  비율은 cfg.longShare (난이도 낮으면 15%, 높으면 10%). 따로 굴리는 주사위를 써서 다른 노트·기믹 모양은 그대로
+  function moreLongs() {
+    const S = cfg.longShare;
+    if (!S) return;
+    const share = lerpTable(S.level, S.share, L);
+    const real = notes.filter((n) => n.attr !== 'trap');
+    const want = Math.round(real.length * share) - real.filter((n) => n.type === 'long' && n.attr !== 'longToTap').length;
+    if (want <= 0) return;
+    const r2 = rng(seed * 31337 + L * 7 + 11);
+    const cands = notes.filter((n) => n.type === 'tap' && !n.attr && hold.get(n) && !hold.get(n).chord)
+      .map((n) => ({ n, k: (strength.get(n) ?? 0) + r2() * 0.6 })).sort((a, b) => b.k - a.k).map((c) => c.n);
+    let made = 0;
+    for (const n of cands) {
+      if (made >= want) break;
+      const h = hold.get(n);
+      const unit = unitOf(n.beat);
+      // 같은 손 쪽 다음 노트 (같은 면·같은 절반), 같은 칸 노트
+      let limit = lastBeat;
+      for (const m of notes) {
+        if (m === n || m.beat <= n.beat + 1e-9) continue;
+        const hm = hold.get(m);
+        if ((hm && hm.face === h.face && hm.hand === h.hand) || same(m, n)) { limit = Math.min(limit, m.beat); }
+        if (m.type === 'long' && same(m, n)) limit = Math.min(limit, m.beat);
+      }
+      // 이미 그 손이 누르고 있는 롱노트와 겹치지 않게
+      if (notes.some((m) => m !== n && m.type === 'long' && m.beat < n.beat && m.end > n.beat - 0.5 && hold.get(m)?.face === h.face && hold.get(m)?.hand === h.hand)) continue;
+      let end = Math.min(n.beat + S.maxBeats, limit - S.gapBeats);
+      const sw = nextSwitch(h.t);
+      if (sw) end = Math.min(end, tempo.secToBeat(sw.t - P.safe / 2) - 0.5);
+      end = Math.floor(end / unit + 1e-9) * unit;
+      if (end - n.beat < 1 - 1e-9) continue;
+      // 1~4박 중 고르기 (2박쯤이 많게)
+      const opts = [1, 1.5, 2, 2, 3, 4].filter((d) => n.beat + d <= end + 1e-9);
+      const d = opts[Math.floor(r2() * opts.length)];
+      if ((d * 60) / bpmAt(n.beat) < S.minSec) continue;
+      n.type = 'long'; n.end = rnd(n.beat + d);
+      if (withGimmicks && L >= cfg.gim.unlock.convert && r2() < G.t2l) n.attr = 'tapToLong';
+      made++;
+    }
+    // 촘촘한 채보: 그래도 모자라면 같은 손 쪽 탭을 2개(난이도 8.0 이상은 4개)까지 빼고 롱노트로 (그 손은 누르고 있고 다른 손이 침)
+    for (const n of cands) {
+      if (made >= want) break;
+      if (n.type !== 'tap' || !notes.includes(n)) continue;
+      const h = hold.get(n);
+      const d = [1, 1.5, 2][Math.floor(r2() * 3)];
+      const end = n.beat + d;
+      const sw = nextSwitch(h.t);
+      if (sw && tempo.beatToSec(end + 0.5) > sw.t - P.safe / 2) continue;
+      if (end > lastBeat) continue;
+      const inSpan = notes.filter((m) => m !== n && m.beat > n.beat + 1e-9 && m.beat <= end + S.gapBeats + 1e-9 && ((hold.get(m)?.face === h.face && hold.get(m)?.hand === h.hand) || same(m, n)));
+      if (inSpan.length > (L >= 80 ? 4 : 2) || inSpan.some((m) => m.type !== 'tap' || m.attr)) continue;
+      if (notes.some((m) => m !== n && m.type === 'long' && m.beat < n.beat && m.end > n.beat - 0.5 && hold.get(m)?.face === h.face && hold.get(m)?.hand === h.hand)) continue;
+      for (const m of inSpan) notes.splice(notes.indexOf(m), 1);
+      n.type = 'long'; n.end = rnd(end);
+      if (withGimmicks && L >= cfg.gim.unlock.convert && r2() < G.t2l) n.attr = 'tapToLong';
+      made++;
+    }
+  }
 
   // ---- 기믹·속성 (Day 48) ----
   //  4마디(16박)씩 끊어 보며: 앞 구간보다 소리가 확 세지면(후렴 시작) 빠른 변속 + 첫 노트 레이저,

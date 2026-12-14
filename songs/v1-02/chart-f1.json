@@ -23,7 +23,8 @@
    "beat": 4,
    "side": "corner",
    "lane": 3,
-   "type": "tap"
+   "type": "long",
+   "end": 5
   },
   {
    "beat": 6,
@@ -41,7 +42,8 @@
    "beat": 10,
    "side": "corner",
    "lane": 3,
-   "type": "tap"
+   "type": "long",
+   "end": 11.5
   },
   {
    "beat": 12,
@@ -109,7 +111,8 @@
    "beat": 28.5,
    "side": "left",
    "lane": 2,
-   "type": "tap"
+   "type": "long",
+   "end": 29.5
   },
   {
    "beat": 30,
@@ -461,7 +464,8 @@
    "beat": 138,
    "side": "corner",
    "lane": 2,
-   "type": "tap"
+   "type": "long",
+   "end": 139
   },
   {
    "beat": 139,
@@ -509,7 +513,8 @@
    "beat": 148,
    "side": "corner",
    "lane": 4,
-   "type": "tap"
+   "type": "long",
+   "end": 149.5
   },
   {
    "beat": 150,
@@ -521,13 +526,15 @@
    "beat": 151,
    "side": "right",
    "lane": 1,
-   "type": "tap"
+   "type": "long",
+   "end": 152.5
   },
   {
    "beat": 152,
    "side": "right",
    "lane": 3,
-   "type": "tap"
+   "type": "long",
+   "end": 153
   },
   {
    "beat": 154,
@@ -697,7 +704,8 @@
    "beat": 188,
    "side": "corner",
    "lane": 2,
-   "type": "tap"
+   "type": "long",
+   "end": 190
   },
   {
    "beat": 194,
@@ -715,7 +723,8 @@
    "beat": 198,
    "side": "corner",
    "lane": 1,
-   "type": "tap"
+   "type": "long",
+   "end": 200
   },
   {
    "beat": 200,
@@ -733,7 +742,8 @@
    "beat": 204,
    "side": "top",
    "lane": 2,
-   "type": "tap"
+   "type": "long",
+   "end": 205.5
   },
   {
    "beat": 207,

@@ -163,6 +163,9 @@ export const config = {
       //  롱노트는 longMinSec초 이상이고 그동안 소리 크기가 longLoud 이상일 때
       startSec: 1.0, endSec: 0.3, quietBar: 0.12, minStrength: 0.1, chordStrength: 0.55,
       jackSec: 0.3, alternateSec: 0.25, longMinSec: 0.6, longLoud: 0.35,
+      // 롱노트 늘리기 (Day 69 보완 2, 홍섬 님: 채보마다 10~15%): 난이도 level에 따라 전체 노트 중 롱노트 비율 share,
+      //  같은 손 다음 노트와 gapBeats박 띄움, 최대 maxBeats박, minSec초보다 짧으면 안 바꿈
+      longShare: { level: [1, 100], share: [0.15, 0.1], gapBeats: 0.5, maxBeats: 4, minSec: 0.4 },
       // 기믹·속성 (Day 48). unlock: 이 난이도부터 basic 변속·원근·레이저, sight 배니시·어페어, convert 함정·탭↔롱 변환,
       //  hard 워프·레인 교환, random 무작위 레인 교환(4면), overlap 기믹 두 개 겹침
       //  table: rate 4마디마다 기믹을 넣을 확률(소리가 확 세지는 곳은 항상), laser 센 박 노트가 레이저가 될 확률,
